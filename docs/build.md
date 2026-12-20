@@ -2,6 +2,8 @@
 
 Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has two artifacts: the Romagram module APK produced from this repository, and a locally patched Instagram APK produced with your own copy of the app. The repository never ships the patched Instagram APK.
 
+`romagram.apk` is only the Romagram module (package `dev.romagram.mod`, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. It becomes usable only after LSPatch injects it into your own Instagram APK.
+
 ## Requirements
 
 - JDK 17 or newer (JDK 21 tested).
@@ -55,12 +57,19 @@ The patched APK is written to `out/instagram-459-romagram-487-lspatched.apk`.
 
 ## Install and verify
 
+### What to do with the old app
+
+- **Updating an existing Romagram-patched Instagram:** do not uninstall the old app. Install the new patched APK over it with `adb install -r out/instagram-459-romagram-487-lspatched.apk`. The update keeps the Instagram login session and app data. Do not run `adb uninstall` or clear app storage.
+- **First install over stock Instagram:** Android will reject the patched APK because the signature differs from the store version. Remove stock Instagram once with `adb uninstall com.instagram.android`, then install the patched APK. Uninstalling erases local Instagram data and signs you out, so back up anything you need first.
+- **Old APK files:** after a successful update you can delete the old patched APK from your computer. Do not delete the installed app through `adb uninstall` just to update it, and do not try to install a patched build over stock Instagram without removing stock first.
+- **Module APK:** `romagram.apk` is the module only. Installing it directly on Android does nothing useful because it has no launcher activity; apply it during the LSPatch step above.
+
 ```bash
-# Fresh install: remove stock Instagram first (this deletes local app data)
+# First install on a device with stock Instagram (erases local Instagram data)
 adb uninstall com.instagram.android
 adb install out/instagram-459-romagram-487-lspatched.apk
 
-# Updating an existing patched build: keep the login session
+# Updating an existing patched build (keeps login and app data)
 adb install -r out/instagram-459-romagram-487-lspatched.apk
 
 adb logcat -s Romagram:* DexKit:* LSPatch:*

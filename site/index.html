@@ -293,7 +293,7 @@
           <article class="step">
             <span class="step-number">3</span>
             <h3 data-i18n="step3Title">Install and open Romagram</h3>
-            <p data-i18n="step3Text">Install the patched APK, sign in, open Settings and activity and tap Romagram. Turn on the switches you need and restart Instagram if a hook needs a fresh process.</p>
+            <p data-i18n="step3Text">Install the patched APK, sign in, open Settings and activity and tap Romagram. If you are updating an existing patched build, use adb install -r and do not uninstall the old app.</p>
           </article>
         </div>
         <div class="terminal-card">
@@ -385,6 +385,10 @@
           <details>
             <summary data-i18n="faq5Q">Do video downloads always work?</summary>
             <p data-i18n="faq5A">No. Photos and indexed videos are matched from the media cache. A Story video loaded from an old disk cache and missing from network logs opens the recent-media chooser instead. The README and docs describe these limits.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq6Q">Is romagram.apk a standalone app?</summary>
+            <p data-i18n="faq6A">No. It is the Romagram module APK with no launcher icon, so it cannot be installed or opened on its own. It has to be applied to your own Instagram APK with LSPatch. The repository does not include patched or standalone Instagram.</p>
           </details>
         </div>
       </div>

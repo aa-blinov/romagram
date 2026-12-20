@@ -10,7 +10,7 @@ Romagram is not affiliated with, endorsed by, sponsored by, or approved by Meta 
 
 The downloadable `romagram.apk` is a self-signed community build signed with a local Android debug/developer certificate. It is not signed by Meta, Google Play, or any recognized store authority. Android and Google Play Protect may display a warning about an unknown developer, and some devices may require enabling installation from an unknown source or disabling Play Protect scanning for the install to complete.
 
-The module APK is not the Instagram app. It is an LSPatch module that must be injected into a patched copy of Instagram on your own device.
+`romagram.apk` is only the module. It is not a standalone app and has no launcher activity, so it cannot be installed or opened on its own. It is also not the Instagram app: it must be injected into a patched copy of Instagram on your own device. When updating an existing patched build, install over it with `adb install -r` and do not uninstall it; uninstalling removes the app and its login data. Removing stock Instagram is only for the first switch to a patched build.
 
 ## No patched Instagram APK
 

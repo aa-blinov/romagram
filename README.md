@@ -11,7 +11,7 @@ A privacy-first LSPatch module for Instagram 459.1.0.56.68 (versionCode 38651480
 
 ## Quick start
 
-The public download is a self-signed LSPatch module, not a patched Instagram APK. You need your own arm64-v8a Instagram 459.1.0.56.68 APK, Java 21, and [LSPatch](https://github.com/JingMatrix/LSPatch).
+The public download (`romagram.apk`) is the self-signed Romagram LSPatch module. It is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. It is also not a patched Instagram APK. You need your own arm64-v8a Instagram 459.1.0.56.68 APK, Java 21, and [LSPatch](https://github.com/JingMatrix/LSPatch).
 
 ```bash
 # 1. Download romagram.apk from the latest GitHub Release
@@ -22,6 +22,12 @@ java -Xmx4g -jar lspatch.jar instagram-459-merged.apk \
 # 3. Install over an existing patched build, or after removing stock Instagram
 adb install -r out/instagram-459-merged-487-lspatched.apk
 ```
+
+### Updating and removing old installs
+
+- **Already have a Romagram-patched Instagram installed?** Do not uninstall it. Install the new patched APK over it with `adb install -r out/instagram-459-merged-487-lspatched.apk`. Uninstalling or clearing app storage deletes the Instagram login session and local app data. You may delete the old patched APK file from your computer after the update succeeds.
+- **Coming from stock Instagram?** Android rejects the patched APK because its signature differs from the store build. Remove stock Instagram once with `adb uninstall com.instagram.android`, then install the patched APK. This erases local Instagram data on the device, so back up anything you need first.
+- **Never uninstall the patched app just to update it.** Delete the old APK file if you want, but keep the installed app and use `adb install -r`.
 
 Open Instagram, sign in, then go to **Settings and activity** and tap **Romagram**. The settings dialog also opens by holding the top bar title, or from adb:
 
