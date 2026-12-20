@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Romagram — Instagram, on your terms</title>
+  <meta name="description" content="Romagram is a privacy-first LSPatch tweak suite for Instagram 459.1.0.56.68 on arm64-v8a: ghost mode, ad-free feeds, native media downloads, telemetry blocking, and higher-quality uploads.">
+  <meta name="color-scheme" content="light">
+  <meta property="og:title" content="Romagram — Instagram, on your terms">
+  <meta property="og:description" content="A privacy-first LSPatch tweak suite for Instagram 459.1.0.56.68 on arm64-v8a.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aa-blinov.github.io/romagram/">
+  <meta property="og:image" content="https://aa-blinov.github.io/romagram/assets/og-cover.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://aa-blinov.github.io/romagram/">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Romagram",
+    "operatingSystem": "Android 15, arm64-v8a, Instagram 459.1.0.56.68",
+    "applicationCategory": "UtilitiesApplication",
+    "softwareVersion": "0.1.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "codeRepository": "https://github.com/aa-blinov/romagram",
+    "description": "Privacy, download and upload-quality tweaks for Instagram 459.1.0.56.68, delivered as an LSPatch module."
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="Romagram home">
+        <img src="assets/app-icon.png" width="32" height="32" alt="">
+        <span>Romagram</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#features" data-i18n="navFeatures">Features</a>
+        <a href="#install" data-i18n="navInstall">Install</a>
+        <a href="#field-notes" data-i18n="navNotes">Field notes</a>
+        <a href="#disclaimer" data-i18n="navDisclaimer">Disclaimer</a>
+        <a href="#faq" data-i18n="navFaq">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang-btn="ru" aria-pressed="false">RU</button>
+        </div>
+        <a class="btn btn-small btn-primary" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-module.apk" data-i18n="navDownload">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1>
+            <span data-i18n="heroLine1">Instagram,</span><br>
+            <span class="accent" data-i18n="heroLine2">on your terms.</span>
+          </h1>
+          <p class="lede" data-i18n="heroLede">Ghost mode, ad-free feeds, native media downloads, telemetry blocking and higher-quality uploads — without root, wrapped in a clean Romagram identity.</p>
+          <div class="actions">
+            <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-module.apk">
+              <img src="assets/download-icon.png" width="22" height="22" alt="">
+              <span data-i18n="downloadModule">Download module</span>
+            </a>
+            <a class="btn btn-secondary btn-large" href="https://github.com/aa-blinov/romagram" data-i18n="viewSource">View source</a>
+          </div>
+          <p class="micro-note" data-i18n="heroNote">Self-signed module APK (v0.1.0). Requires your own arm64-v8a Instagram 459.1.0.56.68 APK and LSPatch. Not affiliated with Meta.</p>
+          <ul class="hero-points">
+            <li data-i18n="heroPoint1">No root required</li>
+            <li data-i18n="heroPoint2">MIT-licensed source</li>
+            <li data-i18n="heroPoint3">Works inside the native menus</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-label="Romagram interface preview">
+          <div class="device-stage">
+            <div class="float-chip chip-one">
+              <span class="chip-icon chip-icon-green" aria-hidden="true"></span>
+              <span data-i18n="chipTelemetry">Telemetry blocked</span>
+            </div>
+            <div class="float-chip chip-two">
+              <span class="chip-icon chip-icon-blue" aria-hidden="true"></span>
+              <span data-i18n="chipAds">Ads filtered</span>
+            </div>
+            <div class="float-chip chip-three">
+              <span class="chip-icon chip-icon-coral" aria-hidden="true"></span>
+              <span data-i18n="chipUpload">12 Mbps upload path</span>
+            </div>
+
+            <div class="phone">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-screen">
+                <div class="status-row">
+                  <span>9:41</span>
+                  <span class="status-pills" aria-hidden="true"><i></i><i></i><i></i></span>
+                </div>
+                <div class="mock-topbar">
+                  <span class="mock-plus" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+                  <span class="mock-brand">
+                    <img src="assets/app-icon.png" width="24" height="24" alt="">
+                    <strong>Romagram</strong>
+                  </span>
+                  <span class="mock-heart" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 5.7a5.4 5.4 0 0 0-7.7 0L12 6.8l-1.1-1.1a5.4 5.4 0 0 0-7.7 7.7L12 22l8.8-8.6a5.4 5.4 0 0 0 0-7.7Z"/></svg></span>
+                </div>
+                <div class="mock-stories">
+                  <div class="story"><span class="story-ring ring-one"></span><span class="story-label" data-i18n="mockStory1">Your story</span></div>
+                  <div class="story"><span class="story-ring ring-two"></span><span class="story-label" data-i18n="mockStory2">friends</span></div>
+                  <div class="story"><span class="story-ring ring-three"></span><span class="story-label" data-i18n="mockStory3">reels</span></div>
+                  <div class="story"><span class="story-ring ring-four"></span><span class="story-label" data-i18n="mockStory4">explore</span></div>
+                </div>
+                <div class="mock-post">
+                  <div class="mock-post-head">
+                    <span class="avatar"></span>
+                    <span class="mock-user"><strong data-i18n="mockUser">your feed</strong><small data-i18n="mockAudio">Original audio</small></span>
+                    <span class="mock-more" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>
+                  </div>
+                  <div class="mock-media">
+                    <div class="media-orb media-orb-a"></div>
+                    <div class="media-orb media-orb-b"></div>
+                    <span class="media-tag" data-i18n="mockMediaTag">Clean timeline</span>
+                  </div>
+                </div>
+                <div class="mock-sheet">
+                  <span class="sheet-handle" aria-hidden="true"></span>
+                  <p class="sheet-title" data-i18n="mockSheetTitle">More actions</p>
+                  <div class="sheet-row sheet-row-active">
+                    <img src="assets/download-icon.png" width="26" height="26" alt="">
+                    <span data-i18n="mockDownload">Download</span>
+                    <span class="sheet-badge" data-i18n="mockDownloadMeta">to Downloads/Romagram</span>
+                  </div>
+                  <div class="sheet-row">
+                    <span class="sheet-icon" aria-hidden="true"></span>
+                    <span data-i18n="mockSave">Save</span>
+                  </div>
+                  <div class="sheet-row">
+                    <span class="sheet-icon sheet-icon-soft" aria-hidden="true"></span>
+                    <span data-i18n="mockRemix">Remix</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="facts" aria-label="Key facts">
+      <div class="wrap facts-grid">
+        <div class="fact">
+          <span class="fact-value">459.1.0.56.68</span>
+          <span class="fact-label" data-i18n="factBuild">Target Instagram build</span>
+        </div>
+        <div class="fact">
+          <span class="fact-value">arm64-v8a</span>
+          <span class="fact-label" data-i18n="factAbi">Supported ABI</span>
+        </div>
+        <div class="fact">
+          <span class="fact-value">0</span>
+          <span class="fact-label" data-i18n="factRoot">Root permissions needed</span>
+        </div>
+        <div class="fact">
+          <span class="fact-value">MIT</span>
+          <span class="fact-label" data-i18n="factLicense">Open-source license</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section features" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 data-i18n="featuresTitle">Everything you miss from classic mods, rebuilt for IG 459.</h2>
+          <p class="section-lede" data-i18n="featuresLede">Each hook targets a specific IG 459 flow, is written as a Kotlin Xposed module, and is wired into LSPatch with DexKit anchors so updates are easy to audit.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card feature-wide card-ghost">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>
+            </div>
+            <p class="feature-tag" data-i18n="tagGhost">Ghost mode</p>
+            <h3 data-i18n="featGhostTitle">Watch without leaving footprints.</h3>
+            <p data-i18n="featGhostText">Hide story views, typing indicators, Direct read receipts and live viewer heartbeats. Toggles live in one settings dialog and can be switched independently.</p>
+            <div class="feature-meta" data-i18n="featGhostMeta">Stories · Typing · Direct · Live</div>
+          </article>
+
+          <article class="feature-card feature-wide card-ads">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/><path d="M8 4v16M16 4v16"/></svg>
+            </div>
+            <p class="feature-tag" data-i18n="tagAds">Clean feed</p>
+            <h3 data-i18n="featAdsTitle">Ads filtered at the response layer.</h3>
+            <p data-i18n="featAdsText">Timeline, Stories, Reels, Explore and async ad payloads are rewritten before parsing. The response keeps its exact byte length, so IG never sees a broken Content-Length.</p>
+            <div class="feature-meta" data-i18n="featAdsMeta">Timeline · Stories · Reels · Explore</div>
+          </article>
+
+          <article class="feature-card card-download">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            </div>
+            <p class="feature-tag" data-i18n="tagDownload">Native download</p>
+            <h3 data-i18n="featDownloadTitle">A Download row where you already look.</h3>
+            <p data-i18n="featDownloadText">Posts, Reels and Stories get a native Download item with the Romagram icon. Files land in Downloads/Romagram with username, date and slide numbering.</p>
+          </article>
+
+          <article class="feature-card card-telemetry">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg>
+            </div>
+            <p class="feature-tag" data-i18n="tagTelemetry">Telemetry off</p>
+            <h3 data-i18n="featTelemetryTitle">Logging endpoints stop at localhost.</h3>
+            <p data-i18n="featTelemetryText">Analytics URLs, MQTT config, Tigon telemetry paths and early crash pings are redirected or skipped. Functional API traffic stays untouched.</p>
+          </article>
+
+          <article class="feature-card card-upload">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9"/><path d="m7 13 5-5 5 5"/><path d="M4 4h16"/></svg>
+            </div>
+            <p class="feature-tag" data-i18n="tagUpload">High quality upload</p>
+            <h3 data-i18n="featUploadTitle">12 Mbps on the client side.</h3>
+            <p data-i18n="featUploadText">Forces the high-quality media upload path and raises client video transcode bitrate from 9 Mbps to 12 Mbps. Instagram may still re-encode server-side.</p>
+          </article>
+
+          <article class="feature-card card-identity">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M9 15V9h3.2a2 2 0 0 1 0 4H9"/><path d="m13 13 2.5 3"/><path d="M8 20v1"/></svg>
+            </div>
+            <p class="feature-tag" data-i18n="tagIdentity">One identity</p>
+            <h3 data-i18n="featIdentityTitle">Romagram from launcher to settings.</h3>
+            <p data-i18n="featIdentityText">A unified icon set, Romagram label, a dedicated entry in Settings and activity, and a clean settings dialog built in the Instagram visual language.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="showcase" aria-label="Settings preview">
+      <div class="wrap showcase-grid">
+        <div class="showcase-copy">
+          <h2 data-i18n="showcaseTitle">Settings that feel native, not bolted on.</h2>
+          <p data-i18n="showcaseLede">Romagram opens from the bottom of Settings and activity, or by holding the top bar title. Every switch writes to the same preferences file inside Instagram's data directory, and takes effect without a reboot.</p>
+          <ul class="check-list">
+            <li data-i18n="showcasePoint1">Bilingual settings header: Romagram settings / Настройки Romagram</li>
+            <li data-i18n="showcasePoint2">Localized Download label and native icon in post, Reel and Story menus</li>
+            <li data-i18n="showcasePoint3">Diagnostics and MobileConfig tools for advanced users</li>
+          </ul>
+        </div>
+        <div class="settings-mock" aria-label="Romagram settings preview">
+          <div class="settings-mock-head">
+            <img src="assets/logo-wide.png" width="320" height="80" alt="Romagram">
+            <p data-i18n="settingsMockTitle">Romagram settings</p>
+          </div>
+          <div class="setting-row">
+            <div><strong>Ghost: Stories</strong><span data-i18n="settingGhost">Block stories seen requests</span></div>
+            <span class="toggle" aria-hidden="true"></span>
+          </div>
+          <div class="setting-row">
+            <div><strong>Remove Ads</strong><span data-i18n="settingAds">Filter ads in feed, Stories, Reels and Explore</span></div>
+            <span class="toggle toggle-on" aria-hidden="true"></span>
+          </div>
+          <div class="setting-row">
+            <div><strong>Disable Analytics</strong><span data-i18n="settingTelemetry">Block telemetry endpoints and crash pings</span></div>
+            <span class="toggle toggle-on" aria-hidden="true"></span>
+          </div>
+          <div class="setting-row">
+            <div><strong>High Quality Upload</strong><span data-i18n="settingUpload">Boost video transcode bitrate to 12 Mbps</span></div>
+            <span class="toggle toggle-on" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section install" id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 data-i18n="installTitle">Three steps from download to first launch.</h2>
+          <p class="section-lede" data-i18n="installLede">Romagram ships as a self-signed LSPatch module. It does not include Instagram itself; you patch your own arm64-v8a APK with LSPatch injectdex mode.</p>
+        </div>
+        <div class="steps">
+          <article class="step">
+            <span class="step-number">1</span>
+            <h3 data-i18n="step1Title">Download the module</h3>
+            <p data-i18n="step1Text">Grab romagram-module.apk from the latest GitHub release. Android may warn about an unknown developer because the APK is signed with a local debug certificate.</p>
+            <a class="text-link" href="https://github.com/aa-blinov/romagram/releases/latest" data-i18n="step1Link">Open releases</a>
+          </article>
+          <article class="step">
+            <span class="step-number">2</span>
+            <h3 data-i18n="step2Title">Patch your own Instagram APK</h3>
+            <p data-i18n="step2Text">Merge the base and config APKs for Instagram 459.1.0.56.68, then inject the module with LSPatch. The injectdex flag is required; without it Instagram switches class loaders and fails with VerifyError.</p>
+          </article>
+          <article class="step">
+            <span class="step-number">3</span>
+            <h3 data-i18n="step3Title">Install and open Romagram</h3>
+            <p data-i18n="step3Text">Install the patched APK, sign in, then open Settings and activity and tap Romagram. Enable the switches you want and restart Instagram if a hook needs a fresh process.</p>
+          </article>
+        </div>
+        <div class="terminal-card">
+          <div class="terminal-head">
+            <span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span data-i18n="terminalTitle">Patch with LSPatch</span>
+            <button type="button" class="copy-btn" data-copy="java -Xmx4g -jar lspatch.jar instagram-459-merged.apk -m romagram-module.apk -l 2 --injectdex -f -o out" data-copy-label="Copied">Copy</button>
+          </div>
+          <pre><code><span class="prompt">$</span> java -Xmx4g -jar lspatch.jar instagram-459-merged.apk \
+  -m romagram-module.apk -l 2 --injectdex -f -o out
+
+<span class="cmt"># install over your existing patched build to keep your session</span>
+<span class="prompt">$</span> adb install -r out/instagram-459-merged-487-lspatched.apk</code></pre>
+        </div>
+        <p class="install-note"><span data-i18n="installNote">Full build and patch notes live in</span> <a href="https://github.com/aa-blinov/romagram/blob/main/docs/build.md" data-i18n="installNoteLink">docs/build.md</a>.</p>
+      </div>
+    </section>
+
+    <section class="section field-notes" id="field-notes">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 data-i18n="notesTitle">What was verified on a logged-in Android 15 emulator.</h2>
+          <p class="section-lede" data-i18n="notesLede">No testimonials, no invented numbers. These are the checks recorded in the repository from a Pixel 7 arm64-v8a emulator running Android 15.</p>
+        </div>
+        <div class="notes-grid">
+          <article class="note-card">
+            <span class="note-status note-ok" data-i18n="noteVerified">Verified</span>
+            <h3 data-i18n="noteFeedTitle">Feed, Reels and Stories still load</h3>
+            <p data-i18n="noteFeedText">After ad filtering and telemetry blocking, the timeline, Reels and Stories open without crashes. Logs show Ads filtered and Telemetry blocked lines.</p>
+          </article>
+          <article class="note-card">
+            <span class="note-status note-ok" data-i18n="noteVerified">Verified</span>
+            <h3 data-i18n="noteDownloadTitle">Native Download saves valid files</h3>
+            <p data-i18n="noteDownloadText">Post carousels, Reels and Story photos were downloaded from the native menu into Downloads/Romagram and checked with ffprobe and file magic.</p>
+          </article>
+          <article class="note-card">
+            <span class="note-status note-info" data-i18n="noteMeasured">Measured</span>
+            <h3 data-i18n="noteUploadTitle">Upload bitrate: 9 Mbps to 12 Mbps</h3>
+            <p data-i18n="noteUploadText">The module logged a client transcode bump from 9,000,000 to 12,000,000 bps. Instagram still re-encoded the published Reel to 720p near 1 Mbps, so treat the server output as a separate limit.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section disclaimer-section" id="disclaimer">
+      <div class="wrap">
+        <div class="disclaimer-card">
+          <div class="disclaimer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4"/><path d="M12 16.5v.2"/></svg>
+          </div>
+          <div class="disclaimer-body">
+            <h2 data-i18n="disclaimerTitle">Honest disclaimer: this is a community build for friends.</h2>
+            <p class="disclaimer-lede" data-i18n="disclaimerLede">Romagram was built as a personal project and shared so other people can try it. Read the limits before you install anything.</p>
+            <ul class="disclaimer-list">
+              <li data-i18n="disc1">Independent project. Romagram is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc., Instagram, or Google.</li>
+              <li data-i18n="disc2">Self-signed package. The module APK is signed with a local developer/debug certificate and is not an official Google Play or Meta release. Android and Play Protect may show an unknown developer warning.</li>
+              <li data-i18n="disc3">No patched Instagram APK. This repository distributes the Romagram module and source code, not Meta's proprietary Instagram app. You must supply your own legally obtained Instagram 459.1.0.56.68 arm64-v8a APK and patch it with LSPatch.</li>
+              <li data-i18n="disc4">Account risk. Modifying Instagram may violate its Terms of Service and can lead to account restrictions or a permanent ban. Use a secondary account, keep backups, and do not test on an account you cannot afford to lose.</li>
+              <li data-i18n="disc5">No warranty. The module is provided as-is under the MIT License, without guarantees of fitness, stability, or compatibility with future Instagram versions. Hooks target one specific build and can break after an update.</li>
+              <li data-i18n="disc6">Download only from the official repository and its GitHub Releases. A re-uploaded APK from another source may be modified and unsafe.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section faq" id="faq">
+      <div class="wrap faq-wrap">
+        <div class="section-head">
+          <h2 data-i18n="faqTitle">Questions people ask before flashing.</h2>
+        </div>
+        <div class="faq-list">
+          <details>
+            <summary data-i18n="faq1Q">Is Romagram free?</summary>
+            <p data-i18n="faq1A">Yes. The source code is MIT-licensed and the module APK is published on GitHub Releases. There are no paid tiers, accounts or servers operated by the project.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq2Q">Does it require root?</summary>
+            <p data-i18n="faq2A">No. Romagram runs as an LSPatch module injected into the Instagram APK with the injectdex flag. You need adb or a file manager to install the patched APK.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq3Q">Which Instagram version works?</summary>
+            <p data-i18n="faq3A">Instagram 459.1.0.56.68, versionCode 386514807, arm64-v8a. Every hook is anchored to that build; newer Instagram releases may rename classes and break hooks until the module is updated.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq4Q">Why does Android say the app is unsafe?</summary>
+            <p data-i18n="faq4A">Because the build is self-signed with a local debug certificate rather than signed by Meta or distributed through Google Play. That warning is expected for community builds; verify the SHA-256 on the release page before installing.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq5Q">Will downloads always work for videos?</summary>
+            <p data-i18n="faq5A">Not always. Photos and indexed videos match the media cache reliably. A Story video loaded from an old on-disk cache and missing from network logs falls back to the recent-media chooser. The limitations are documented in the README and docs.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="download-band">
+      <div class="wrap download-band-inner">
+        <div>
+          <h2 data-i18n="bandTitle">Take your feed back, with your eyes open.</h2>
+          <p data-i18n="bandText">Download the self-signed module, read the disclaimer, and patch your own Instagram APK with LSPatch.</p>
+        </div>
+        <div class="band-actions">
+          <a class="btn btn-white btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-module.apk" data-i18n="downloadModule">Download module</a>
+          <a class="btn btn-outline-light btn-large" href="https://github.com/aa-blinov/romagram" data-i18n="viewSource">View source</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img src="assets/app-icon.png" width="24" height="24" alt="">
+        <span>Romagram</span>
+      </div>
+      <p class="footer-copy" data-i18n="footerCopy">MIT License, 2026 Alexander Blinov. Not affiliated with Meta or Instagram.</p>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="https://github.com/aa-blinov/romagram" data-i18n="footerGithub">GitHub</a>
+        <a href="https://github.com/aa-blinov/romagram/blob/main/docs/disclaimer.md" data-i18n="navDisclaimer">Disclaimer</a>
+        <a href="https://github.com/aa-blinov/romagram/blob/main/LICENSE" data-i18n="footerLicense">License</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

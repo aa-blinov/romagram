@@ -1,0 +1,173 @@
+package dev.romagram.mod
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.Typeface
+import android.graphics.Color
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.util.TypedValue
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import java.io.File
+
+object SettingsDialog {
+    fun show(activity: Activity, onRescan: () -> Unit) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val pad = dp(activity, 16)
+        val container = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, dp(activity, 8), pad, dp(activity, 8))
+        }
+
+        for (spec in RomagramPrefs.toggles) {
+            val row = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(activity, 8), 0, dp(activity, 8))
+            }
+            val labels = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            labels.addView(TextView(activity).apply {
+                text = spec.title
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTypeface(typeface, Typeface.BOLD)
+            })
+            labels.addView(TextView(activity).apply {
+                text = spec.summary
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                alpha = 0.72f
+            })
+            val sw = Switch(activity).apply {
+                isChecked = RomagramPrefs.isEnabled(spec.key, spec.defaultValue)
+                setOnCheckedChangeListener { _, checked ->
+                    RomagramPrefs.setEnabled(spec.key, checked)
+                }
+            }
+            row.addView(labels)
+            row.addView(sw)
+            row.setOnClickListener { sw.toggle() }
+            container.addView(row)
+        }
+
+        val scroll = ScrollView(activity).apply { addView(container) }
+        val logo = ImageView(activity).apply {
+            setImageBitmap(BrandAssets.logoWide())
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(activity, 4), dp(activity, 10), dp(activity, 4), dp(activity, 2))
+        }
+        val night = (activity.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val title = TextView(activity).apply {
+            text = settingsHeader(activity)
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(if (night) Color.rgb(245, 245, 245) else Color.rgb(38, 38, 38))
+            setPadding(dp(activity, 4), 0, dp(activity, 4), dp(activity, 4))
+        }
+        val titleColumn = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(logo, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(title, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        val titleBox = FrameLayout(activity).apply {
+            addView(titleColumn, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            ))
+        }
+        AlertDialog.Builder(activity)
+            .setCustomTitle(titleBox)
+            .setView(scroll)
+            .setNeutralButton("Diagnostics") { _, _ -> showDiagnostics(activity, onRescan) }
+            .setNegativeButton("MobileConfig") { _, _ -> showMobileConfig(activity) }
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private fun showDiagnostics(activity: Activity, onRescan: () -> Unit) {
+        val sb = StringBuilder()
+        sb.append("Package: ").append(activity.packageName).append('\n')
+        val report = DexTargets.lastReport
+        if (report.isEmpty()) {
+            sb.append("No DexKit results yet.\n")
+        } else {
+            for (entry in report) {
+                sb.append('\n').append("[").append(entry.name).append("] ")
+                    .append(entry.descriptors.size).append(" cached\n")
+                entry.descriptors.take(3).forEach { sb.append(" • ").append(it).append('\n') }
+            }
+        }
+        AlertDialog.Builder(activity)
+            .setTitle("DexKit Diagnostics")
+            .setMessage(sb.toString())
+            .setNeutralButton("Rescan") { _, _ ->
+                RomagramPrefs.clearDexCache()
+                onRescan()
+                Toast.makeText(activity, "DexKit rescan started", Toast.LENGTH_SHORT).show()
+            }
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun showMobileConfig(activity: Activity) {
+        val file = File(activity.filesDir, "mobileconfig/mc_overrides.json")
+        val content = if (file.exists() && file.length() > 0) {
+            file.readText().take(4000)
+        } else {
+            "No mc_overrides.json found yet at:\n${file.absolutePath}"
+        }
+        val b = AlertDialog.Builder(activity)
+            .setTitle("MobileConfig Overrides")
+            .setMessage(content)
+            .setPositiveButton("OK", null)
+        if (file.exists()) {
+            b.setNegativeButton("Reset") { _, _ ->
+                file.delete()
+                Toast.makeText(activity, "mc_overrides.json deleted", Toast.LENGTH_SHORT).show()
+            }
+        }
+        b.show()
+    }
+
+    private fun settingsHeader(activity: Activity): String {
+        val locales = activity.resources.configuration.locales
+        val lang = if (locales != null && !locales.isEmpty) locales.get(0).language
+        else java.util.Locale.getDefault().language
+        return when (lang.lowercase(java.util.Locale.US)) {
+            "ru" -> "Настройки Romagram"
+            "uk" -> "Налаштування Romagram"
+            "kk" -> "Romagram параметрлері"
+            "de" -> "Romagram-Einstellungen"
+            "fr" -> "Paramètres Romagram"
+            "es" -> "Ajustes de Romagram"
+            "tr" -> "Romagram ayarları"
+            "pt" -> "Configurações do Romagram"
+            else -> "Romagram settings"
+        }
+    }
+
+    private fun dp(activity: Activity, value: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            activity.resources.displayMetrics
+        ).toInt()
+}

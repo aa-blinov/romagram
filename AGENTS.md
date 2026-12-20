@@ -1,0 +1,56 @@
+# AGENTS.md — agent context for `romagram`
+
+Romagram is an Xposed/LSPatch module for Instagram 459.1.0.56.68 plus a static bilingual landing page. This file is the quick re-entry surface: commands first, file map second, traps third.
+
+## Run / build / test
+
+```bash
+# Repository and site tests (Python 3 standard library only)
+python3 -m unittest discover -s tests -v
+
+# Build the Kotlin module (debug-signed local APK)
+export JAVA_HOME="/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"
+export ANDROID_HOME="/opt/homebrew/share/android-commandlinetools"
+./gradlew :app:assembleDebug
+
+# Preview the bilingual landing page
+python3 -m http.server -d site 8000
+
+# House-style check (run from a sibling checkout of golden-repo)
+python3 ../golden-repo/scripts/housecheck.py --strict .
+```
+
+Patching a host APK is intentionally manual and documented in `docs/build.md`; it requires the user's own Instagram APK and LSPatch.
+
+## Where things live
+
+| Path | What it is |
+| --- | --- |
+| `app/src/main/java/dev/romagram/mod/` | Kotlin module: `RomagramHook.kt`, `RomagramPrefs.kt`, `SettingsDialog.kt`, `BrandAssets.kt`, `DexTargets.kt` |
+| `app/src/main/res/` | Module manifest resources, including `drawable-nodpi/romagram_app_icon.png` |
+| `site/` | Static bilingual landing page: `index.html`, `style.css`, `site.js`, `assets/` |
+| `tests/` | Stdlib Python tests for the site, translations, assets and repository metadata |
+| `scripts/` | Packaging and local preview helpers |
+| `docs/` | Architecture, build, disclaimer and screenshot notes |
+| `work/` | Ignored local workspace: merged/branded host APKs, brand sources and captured screenshots |
+| `out/` | Ignored patched APK output directory |
+| `tools/` | Ignored local toolchain: LSPatch, APKEditor, JADX, Gradle |
+
+## Traps
+
+- **`--injectdex` is mandatory for LSPatch.** Without it Instagram switches to `MultiDexClassLoaderLight` and crashes with `VerifyError`. The module was built and tested against JingMatrix LSPatch with `-l 2 --injectdex`.
+- **Do not use `adb uninstall` to update a patched build.** Use `adb install -r` to preserve the logged-in Instagram session. Fresh installations need stock Instagram removed first.
+- **Telemetry responses are length-sensitive.** `X.04ol` response chunks must be dispatched as independent 0-based `ByteBuffer` instances. Reusing a sliced buffer with a non-zero position causes `FEED_NOT_LOADING` and JSON errors near byte 4099.
+- **Module resources are not merged into the host by LSPatch.** Runtime brand bitmaps are embedded as base64 in `BrandAssets.kt`. Host resources such as the launcher icon and wordmark are changed in the decoded host APK with APKEditor.
+- **The top wordmark is intentionally transparent.** The host resource `instagram_wordmark_ig_wordmark_r3_finalize_v1` is replaced with a 1x1 transparent WebP so the feed top bar has no black-and-white label. The launcher label is set to `Romagram` in the host manifest.
+- **Every hook is version-specific.** Class names such as `X.0nel`, `X.0nqg`, `X.0Bmj`, `X.0R5p`, `X.0W5Z`, `X.04ol`, `X.04fl`, `X.0BW4` and `X.0gNr` are tied to Instagram 459.1.0.56.68 (versionCode 386514807). Re-verify DexKit anchors after any Instagram update.
+- **High Quality Upload has a server limit.** The module logs a 9 to 12 Mbps client transcode increase, but Instagram may still re-encode the published Reel to 720p near 1 Mbps. Do not promise improved server-delivered quality without a fresh measurement.
+- **Do not commit APKs, `work/`, `out/` or `tools/`.** They contain large proprietary binaries and local state; `.gitignore` excludes them. Never add a patched Instagram APK to the repository or releases.
+
+## Style / safety rails
+
+- **No emojis** in any tracked file; the house-style checker rejects them.
+- **English repository docs, bilingual landing.** README, docs, PRODUCT, DESIGN and AGENTS are English. The landing page keeps every visible string in both `en` and `ru` dictionaries in `site/site.js`.
+- **Keep disclaimer visible.** Any public-facing copy that mentions the download must say the module APK is self-signed, not affiliated with Meta/Instagram, and does not include a patched Instagram APK.
+- **Never silently remove working functionality.** Hooks are anchored to exact build IDs; ask before changing scope.
+- **No new runtime dependency without a reason.** The module uses Xposed API 82 and DexKit 2.3.1 only; the landing page uses no external runtime dependencies or CDNs.

@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to romagram. Versions are ordered newest first.
+
+## [Unreleased]
+
+### Added
+
+- Nothing yet.
+
+## 0.1.0 — 2026-12-21
+
+### Added
+
+- LSPatch module for Instagram 459.1.0.56.68 (arm64-v8a) with ghost mode for Stories, Typing, Direct and Live.
+- Remove Ads response filter for timeline, Stories, Reels, Explore and async ads with exact byte-length preservation.
+- Native Download menu items for posts, Reels and Stories, saving valid media to `Downloads/Romagram`.
+- Multi-layer telemetry blocking for Graph analytics, MQTT analytics and early crash pings.
+- High Quality Upload toggle that forces the high-quality path and raises client video transcode bitrate to 12 Mbps.
+- Romagram identity: launcher label, adaptive and legacy icons, hidden top wordmark, unified settings and download icons.
+- Dedicated Romagram row in Settings and activity, long-press shortcut, adb broadcast opener and bilingual settings dialog header.
+- Bilingual English/Russian static landing page in `site/` with download button and disclaimers.
+- Repository house standard files, tests, CI, release workflow and GitHub Pages workflow.

@@ -1,0 +1,16 @@
+*.apk
+*.apkm
+*.xapk
+tools/
+work/
+out/
+.gradle/
+build/
+app/build/
+local.properties
+.kotlin/
+.DS_Store
+.idea/
+.vscode/
+dist/
+*.iml

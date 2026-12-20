@@ -1,0 +1,121 @@
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+HTML = (SITE / "index.html").read_text(encoding="utf-8")
+CSS = (SITE / "style.css").read_text(encoding="utf-8")
+JS = (SITE / "site.js").read_text(encoding="utf-8")
+
+DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram-module.apk"
+
+
+def html_text_keys():
+    return set(re.findall(r'data-i18n="([^"]+)"', HTML))
+
+
+def js_language_keys(lang):
+    match = re.search(r"\n    %s: \{\n(.*?)\n    \}" % lang, JS, re.S)
+    if not match:
+        raise AssertionError("missing %s dictionary in site.js" % lang)
+    return set(re.findall(r"^      ([A-Za-z0-9]+):", match.group(1), re.M))
+
+
+class LandingPageTests(unittest.TestCase):
+    def test_required_files_and_assets_exist(self):
+        for rel in [
+            "index.html",
+            "style.css",
+            "site.js",
+            "assets/app-icon.png",
+            "assets/apple-touch-icon.png",
+            "assets/favicon.png",
+            "assets/logo-wide.png",
+            "assets/download-icon.png",
+            "assets/fonts/Onest-Variable.ttf",
+            "assets/fonts/OFL.txt",
+            "assets/og-cover.png",
+        ]:
+            self.assertTrue((SITE / rel).is_file(), "missing site/%s" % rel)
+
+    def test_metadata_and_structured_data(self):
+        self.assertIn('<meta charset="utf-8">', HTML)
+        self.assertIn('name="description"', HTML)
+        self.assertIn('name="viewport"', HTML)
+        self.assertIn('property="og:title"', HTML)
+        self.assertIn('rel="canonical"', HTML)
+        self.assertIn('rel="stylesheet" href="style.css"', HTML)
+        self.assertIn('src="site.js"', HTML)
+        block = re.search(r'<script type="application/ld\+json">(.*?)</script>', HTML, re.S)
+        self.assertIsNotNone(block)
+        data = json.loads(block.group(1))
+        self.assertEqual(data["name"], "Romagram")
+        self.assertIn("459.1.0.56.68", data["operatingSystem"])
+
+    def test_download_button_points_to_stable_release_asset(self):
+        self.assertIn(DOWNLOAD_URL, HTML)
+        self.assertGreaterEqual(HTML.count(DOWNLOAD_URL), 3)
+        self.assertIn("self-signed", HTML.lower())
+
+    def test_disclaimer_covers_required_statements(self):
+        lower = HTML.lower()
+        for phrase in [
+            "not affiliated",
+            "meta platforms",
+            "self-signed",
+            "debug certificate",
+            "no patched instagram apk",
+            "terms of service",
+            "warranty",
+        ]:
+            self.assertIn(phrase, lower)
+
+    def test_english_and_russian_dictionaries_cover_all_html_keys(self):
+        html_keys = html_text_keys()
+        en_keys = js_language_keys("en")
+        ru_keys = js_language_keys("ru")
+        self.assertEqual(en_keys, ru_keys)
+        self.assertEqual(html_keys - en_keys, set())
+        self.assertGreaterEqual(len(en_keys), 100)
+
+    def test_russian_copy_is_present(self):
+        for phrase in ["на твоих условиях", "Скачать модуль", "Дисклеймер", "Настройки Romagram", "Телеметрия"]:
+            self.assertIn(phrase, JS)
+        self.assertIn("lang-switch", HTML)
+        self.assertIn('data-lang-btn="en"', HTML)
+        self.assertIn('data-lang-btn="ru"', HTML)
+
+    def test_accessibility_hooks(self):
+        self.assertIn('class="skip-link"', HTML)
+        self.assertIn('href="#main"', HTML)
+        self.assertIn('<main id="main">', HTML)
+        self.assertIn(":focus-visible", CSS)
+        self.assertIn("prefers-reduced-motion", CSS)
+        self.assertIn('aria-pressed="true"', HTML)
+        self.assertIn("aria-label=", HTML)
+
+    def test_design_system_css_avoids_banned_hacks(self):
+        self.assertNotIn("gradient-text", CSS)
+        self.assertNotIn("backdrop-filter", CSS)
+        self.assertNotIn("🙂", HTML + CSS + JS)
+        for token in ["--blue: #0866ff", "--ink: #0b0d10", "@font-face", "Onest"]:
+            self.assertIn(token, CSS)
+
+    def test_local_links_and_images_resolve(self):
+        for attr in re.findall(r'(?:href|src)="([^"]+)"', HTML):
+            if attr.startswith(("http://", "https://", "#", "mailto:")):
+                continue
+            target = (SITE / attr).resolve()
+            self.assertTrue(target.exists(), "broken local reference: %s" % attr)
+
+    def test_no_external_runtime_dependencies(self):
+        self.assertNotIn("cdn.", HTML.lower())
+        self.assertNotIn("fonts.googleapis", HTML.lower())
+        self.assertNotIn("unpkg.com", HTML.lower())
+        self.assertNotIn("cdnjs", HTML.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()

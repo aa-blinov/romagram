@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T00:00:00Z",
+  "title": "Design System: romagram",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "value": "#0866ff", "role": "action and highlight" },
+      "primary-deep": { "value": "#0054d6", "role": "hover and links" },
+      "primary-soft": { "value": "#e7f0ff", "role": "soft accent fills" },
+      "ink": { "value": "#0b0d10", "role": "primary text" },
+      "ink-soft": { "value": "#4f5a66", "role": "secondary text" },
+      "canvas": { "value": "#ffffff", "role": "page ground" },
+      "surface": { "value": "#f5f6f8", "role": "alternating sections" },
+      "navy": { "value": "#0a0f1c", "role": "showcase ground" },
+      "green": { "value": "#0e8a5f", "role": "verified status" }
+    },
+    "typographyMeta": {
+      "family": "Onest",
+      "source": "site/assets/fonts/Onest-Variable.ttf",
+      "license": "SIL OFL 1.1",
+      "displayWeight": 780,
+      "bodyWeight": 400
+    },
+    "shadows": [
+      { "name": "card", "value": "0 1px 2px rgba(11,13,16,.06), 0 6px 18px rgba(11,13,16,.05)" },
+      { "name": "float", "value": "0 2px 4px rgba(11,13,16,.06), 0 18px 42px rgba(11,13,16,.11)" },
+      { "name": "primary", "value": "0 8px 22px rgba(11,13,16,.16)" }
+    ],
+    "motion": [
+      { "name": "float", "duration": "6s", "easing": "ease-in-out", "notes": "three status chips, disabled under prefers-reduced-motion" },
+      { "name": "hover", "duration": "160ms", "easing": "ease", "notes": "buttons and cards" }
+    ],
+    "breakpoints": [
+      { "name": "tablet", "width": "1020px" },
+      { "name": "small", "width": "820px" },
+      { "name": "mobile", "width": "600px" }
+    ]
+  },
+  "components": [
+    { "name": "Button", "variants": ["primary", "secondary", "white", "outline-light"], "radius": "999px", "minHeight": "42px", "largeMinHeight": "52px" },
+    { "name": "LangSwitch", "variants": ["en", "ru"], "radius": "999px" },
+    { "name": "FeatureCard", "radius": "16px", "padding": "26px" },
+    { "name": "PhoneMock", "width": "286px", "radius": "44px" },
+    { "name": "DisclaimerCard", "radius": "16px", "border": "1px solid line-strong" }
+  ],
+  "narrative": {
+    "northStar": "The blue checkmark on a clean white desk",
+    "overview": "A Meta-inspired product landing system: white and cloud-gray surfaces, signal blue CTAs, self-hosted Onest type, crafted phone and settings mockups, and factual bilingual copy with a prominent self-signed package disclaimer.",
+    "keyCharacteristics": [
+      "One signal blue for actions and highlights",
+      "White and cloud-gray surfaces with near-black ink",
+      "Bento feature grid with 12 to 16px cards",
+      "Crafted device mockup and dark settings showcase",
+      "Bilingual EN/RU copy with localized metadata"
+    ],
+    "rules": [
+      "One Blue Rule: blue carries actions and highlights",
+      "Flat Surface Rule: full borders and soft offset shadows, no glass or one-sided rails",
+      "No gradient text and no kicker labels above headings"
+    ],
+    "dos": [
+      "Use Onest variable font self-hosted in site/assets/fonts",
+      "Keep EN and RU keys in sync in site/site.js",
+      "Show the self-signed and account-risk disclaimer prominently"
+    ],
+    "donts": [
+      "Do not imply Meta or Instagram affiliation",
+      "Do not distribute a patched Instagram APK",
+      "Do not use emoji as icons"
+    ]
+  }
+}

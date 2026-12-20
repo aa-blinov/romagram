@@ -1,0 +1,33 @@
+# Disclaimer and third-party notice
+
+Romagram is an independent community project created as a personal tool and shared so other people can try it. Read this page before downloading or installing anything.
+
+## No affiliation
+
+Romagram is not affiliated with, endorsed by, sponsored by, or approved by Meta Platforms, Inc., Instagram, Google, or any other platform vendor. Instagram and Meta are trademarks of their respective owners. All product names are used only to describe compatibility with a specific app build.
+
+## Self-signed package
+
+The downloadable `romagram-module.apk` is a self-signed community build signed with a local Android debug/developer certificate. It is not signed by Meta, Google Play, or any recognized store authority. Android and Google Play Protect may display a warning about an unknown developer, and some devices may require enabling installation from an unknown source or disabling Play Protect scanning for the install to complete.
+
+The module APK is not the Instagram app. It is an LSPatch module that must be injected into a patched copy of Instagram on your own device.
+
+## No patched Instagram APK
+
+This repository and its GitHub Releases do not distribute a patched Instagram APK or any proprietary Instagram binary. You must obtain Instagram 459.1.0.56.68 (arm64-v8a) yourself from a legitimate source and patch your own copy with LSPatch in `--injectdex` mode. Do not redistribute patched copies of Instagram from this project; that is outside the project's scope and may violate copyright and platform terms.
+
+## Account and terms-of-service risk
+
+Modifying or patching Instagram may violate Instagram's Terms of Service and community guidelines. Consequences can include temporary restrictions, feature limitations, or permanent account suspension. Use a secondary account for testing, keep backups of content you care about, and do not install Romagram on an account you cannot afford to lose. The maintainer does not accept responsibility for account actions taken by Instagram.
+
+## Compatibility and warranty
+
+Every hook is anchored to Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). Other versions, other ABIs, or future updates may crash, silently skip hooks, or behave differently. The project is provided as-is under the MIT License without warranties of fitness, stability, security, or compatibility. Some features have known limits, including server-side Reel re-encoding and Story video cache fallback; these are documented in the README and docs.
+
+## Download safety
+
+Download releases only from the official repository `https://github.com/aa-blinov/romagram` and its GitHub Releases page. A signed or re-uploaded APK from a third-party mirror can be modified with malware or unwanted analytics. Verify the checksum published with the release and the repository source before installing.
+
+## Privacy
+
+Romagram runs inside the Instagram process. It changes network requests locally and stores toggle values in Instagram's own shared preferences file. It does not operate a server, collect accounts, or send telemetry to the maintainer. Third-party dependencies are limited to Xposed API and DexKit as listed in `app/build.gradle.kts`, plus the Onest font under SIL OFL 1.1 for the landing page.
