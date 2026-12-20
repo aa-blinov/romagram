@@ -19,7 +19,7 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 ./gradlew :app:assembleDebug
 ```
 
-The debug-signed module APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Copy it to a release asset named `romagram-module.apk` when publishing; the landing page links to `releases/latest/download/romagram-module.apk`.
+The debug-signed module APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Copy it to a release asset named `romagram.apk` when publishing; the landing page links to `releases/latest/download/romagram.apk`.
 
 ## Merge the Instagram APK
 
@@ -79,5 +79,5 @@ Preferences are stored inside Instagram's data directory at `/data/data/com.inst
 1. Run `python3 -m unittest discover -s tests -v`.
 2. Run the golden-repo house-style check.
 3. Build the module APK and confirm it is signed with the local debug certificate, not an official signature.
-4. Create a GitHub release and upload `romagram-module.apk`.
+4. Create a GitHub release and upload `romagram.apk`.
 5. Update `CHANGELOG.md` before tagging.

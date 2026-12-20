@@ -22,7 +22,7 @@ Every tweak is anchored to the exact Instagram 459 build and tested on a logged-
 
 ## Operating Context
 
-A user downloads or builds `romagram-module.apk`, prepares an arm64-v8a Instagram 459.1.0.56.68 APK, and patches it with LSPatch in `--injectdex` mode. The patched client is installed with `adb install -r` over an existing patched build, or as a fresh install after removing stock Instagram. Inside the app, the user opens Settings and activity and taps the Romagram row, or holds the top bar title. Toggles write to `romagram_prefs.xml` in Instagram's shared preferences. Some hooks require a process restart.
+A user downloads or builds `romagram.apk`, prepares an arm64-v8a Instagram 459.1.0.56.68 APK, and patches it with LSPatch in `--injectdex` mode. The patched client is installed with `adb install -r` over an existing patched build, or as a fresh install after removing stock Instagram. Inside the app, the user opens Settings and activity and taps the Romagram row, or holds the top bar title. Toggles write to `romagram_prefs.xml` in Instagram's shared preferences. Some hooks require a process restart.
 
 ## Capabilities and Constraints
 
@@ -59,4 +59,4 @@ The name is Romagram everywhere. Visual identity uses the generated gradient squ
 
 ## Accessibility & Inclusion
 
-The landing page targets WCAG 2.2 AA: semantic landmarks, skip link, keyboard-operable language switch, visible focus rings, 44px minimum action heights, reduced-motion support, contrast-checked colors, and bilingual English/Russian content with `lang` updates. The Android settings dialog uses native Android widgets and system font scaling. Full screen-reader testing of Instagram itself is outside this project's scope.
+The landing page targets WCAG 2.2 AA: semantic landmarks, skip link, browser-locale language selection, visible focus rings, 44px minimum action heights, reduced-motion support, contrast-checked colors, and bilingual English/Russian content with `lang` updates. The Android settings dialog uses native Android widgets and system font scaling. Full screen-reader testing of Instagram itself is outside this project's scope.

@@ -24,7 +24,7 @@ The original host APK inputs (`work/`), patched APK outputs (`out/`), downloaded
 build input: stock Instagram 459.1.0.56.68 base + config.mdpi
    └─ APKEditor merge → work/instagram-459-merged.apk
         └─ APKEditor decode + brand replacements → work/instagram-459-romagram.apk
-             └─ LSPatch --injectdex with romagram-module.apk
+             └─ LSPatch --injectdex with romagram.apk
                   └─ patched APK installed on device
 
 runtime inside Instagram process:

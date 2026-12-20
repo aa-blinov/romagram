@@ -201,33 +201,6 @@ p {
   gap: 12px;
 }
 
-.lang-switch {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-
-.lang-btn {
-  border: 0;
-  background: transparent;
-  color: var(--ink-soft);
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  padding: 6px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  line-height: 1;
-  transition: background 160ms ease, color 160ms ease;
-}
-
-.lang-btn[aria-pressed="true"] {
-  background: var(--ink);
-  color: #fff;
-}
-
 /* Buttons */
 
 .btn {

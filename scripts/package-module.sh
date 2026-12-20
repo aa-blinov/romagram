@@ -14,7 +14,7 @@ fi
 
 ./gradlew :app:assembleDebug --no-daemon
 mkdir -p dist
-cp app/build/outputs/apk/debug/app-debug.apk dist/romagram-module.apk
-shasum -a 256 dist/romagram-module.apk > dist/romagram-module.apk.sha256
-printf 'Staged %s\n' "$ROOT/dist/romagram-module.apk"
-cat dist/romagram-module.apk.sha256
+cp app/build/outputs/apk/debug/app-debug.apk dist/romagram.apk
+shasum -a 256 dist/romagram.apk > dist/romagram.apk.sha256
+printf 'Staged %s\n' "$ROOT/dist/romagram.apk"
+cat dist/romagram.apk.sha256

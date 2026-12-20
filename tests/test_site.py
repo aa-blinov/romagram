@@ -9,7 +9,7 @@ HTML = (SITE / "index.html").read_text(encoding="utf-8")
 CSS = (SITE / "style.css").read_text(encoding="utf-8")
 JS = (SITE / "site.js").read_text(encoding="utf-8")
 
-DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram-module.apk"
+DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk"
 
 
 def html_text_keys():
@@ -81,11 +81,11 @@ class LandingPageTests(unittest.TestCase):
         self.assertGreaterEqual(len(en_keys), 100)
 
     def test_russian_copy_is_present(self):
-        for phrase in ["на твоих условиях", "Скачать модуль", "Дисклеймер", "Настройки Romagram", "Телеметрия"]:
+        for phrase in ["для Instagram", "Скачать Romagram", "Дисклеймер", "Настройки Romagram", "Телеметрия"]:
             self.assertIn(phrase, JS)
-        self.assertIn("lang-switch", HTML)
-        self.assertIn('data-lang-btn="en"', HTML)
-        self.assertIn('data-lang-btn="ru"', HTML)
+        self.assertNotIn("lang-switch", HTML)
+        self.assertNotIn("data-lang-btn", HTML)
+        self.assertIn("navigator.languages", JS)
 
     def test_accessibility_hooks(self):
         self.assertIn('class="skip-link"', HTML)
@@ -93,7 +93,7 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn('<main id="main">', HTML)
         self.assertIn(":focus-visible", CSS)
         self.assertIn("prefers-reduced-motion", CSS)
-        self.assertIn('aria-pressed="true"', HTML)
+        self.assertNotIn('aria-pressed="true"', HTML)
         self.assertIn("aria-label=", HTML)
 
     def test_design_system_css_avoids_banned_hacks(self):

@@ -360,9 +360,9 @@ Cards and mock panels use 14 to 16px corners; buttons and language controls are 
 - **Steps and notes:** same border and shadow family; numbered blue circle for sequence; status pills green (verified) or blue (measured).
 - **Disclaimer:** 1px border plus tinted warning icon tile; full-width list with drawn bullet dots, never a left border rail.
 
-### Language switch and controls
+### Controls
 
-- Pill container on Cloud background with two 32px buttons; active button uses ink fill and white text.
+- The interface language follows the browser locale (Russian for `ru` locales, English otherwise); there is no manual switch.
 - Copy button in terminal header uses outline-light style with localized Copied label.
 - All interactive targets are at least 36px high; primary actions are at least 44px.
 

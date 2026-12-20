@@ -1,7 +1,7 @@
 name: release
 
 # Tag-triggered release. A tag of v* builds the debug-signed module APK and
-# publishes it as the stable asset name romagram-module.apk that the landing
+# publishes it as the stable asset name romagram.apk that the landing
 # page download button points to.
 
 on:
@@ -38,10 +38,10 @@ jobs:
       - name: Stage release assets
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/romagram-module.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/romagram.apk
           cd dist
-          sha256sum romagram-module.apk > romagram-module.apk.sha256
-          cat romagram-module.apk.sha256
+          sha256sum romagram.apk > romagram.apk.sha256
+          cat romagram.apk.sha256
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -49,5 +49,5 @@ jobs:
           generate_release_notes: true
           body_path: CHANGELOG.md
           files: |
-            dist/romagram-module.apk
-            dist/romagram-module.apk.sha256
+            dist/romagram.apk
+            dist/romagram.apk.sha256

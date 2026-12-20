@@ -14,10 +14,10 @@ A privacy-first LSPatch module for Instagram 459.1.0.56.68 (versionCode 38651480
 The public download is a self-signed LSPatch module, not a patched Instagram APK. You need your own arm64-v8a Instagram 459.1.0.56.68 APK, Java 21, and [LSPatch](https://github.com/JingMatrix/LSPatch).
 
 ```bash
-# 1. Download romagram-module.apk from the latest GitHub Release
+# 1. Download romagram.apk from the latest GitHub Release
 # 2. Patch your own merged Instagram APK with injectdex mode
 java -Xmx4g -jar lspatch.jar instagram-459-merged.apk \
-  -m romagram-module.apk -l 2 --injectdex -f -o out
+  -m romagram.apk -l 2 --injectdex -f -o out
 
 # 3. Install over an existing patched build, or after removing stock Instagram
 adb install -r out/instagram-459-merged-487-lspatched.apk

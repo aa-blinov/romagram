@@ -8,7 +8,7 @@ Romagram is not affiliated with, endorsed by, sponsored by, or approved by Meta 
 
 ## Self-signed package
 
-The downloadable `romagram-module.apk` is a self-signed community build signed with a local Android debug/developer certificate. It is not signed by Meta, Google Play, or any recognized store authority. Android and Google Play Protect may display a warning about an unknown developer, and some devices may require enabling installation from an unknown source or disabling Play Protect scanning for the install to complete.
+The downloadable `romagram.apk` is a self-signed community build signed with a local Android debug/developer certificate. It is not signed by Meta, Google Play, or any recognized store authority. Android and Google Play Protect may display a warning about an unknown developer, and some devices may require enabling installation from an unknown source or disabling Play Protect scanning for the install to complete.
 
 The module APK is not the Instagram app. It is an LSPatch module that must be injected into a patched copy of Instagram on your own device.
 
