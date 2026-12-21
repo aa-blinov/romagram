@@ -6,7 +6,8 @@ All notable changes to romagram. Versions are ordered newest first.
 
 ### Changed
 
-- Landing page offers only the full app and clone build downloads; all module links and mentions were removed from the site, dictionaries and site tests.
+- Landing page now offers only the full app and clone build downloads; all module links and mentions were removed from the site, dictionaries and site tests.
+- Landing page rewritten with lighter, funnier copy and a romantic love-note section for Roma ("with love for my friend Roma, who is so far away, yet always so close to my heart"), plus decorative SVG hearts and matching English/Russian dictionaries.
 
 ### Fixed
 
