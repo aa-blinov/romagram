@@ -12,106 +12,118 @@
       navDownload: "Download",
       navOpen: "Open menu",
       navClose: "Close menu",
-      heroKicker: "A tiny love letter to Roma, disguised as an Instagram upgrade",
+      heroKicker: "For Roma, built into Instagram",
       heroLine1: "Romagram",
       heroLine2: "for Instagram",
-      heroLede: "Instagram without ads, tracking or read receipts — save photos and Reels, hide story views, pick feed quality and upload in better quality. Your feed, minus the nonsense.",
-      chipTelemetry: "No tracking",
-      chipAds: "No ads",
-      chipUpload: "Better uploads",
+      heroLede: "Instagram without ads, tracking or read receipts. Save photos and Reels, hide story views, choose feed quality and keep your phone quiet.",
       downloadFull: "Download the app",
       downloadClone: "Clone build",
-      viewSource: "View source",
-      heroNote: "Self-signed build, not affiliated with Meta or Instagram. Modifying Instagram can put your account at risk — use a backup account",
-      heroFacts: "Free and open source · No root needed · Made with love for Roma",
-      promiseKicker: "A calmer Instagram, with a letter inside",
-      promiseLine1: "Less noise. More you.",
-      promiseLine2: "And a little love for Roma.",
-      promiseNote: "Hand-built by one friend, not a corporation",
+      viewSource: "Source code",
+      heroNote: "Self-signed build, not affiliated with Meta or Instagram. Modifying Instagram carries account risk — use a secondary account.",
+      heroFacts: "Open source under MIT · No root required · Made for Roma",
+      promiseKicker: "A quieter client",
+      promiseLine1: "A quiet feed.",
+      promiseLine2: "And a letter tucked inside.",
+      promiseNote: "Built by hand for one person, kept open for anyone who prefers a calmer phone.",
+      specTargetLabel: "Base build",
+      specTargetVal: "Instagram 459.1",
+      specInstallLabel: "Setup",
+      specInstallVal: "No root required",
+      specQualityLabel: "Feed quality",
+      specQualityVal: "480p to 1080p",
+      specSourceLabel: "License",
+      specSourceVal: "MIT open source",
       featuresKicker: "Inside the app",
-      featuresTitle: "What you get",
-      featuresLede: "Everything works inside Instagram. Nothing extra to explain to your phone.",
-      showcaseKicker: "A look inside",
-      showcaseTitle: "A control room disguised as a settings dialog",
-      showcaseText: "Sign in, open Settings and activity, and tap Romagram. Ghost mode, no ads, analytics blocking, feed quality and more are all one toggle away.",
+      featuresTitle: "What changes",
+      featuresLede: "Every switch lives directly inside Instagram settings. No companion app, no background clutter.",
+      showcaseKicker: "Settings dialog",
+      showcaseTitle: "One menu inside Instagram",
+      showcaseText: "Open Settings and activity, tap Romagram, and choose what stays quiet. Select a group below to highlight its toggles on the screen.",
+      showcaseTabsAria: "Romagram settings groups",
+      tabGhostTitle: "Ghost mode",
+      tabGhostDesc: "Live, Stories, Typing and Direct receipts",
+      tabAnalyticsTitle: "Disable analytics",
+      tabAnalyticsDesc: "Telemetry, logging and crash pings on by default",
+      tabAdsTitle: "Remove ads",
+      tabAdsDesc: "Feed, Stories, Reels and Explore filtering",
+      tabControlsTitle: "Reading controls",
+      tabControlsDesc: "Swipe lock, external browser and clickable links",
       showcasePath: "Settings and activity → Romagram",
-      showcaseChip1: "Ghost mode",
-      showcaseChip2: "No ads",
-      showcaseChip3: "Balanced feed",
       showcaseAlt: "Romagram settings dialog inside Instagram",
       featGhostTitle: "Ghost mode",
-      featGhostHead: "Be a rumor, not a notification.",
-      featGhostText: "Hide story views, read receipts, typing and live viewers across Stories, Direct and Live — while the app keeps working like normal.",
+      featGhostHead: "Quiet presence across Stories, Direct and Live.",
+      featGhostText: "Independently hide story views, typing indicators, read receipts and live viewer heartbeats while the rest of the app behaves normally.",
       featAdsTitle: "No ads",
       featAdsHead: "Your thumb deserves a break.",
-      featAdsText: "Ads and sponsored posts are filtered out of your feed, Stories, Reels and Explore.",
+      featAdsText: "Sponsored posts and promoted cards are filtered out of your feed, Stories, Reels and Explore before they settle into view.",
       featDownloadTitle: "One-tap downloads",
-      featDownloadHead: "Because \"save\" should actually save.",
-      featDownloadText: "Save photos and Reels straight from the menu to Downloads/Romagram in one tap.",
+      featDownloadHead: "Direct saves straight to your gallery.",
+      featDownloadText: "A native Download item in post, Reel and Story menus saves original photos and videos into Downloads/Romagram.",
       featTelemetryTitle: "Less tracking",
-      featTelemetryHead: "Your business stays your business.",
-      featTelemetryText: "Analytics and crash reports are blocked before they leave your phone.",
+      featTelemetryHead: "Analytics stopped before leaving the device.",
+      featTelemetryText: "Telemetry endpoints, MQTT logging and early crash pings are redirected locally or skipped right from cold start.",
       featUploadTitle: "Better uploads",
-      featUploadHead: "We try; Instagram tries harder.",
-      featUploadText: "Uploads request a higher video bitrate, though Instagram can still re-encode them server-side.",
+      featUploadHead: "Higher bitrate out of your phone.",
+      featUploadText: "Raises client video transcoding from 9 to 12 Mbps. Instagram may still re-encode the published Reel on its servers.",
       featIdentityTitle: "Romagram look",
-      featIdentityHead: "Dressed like a proper app.",
-      featIdentityText: "Custom icon, clean top bar, feed quality selector and settings that restart the app automatically.",
+      featIdentityHead: "Cohesive from icon to settings.",
+      featIdentityText: "Custom icon, clean top bar, feed resolution picker and an automatic soft restart whenever a preference changes.",
       loveStamp: "For Roma",
+      loveSealAria: "Send a warm pulse",
       loveKicker: "With love for my friend Roma",
       loveTitle: "Who is so far away, yet always so close to my heart",
-      loveText: "They say distance makes the heart grow fonder. Mine just keeps growing this app for you.",
+      loveText: "Distance has a way of making small gestures matter more. So I built you a quieter corner of an app we open every day.",
       loveChip1: "Hugging you across the distance",
       loveChip2: "Always in my thoughts",
-      loveChip3: "This one is for you, Roma",
-      loveSub: "May your feed be ad-free, your stories unseen, and your Reels downloaded before the Wi-Fi gives up.",
-      lovePs: "P.S. Yes, this whole app is just an elaborate way to say: I miss you, Roma.",
+      loveChip3: "Made for you, Roma",
+      loveSub: "May your feed stay free of noise, your stories stay yours, and every Reel you want to keep save on the first tap.",
+      lovePs: "P.S. Press the wax seal if you want a small reminder that I miss you.",
       loveSignature: "— your friend, always close",
-      installKicker: "Three small steps",
-      installTitle: "Install",
-      installLede: "The full app and the clone build are ready to install. No secret handshake required.",
+      installKicker: "Setup",
+      installTitle: "Install in three steps",
+      installLede: "Pick either the original-package build or the side-by-side clone. Both install like a standard Android APK.",
       step1Title: "Download",
-      step1Text: "Get the full app or the clone build for a second package name. Both install like a normal APK, only cooler.",
+      step1Text: "Choose the full build for the original package, or the clone build to run alongside stock Instagram.",
       step1FullLink: "Full app (romagram-full.apk)",
       step1CloneLink: "Clone build (romagram-clone.apk)",
       step2Title: "Install",
-      step2Text: "Install the full app over an existing Romagram build, or install the clone build alongside Instagram. Remove stock Instagram first before installing the original-package build. Android may dramatically ask if you are sure — you are.",
+      step2Text: "Update directly over an existing Romagram build to keep your login. Switching from stock Instagram requires removing it once before installing the full package. Confirm the unknown-app prompt in Android.",
       step3Title: "Sign in",
-      step3Text: "Open Instagram, sign in and find Romagram in Settings and activity. Changed settings restart the app automatically when you close the dialog. It is very polite like that.",
-      disclaimerKicker: "The serious bit",
+      step3Text: "Open the app, sign in, and find Romagram under Settings and activity. Any changed setting restarts the task cleanly when you close the dialog.",
+      disclaimerKicker: "Before installing",
       disclaimerTitle: "Disclaimer",
       disc1: "Romagram is an independent project. It is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc., Instagram or Google",
       disc2: "The builds are self-signed and not released by Meta or Google Play. Android may warn you about an unknown developer — that is expected",
       disc3: "The full and clone apps are patched builds with Instagram inside (romagram-full.apk, romagram-clone.apk). Modifying Instagram may violate its Terms of Service and can lead to account restrictions or a permanent ban. Use a secondary account and keep backups",
       disc4: "Provided as-is under the MIT License, without a warranty of fitness, stability or compatibility with future Instagram versions. Download only from the official repository and its GitHub Releases",
-      faqKicker: "Questions, answered",
+      faqKicker: "Questions",
       faqTitle: "FAQ",
-      faqLede: "Still wondering whether Romagram fits your feed? Start here.",
+      faqLede: "Practical notes on compatibility, updates, downloads and how the clone build differs.",
       faq1Q: "Is Romagram free?",
-      faq1A: "Yes. It is free, with no account or subscription. The source code is open under the MIT License. Cheaper than a plane ticket to someone you miss.",
+      faq1A: "Yes. No accounts, no subscriptions, and full source code published under the MIT License.",
       faq2Q: "Do I need root?",
-      faq2A: "No. Install the app like any other APK. Your phone does the heavy lifting; we just bring the good mood.",
+      faq2A: "No. Install either build like a regular Android APK.",
       faq3Q: "Which Instagram version does it work with?",
-      faq3A: "Instagram 459.1.0.56.68 on 64-bit Android phones. Turn off auto-updates to stay on this version.",
+      faq3A: "Instagram 459.1.0.56.68 on 64-bit Android phones. Disable auto-updates to stay on this build.",
       faq4Q: "Why does Android warn about the app?",
-      faq4A: "The builds are self-signed and not from Google Play or Meta, so Android may call it an unknown app. That is normal. Even cool apps have trust issues.",
+      faq4A: "The APKs are self-signed outside Google Play and Meta, so Android flags them as coming from an unknown developer. That is expected.",
       faq5Q: "What is the difference between the two downloads?",
-      faq5A: "romagram-full.apk uses package com.instagram.android. romagram-clone.apk uses com.romagram.clone and the label Romagram Clone so it can be installed alongside.",
+      faq5A: "romagram-full.apk uses package com.instagram.android. romagram-clone.apk uses com.romagram.clone under the label Romagram Clone so it installs alongside Instagram.",
       faq6Q: "Do downloads always work?",
-      faq6A: "Almost always. An old Story video from cache may open your recent media instead of saving. Instagram keeps its secrets.",
+      faq6A: "Almost always. An older Story video served from cache may open a recent-media picker instead of saving directly.",
       faq7Q: "Do settings apply right away?",
-      faq7A: "No. Changing any toggle or feed quality and closing the Romagram dialog restarts Instagram automatically so all hooks reload with the new values. If nothing changed, the app stays open. It knows when to relax.",
+      faq7A: "No. Closing the Romagram dialog after changing a toggle or feed quality restarts the Instagram task automatically so hooks reload with the new values. Leaving values unchanged keeps the app open.",
       faq8Q: "What is the clone build?",
-      faq8A: "romagram-clone.apk is the same patched app under package com.romagram.clone with the label Romagram Clone. Separate provider authorities and permissions let it install next to the original-package build; the same account-risk warnings apply",
+      faq8A: "romagram-clone.apk is the same patched app under package com.romagram.clone with label Romagram Clone. Separate provider authorities and permissions allow side-by-side installation; the same account-risk warnings apply.",
       faq9Q: "Who is Roma?",
-      faq9A: "The very friend this whole thing was made for. If you are not Roma, you are still welcome to use the app — and to say hi.",
-      bandKicker: "Ready when you are",
+      faq9A: "The friend this project was originally built for. Everyone else is welcome to use it too.",
+      bandKicker: "Download",
       bandLine1: "A calmer feed",
       bandLine2: "and a little love.",
-      bandText: "Try the full app or the clone build for a separate package name. Read the disclaimer first — it is the only serious paragraph here.",
-      bandNote: "Tested on Android 15 and 17 · Free and open source under MIT",
-      footerTagline: "Find your calmer feed.",
-      footerCopy: "MIT License, 2026 Alexander Blinov. Made with love for Roma. Not affiliated with Meta or Instagram.",
+      bandText: "Choose the full package or the side-by-side clone build. Read the disclaimer first before signing in.",
+      bandNote: "Tested on Android 15 and 17 · Open source under MIT",
+      footerTagline: "A quieter Instagram for Android.",
+      footerCopy: "MIT License, 2026 Alexander Blinov. Built with love for Roma. Not affiliated with Meta or Instagram.",
       footerExplore: "Explore",
       footerProject: "Project",
       footerGithub: "GitHub",
@@ -127,105 +139,117 @@
       navDownload: "Скачать",
       navOpen: "Открыть меню",
       navClose: "Закрыть меню",
-      heroKicker: "Маленькое письмо любви для Ромы, замаскированное под улучшение Instagram",
+      heroKicker: "Для Ромы, прямо внутри Instagram",
       heroLine1: "Romagram",
       heroLine2: "для Instagram",
-      heroLede: "Instagram без рекламы, слежки и отметок о прочтении — сохраняй фото и Reels, скрывай просмотры историй, выбирай качество ленты и загружай видео в лучшем качестве. Твоя лента — без лишнего шума.",
-      chipTelemetry: "Без слежки",
-      chipAds: "Без рекламы",
-      chipUpload: "Лучше качество загрузки",
+      heroLede: "Instagram без рекламы, слежки и отметок о прочтении. Сохраняй фото и Reels, скрывай просмотры историй и сам решай, что остаётся тихим.",
       downloadFull: "Скачать приложение",
       downloadClone: "Клон-сборка",
-      viewSource: "Исходники",
-      heroNote: "Самоподписанная сборка, не связана с Meta и Instagram. Изменение Instagram может поставить аккаунт под угрозу — используй запасной аккаунт",
-      heroFacts: "Бесплатно и с открытым кодом · Root не нужен · Сделано с любовью для Ромы",
-      promiseKicker: "Instagram поспокойнее, с письмом внутри",
-      promiseLine1: "Меньше шума. Больше тебя.",
-      promiseLine2: "И немного любви для Ромы.",
-      promiseNote: "Собрано вручную одним другом, а не корпорацией",
+      viewSource: "Исходный код",
+      heroNote: "Самоподписанная сборка, не связана с Meta и Instagram. Изменение клиента несёт риск для аккаунта — используй запасной.",
+      heroFacts: "Открытый код под MIT · Без root · Сделано для Ромы",
+      promiseKicker: "Спокойный клиент",
+      promiseLine1: "Тихая лента.",
+      promiseLine2: "И письмо, спрятанное внутри.",
+      promiseNote: "Собрано вручную для одного близкого человека и оставлено открытым для всех, кому по душе тишина.",
+      specTargetLabel: "Базовая версия",
+      specTargetVal: "Instagram 459.1",
+      specInstallLabel: "Установка",
+      specInstallVal: "Без root",
+      specQualityLabel: "Качество ленты",
+      specQualityVal: "От 480p до 1080p",
+      specSourceLabel: "Лицензия",
+      specSourceVal: "MIT, открытый код",
       featuresKicker: "Внутри приложения",
-      featuresTitle: "Что ты получишь",
-      featuresLede: "Всё работает прямо внутри Instagram. Телефону ничего лишнего объяснять не придётся.",
-      showcaseKicker: "Заглянем внутрь",
-      showcaseTitle: "Пульт управления, замаскированный под окно настроек",
-      showcaseText: "Войди в Instagram, открой «Настройки и действия» и нажми Romagram. Режим невидимки, отсутствие рекламы, блокировка аналитики, качество ленты и остальное — всё на расстоянии одного переключателя.",
+      featuresTitle: "Что меняется",
+      featuresLede: "Все переключатели живут прямо в настройках Instagram. Без отдельных приложений и лишнего фонового шума.",
+      showcaseKicker: "Окно настроек",
+      showcaseTitle: "Одно меню внутри Instagram",
+      showcaseText: "Открой «Настройки и действия», нажми Romagram и отметь нужное. Нажми на пункт ниже, чтобы подсветить переключатели на экране.",
+      showcaseTabsAria: "Группы настроек Romagram",
+      tabGhostTitle: "Режим невидимки",
+      tabGhostDesc: "Эфиры, истории, набор текста и прочтение в Direct",
+      tabAnalyticsTitle: "Без аналитики",
+      tabAnalyticsDesc: "Телеметрия, логи и краш-репорты отключены сразу",
+      tabAdsTitle: "Без рекламы",
+      tabAdsDesc: "Фильтрация ленты, историй, Reels и Explore",
+      tabControlsTitle: "Управление чтением",
+      tabControlsDesc: "Блок свайпа, внешний браузер и кликабельные ссылки",
       showcasePath: "Настройки и действия → Romagram",
-      showcaseChip1: "Режим невидимки",
-      showcaseChip2: "Без рекламы",
-      showcaseChip3: "Лента Balanced",
       showcaseAlt: "Окно настроек Romagram внутри Instagram",
       featGhostTitle: "Режим невидимки",
-      featGhostHead: "Будь слухом, а не уведомлением.",
-      featGhostText: "Скрывай просмотры историй, отметки о прочтении, набор и зрителей эфира — а приложение продолжает работать как обычно.",
+      featGhostHead: "Тихое присутствие в историях, Direct и эфирах.",
+      featGhostText: "Отдельно скрывай просмотры историй, индикатор набора, отметки о прочтении и присутствие в эфире — всё остальное работает как обычно.",
       featAdsTitle: "Без рекламы",
       featAdsHead: "Твой палец заслуживает отдыха.",
-      featAdsText: "Реклама и спонсорские посты отфильтровываются из ленты, историй, Reels и Explore.",
-      featDownloadTitle: "Скачивание в одно касание",
-      featDownloadHead: "Потому что «сохранить» должно сохранять.",
-      featDownloadText: "Сохраняй фото и Reels прямо из меню в Downloads/Romagram одним касанием.",
+      featAdsText: "Спонсорские карточки и промо-посты вырезаются из ленты, историй, Reels и Explore ещё до появления на экране.",
+      featDownloadTitle: "Сохранение в касание",
+      featDownloadHead: "Прямо в галерею без лишних сайтов.",
+      featDownloadText: "Пункт «Скачать» в меню поста, Reels и истории сохраняет оригинальные фото и видео в Downloads/Romagram.",
       featTelemetryTitle: "Меньше слежки",
-      featTelemetryHead: "Твои дела остаются твоими.",
-      featTelemetryText: "Аналитика и отчёты о сбоях блокируются до того, как покинут телефон.",
+      featTelemetryHead: "Аналитика останавливается внутри телефона.",
+      featTelemetryText: "Запросы телеметрии, MQTT-логи и ранние отчёты о сбоях перенаправляются локально или пропускаются с самого старта.",
       featUploadTitle: "Лучше качество загрузки",
-      featUploadHead: "Мы стараемся, Instagram старается сильнее.",
-      featUploadText: "Загрузка запрашивает повышенный битрейт видео, но Instagram всё ещё может пережать его на своей стороне.",
-      featIdentityTitle: "Фирменный вид",
-      featIdentityHead: "Одёжка с иголочки.",
-      featIdentityText: "Своя иконка, чистый верхний бар, выбор качества ленты и настройки, которые сами перезапускают приложение.",
+      featUploadHead: "Более высокий битрейт на выходе.",
+      featUploadText: "Поднимает битрейт перекодирования с 9 до 12 Мбит/с. Серверы Instagram всё же могут сжать готовый Reels при публикации.",
+      featIdentityTitle: "Цельный вид",
+      featIdentityHead: "Единый стиль от иконки до настроек.",
+      featIdentityText: "Своя иконка, чистая верхняя строка, выбор разрешения ленты и аккуратный перезапуск окна после изменения переключателей.",
       loveStamp: "Для Ромы",
+      loveSealAria: "Отправить тёплый импульс",
       loveKicker: "С любовью для моего друга Ромы",
       loveTitle: "Который так далеко, но всегда так близко в сердце",
-      loveText: "Говорят, расстояние делает сердце нежнее. Моё решило отрастить целое приложение для тебя.",
+      loveText: "На расстоянии особенно важны маленькие жесты. Поэтому я собрал для тебя спокойный уголок в приложении, которое мы открываем каждый день.",
       loveChip1: "Обнимаю тебя через расстояние",
       loveChip2: "Всегда в моих мыслях",
-      loveChip3: "Это для тебя, Рома",
-      loveSub: "Пусть лента будет без рекламы, истории — невидимыми, а Reels скачиваются раньше, чем сдастся Wi-Fi.",
-      lovePs: "P.S. Да, всё это приложение — просто изящный повод сказать: я скучаю, Рома.",
-      loveSignature: "— твой друг, который всегда рядом",
-      installKicker: "Три маленьких шага",
-      installTitle: "Установка",
-      installLede: "Полное приложение и клон-сборка готовы к установке. Секретное рукопожатие не требуется.",
-      step1Title: "Скачать",
-      step1Text: "Скачай полное приложение или клон-сборку с другим именем пакета. Оба ставятся как обычный APK, только с характером.",
+      loveChip3: "Сделано для тебя, Рома",
+      loveSub: "Пусть лента остаётся чистой, истории — только твоими, а каждое нужное видео сохраняется с первого нажатия.",
+      lovePs: "P.S. Нажми на сургучную печать, если хочется маленького напоминания, что я скучаю.",
+      loveSignature: "— твой друг, всегда рядом",
+      installKicker: "Установка",
+      installTitle: "Три простых шага",
+      installLede: "Подойдёт полная сборка вместо обычного Instagram или клон, который ставится рядом с ним.",
+      step1Title: "Скачай",
+      step1Text: "Возьми полную сборку с исходным именем пакета или клон-сборку для параллельной установки.",
       step1FullLink: "Приложение (romagram-full.apk)",
       step1CloneLink: "Клон-сборка (romagram-clone.apk)",
-      step2Title: "Установить",
-      step2Text: "Ставь полное приложение поверх уже установленной Romagram или клон-сборку рядом с Instagram. Перед установкой сборки с исходным пакетом сначала удали стоковый Instagram. Android может драматично спросить, уверен ли ты. Ты уверен.",
-      step3Title: "Войти",
-      step3Text: "Открой Instagram, войди и найди Romagram в разделе «Настройки и действия». После изменения настроек приложение само перезапустится при закрытии окна. Очень воспитанное приложение.",
-      disclaimerKicker: "Серьёзная часть",
+      step2Title: "Установи",
+      step2Text: "Обновляй поверх уже стоящего Romagram, чтобы сохранить вход. Если сейчас стоит обычный Instagram, его нужно один раз удалить перед установкой полной сборки. Подтверди запрос Android на установку.",
+      step3Title: "Войди",
+      step3Text: "Открой приложение, войди в аккаунт и открой Romagram в «Настройках и действиях». После изменений окно перезапустится само при закрытии диалога.",
+      disclaimerKicker: "Перед установкой",
       disclaimerTitle: "Дисклеймер",
       disc1: "Romagram — независимый проект. Он не связан с Meta Platforms, Inc., Instagram или Google, не одобрен и не спонсируется ими",
       disc2: "Сборки самоподписанные и выпущены не Meta и не в Google Play. Android может предупредить о неизвестном разработчике — это нормально",
       disc3: "Полное приложение и клон-сборка — пропатченные сборки с Instagram внутри (romagram-full.apk, romagram-clone.apk). Изменение Instagram может нарушать его Условия использования и привести к ограничениям или блокировке аккаунта. Используй запасной аккаунт и делай резервные копии",
       disc4: "Предоставляется «как есть» под лицензией MIT, без гарантии пригодности, стабильности или совместимости с будущими версиями Instagram. Скачивай только из официального репозитория и его GitHub Releases",
-      faqKicker: "Вопросы и ответы",
+      faqKicker: "Вопросы",
       faqTitle: "Частые вопросы",
-      faqLede: "Всё ещё думаешь, подойдёт ли Romagram твоей ленте? Начни отсюда.",
+      faqLede: "Коротко о совместимости, обновлениях, сохранениях и отличиях клон-сборки.",
       faq1Q: "Romagram бесплатный?",
-      faq1A: "Да. Бесплатно, без аккаунта и подписки. Исходный код открыт под лицензией MIT. Дешевле билета к тому, по кому скучаешь.",
+      faq1A: "Да. Без подписок и аккаунтов, весь исходный код открыт под лицензией MIT.",
       faq2Q: "Нужен ли root?",
-      faq2A: "Нет. Установи приложение как обычный APK. Всю тяжёлую работу делает телефон, мы лишь добавляем хорошего настроения.",
-      faq3Q: "С какой версией Instagram это работает?",
-      faq3A: "Instagram 459.1.0.56.68 на 64-битных Android-телефонах. Отключи автообновление, чтобы остаться на этой версии",
+      faq2A: "Нет. Обе сборки ставятся как обычный Android APK.",
+      faq3Q: "С какой версией Instagram работает?",
+      faq3A: "Instagram 459.1.0.56.68 на 64-битных Android-смартфонах. Отключи автообновление, чтобы остаться на этой версии.",
       faq4Q: "Почему Android предупреждает о приложении?",
-      faq4A: "Сборки самоподписанные и выпущены не в Google Play и не Meta, поэтому Android может назвать приложение неизвестным. Это нормально. Даже у классных приложений бывают проблемы с доверием.",
-      faq5Q: "Чем отличаются загрузки?",
-      faq5A: "romagram-full.apk использует пакет com.instagram.android. romagram-clone.apk использует com.romagram.clone и название Romagram Clone, поэтому его можно ставить рядом",
-      faq6Q: "Скачивание работает всегда?",
-      faq6A: "Почти всегда. Старое видео истории из кэша может открыть недавние медиа вместо сохранения. У Instagram тоже есть свои секреты.",
+      faq4A: "Сборки подписаны локальным ключом вне Google Play и Meta, поэтому Android помечает разработчика как неизвестного. Так и должно быть.",
+      faq5Q: "Чем отличаются две сборки?",
+      faq5A: "romagram-full.apk использует пакет com.instagram.android. romagram-clone.apk использует com.romagram.clone и название Romagram Clone, чтобы стоять рядом.",
+      faq6Q: "Сохранение работает всегда?",
+      faq6A: "Почти всегда. Старое видео истории из кэша иногда открывает выбор недавних медиа вместо прямого скачивания.",
       faq7Q: "Настройки применяются сразу?",
-      faq7A: "Нет. После изменения переключателя или качества ленты и закрытия окна Romagram приложение Instagram автоматически перезапускается, чтобы все хуки перечитали настройки. Если ничего не менялось, приложение остаётся открытым. Оно знает, когда можно расслабиться.",
+      faq7A: "Нет. Если изменить переключатель или качество ленты и закрыть окно Romagram, задача Instagram автоматически перезапустится с новыми значениями. Без изменений приложение остаётся открытым.",
       faq8Q: "Что такое клон-сборка?",
-      faq8A: "romagram-clone.apk — то же пропатченное приложение с пакетом com.romagram.clone и названием Romagram Clone. Другие authorities провайдеров и разрешения позволяют ставить его рядом со сборкой с исходным пакетом; предупреждения о риске для аккаунта те же",
+      faq8A: "romagram-clone.apk — то же пропатченное приложение с пакетом com.romagram.clone и именем Romagram Clone. Отдельные authorities и разрешения позволяют ставить его рядом с оригинальным пакетом; предупреждения о риске те же.",
       faq9Q: "Кто такой Рома?",
-      faq9A: "Тот самый друг, для которого всё это и делалось. Если ты не Рома — всё равно пользуйся приложением и передавай привет.",
-      bandKicker: "Когда будешь готов",
+      faq9A: "Друг, для которого изначально и делался этот проект. Все остальные тоже могут пользоваться.",
+      bandKicker: "Скачать",
       bandLine1: "Лента поспокойнее",
       bandLine2: "и немного любви.",
-      bandText: "Попробуй полное приложение или клон-сборку с отдельным именем пакета. Сначала загляни в дисклеймер — это единственный серьёзный абзац на странице.",
+      bandText: "Попробуй полную сборку или клон с отдельным именем пакета. Перед входом обязательно прочитай дисклеймер.",
       bandNote: "Проверено на Android 15 и 17 · Открытый код, MIT",
-      footerTagline: "Найди свою спокойную ленту.",
+      footerTagline: "Более спокойный Instagram для Android.",
       footerCopy: "Лицензия MIT, 2026 Alexander Blinov. Сделано с любовью для Ромы. Не связан с Meta или Instagram.",
       footerExplore: "Разделы",
       footerProject: "Проект",
@@ -246,7 +270,7 @@
         return query;
       }
     } catch (error) {
-      // URLSearchParams can be unavailable in hardened browsers.
+      // Ignore hardened browsers without URLSearchParams.
     }
     var languages = navigator.languages && navigator.languages.length
       ? navigator.languages
@@ -260,6 +284,12 @@
   }
 
   var currentLang = initialLang();
+  var prefersReduced = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
+  var finePointer = window.matchMedia
+    ? window.matchMedia("(hover: hover) and (pointer: fine)")
+    : { matches: false };
 
   function translation(key) {
     var dict = translations[currentLang] || translations.en;
@@ -272,24 +302,21 @@
     var root = document.documentElement;
     root.lang = currentLang;
 
-    var nodes = document.querySelectorAll("[data-i18n]");
-    Array.prototype.forEach.call(nodes, function (node) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function (node) {
       var key = node.getAttribute("data-i18n");
       if (Object.prototype.hasOwnProperty.call(dict, key)) {
         node.textContent = dict[key];
       }
     });
 
-    var altNodes = document.querySelectorAll("[data-i18n-alt]");
-    Array.prototype.forEach.call(altNodes, function (node) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n-alt]"), function (node) {
       var key = node.getAttribute("data-i18n-alt");
       if (Object.prototype.hasOwnProperty.call(dict, key)) {
         node.setAttribute("alt", dict[key]);
       }
     });
 
-    var ariaNodes = document.querySelectorAll("[data-i18n-aria-label]");
-    Array.prototype.forEach.call(ariaNodes, function (node) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n-aria-label]"), function (node) {
       var key = node.getAttribute("data-i18n-aria-label");
       if (Object.prototype.hasOwnProperty.call(dict, key)) {
         node.setAttribute("aria-label", dict[key]);
@@ -309,8 +336,8 @@
     var meta = document.querySelector('meta[name="description"]');
     if (meta) {
       meta.setAttribute("content", currentLang === "ru"
-        ? "Instagram без рекламы, слежки и отметок о прочтении — маленькое письмо любви для Ромы, замаскированное под Android-приложение. Сохраняй фото и видео, скрывай просмотры историй и загружай видео в лучшем качестве. Root не нужен."
-        : "Instagram without ads, tracking or read receipts — a tiny love letter to Roma disguised as an Android app. Save photos and videos, hide your story views and upload in better quality. No root needed.");
+        ? "Instagram без рекламы, слежки и отметок о прочтении — сохраняй фото и Reels, скрывай просмотры историй и выбирай качество ленты. Без root."
+        : "Instagram without ads, tracking or read receipts — save photos and Reels, hide story views, choose feed quality and upload at a higher bitrate. No root needed.");
     }
   }
 
@@ -355,6 +382,53 @@
     });
   }
 
+  function setUpNavSpy() {
+    var container = document.querySelector("[data-nav-links]");
+    var indicator = document.querySelector("[data-nav-indicator]");
+    var links = Array.prototype.slice.call(document.querySelectorAll("[data-nav-link]"));
+    if (!container || !indicator || !links.length) {
+      return;
+    }
+
+    var sections = links.map(function (link) {
+      var id = link.getAttribute("href").slice(1);
+      return { link: link, section: document.getElementById(id) };
+    }).filter(function (item) {
+      return Boolean(item.section);
+    });
+
+    function moveIndicator(activeLink) {
+      if (!activeLink || window.innerWidth <= 1040) {
+        indicator.style.opacity = "0";
+        return;
+      }
+      var cRect = container.getBoundingClientRect();
+      var lRect = activeLink.getBoundingClientRect();
+      indicator.style.width = lRect.width.toFixed(1) + "px";
+      indicator.style.transform = "translate3d(" + (lRect.left - cRect.left).toFixed(1) + "px, 0, 0)";
+      indicator.style.opacity = "1";
+    }
+
+    function updateActive() {
+      var scrollMid = (window.pageYOffset || document.documentElement.scrollTop || 0) + window.innerHeight * 0.34;
+      var active = null;
+      for (var i = 0; i < sections.length; i += 1) {
+        var el = sections[i].section;
+        if (el.offsetTop <= scrollMid) {
+          active = sections[i].link;
+        }
+      }
+      links.forEach(function (link) {
+        link.classList.toggle("is-active", link === active);
+      });
+      moveIndicator(active);
+    }
+
+    window.addEventListener("scroll", updateActive, { passive: true });
+    window.addEventListener("resize", updateActive, { passive: true });
+    setTimeout(updateActive, 120);
+  }
+
   function setUpFaq() {
     var items = document.querySelectorAll(".faq-list details");
     Array.prototype.forEach.call(items, function (item) {
@@ -375,7 +449,7 @@
     var root = document.documentElement;
     root.classList.add("js");
     var items = document.querySelectorAll("[data-reveal]");
-    if (!("IntersectionObserver" in window)) {
+    if (!("IntersectionObserver" in window) || prefersReduced.matches) {
       Array.prototype.forEach.call(items, function (item) {
         item.classList.add("is-visible");
       });
@@ -388,7 +462,7 @@
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.14, rootMargin: "0px 0px -7% 0px" });
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
     Array.prototype.forEach.call(items, function (item) {
       observer.observe(item);
     });
@@ -397,21 +471,34 @@
   function setUpMotion() {
     var root = document.documentElement;
     var header = document.querySelector("[data-header]");
+    var hero = document.querySelector("[data-hero]");
     var progress = document.querySelector(".page-progress span");
-    var reduceMotion = window.matchMedia
-      ? window.matchMedia("(prefers-reduced-motion: reduce)")
-      : { matches: false };
     var ticking = false;
+
+    var targetPx = 0;
+    var targetPy = 0;
+    var currentPx = 0;
+    var currentPy = 0;
+    var lerpFrame = 0;
 
     function clamp(value, min, max) {
       return Math.min(max === undefined ? 1 : max, Math.max(min === undefined ? 0 : min, value));
     }
 
+    // Mark hero settled after entrance animations finish so live parallax takes over seamlessly
+    if (prefersReduced.matches) {
+      root.classList.add("hero-settled");
+    } else {
+      window.setTimeout(function () {
+        root.classList.add("hero-settled");
+      }, 1700);
+    }
+
     function renderScroll() {
       var y = window.pageYOffset || root.scrollTop || 0;
       var docRange = Math.max(1, root.scrollHeight - window.innerHeight);
-      var heroRange = Math.min(760, window.innerHeight * 0.9) || 760;
-      var heroProgress = reduceMotion.matches ? 0 : clamp(y / heroRange);
+      var heroRange = Math.min(720, window.innerHeight * 0.9) || 720;
+      var heroProgress = prefersReduced.matches ? 0 : clamp(y / heroRange);
 
       root.style.setProperty("--hero-progress", heroProgress.toFixed(4));
       if (progress) {
@@ -430,22 +517,217 @@
       }
     }
 
+    function animatePointer() {
+      currentPx += (targetPx - currentPx) * 0.08;
+      currentPy += (targetPy - currentPy) * 0.08;
+      root.style.setProperty("--hero-px", currentPx.toFixed(4));
+      root.style.setProperty("--hero-py", currentPy.toFixed(4));
+      if (Math.abs(targetPx - currentPx) > 0.002 || Math.abs(targetPy - currentPy) > 0.002) {
+        lerpFrame = window.requestAnimationFrame(animatePointer);
+      } else {
+        lerpFrame = 0;
+      }
+    }
+
+    if (hero && finePointer.matches && !prefersReduced.matches) {
+      hero.addEventListener("pointermove", function (event) {
+        var rect = hero.getBoundingClientRect();
+        targetPx = clamp(((event.clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
+        targetPy = clamp(((event.clientY - rect.top) / rect.height - 0.5) * 2, -1, 1);
+        if (!lerpFrame) {
+          lerpFrame = window.requestAnimationFrame(animatePointer);
+        }
+      }, { passive: true });
+
+      hero.addEventListener("pointerleave", function () {
+        targetPx = 0;
+        targetPy = 0;
+        if (!lerpFrame) {
+          lerpFrame = window.requestAnimationFrame(animatePointer);
+        }
+      });
+    }
+
     window.addEventListener("scroll", requestRender, { passive: true });
     window.addEventListener("resize", requestRender, { passive: true });
-    if (reduceMotion.addEventListener) {
-      reduceMotion.addEventListener("change", requestRender);
-    } else if (reduceMotion.addListener) {
-      reduceMotion.addListener(requestRender);
+    if (prefersReduced.addEventListener) {
+      prefersReduced.addEventListener("change", requestRender);
     }
     renderScroll();
+  }
+
+  function setUpShowcase() {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-showcase-tab]"));
+    var focusBox = document.querySelector("[data-phone-focus]");
+    var stage = document.querySelector("[data-phone-stage]");
+    var phone = document.querySelector("[data-phone]");
+    if (!tabs.length || !focusBox) {
+      return;
+    }
+
+    var activeIndex = 0;
+    var userTouched = false;
+    var cycleTimer = 0;
+
+    function selectTab(index, fromUser) {
+      activeIndex = (index + tabs.length) % tabs.length;
+      if (fromUser) {
+        userTouched = true;
+        if (cycleTimer) {
+          window.clearInterval(cycleTimer);
+          cycleTimer = 0;
+        }
+      }
+      tabs.forEach(function (tab, i) {
+        var active = i === activeIndex;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      var selected = tabs[activeIndex];
+      focusBox.style.top = selected.getAttribute("data-focus-top") || "23.4%";
+      focusBox.style.height = selected.getAttribute("data-focus-height") || "22.8%";
+    }
+
+    tabs.forEach(function (tab, i) {
+      tab.addEventListener("click", function () {
+        selectTab(i, true);
+      });
+      tab.addEventListener("keydown", function (event) {
+        if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+          event.preventDefault();
+          selectTab(i + 1, true);
+          tabs[activeIndex].focus();
+        } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+          event.preventDefault();
+          selectTab(i - 1, true);
+          tabs[activeIndex].focus();
+        }
+      });
+    });
+
+    // Gentle auto-highlight while visible until the user picks a row
+    if ("IntersectionObserver" in window && !prefersReduced.matches) {
+      var showcaseObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting && !userTouched && !cycleTimer) {
+            cycleTimer = window.setInterval(function () {
+              if (!userTouched) {
+                selectTab(activeIndex + 1, false);
+              }
+            }, 4200);
+          } else if (!entry.isIntersecting && cycleTimer) {
+            window.clearInterval(cycleTimer);
+            cycleTimer = 0;
+          }
+        });
+      }, { threshold: 0.28 });
+      if (stage) {
+        showcaseObserver.observe(stage);
+      }
+    }
+
+    // Cursor-tracked 3D tilt and specular glare on fine-pointer desktops
+    if (stage && phone && finePointer.matches && !prefersReduced.matches) {
+      stage.addEventListener("pointermove", function (event) {
+        var rect = stage.getBoundingClientRect();
+        var nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+        var ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+        phone.style.setProperty("--tilt-x", (nx * 7.5).toFixed(2));
+        phone.style.setProperty("--tilt-y", (ny * -6.5).toFixed(2));
+        phone.style.setProperty("--glare-x", ((nx * 0.5 + 0.5) * 100).toFixed(1) + "%");
+        phone.style.setProperty("--glare-y", ((ny * 0.5 + 0.5) * 100).toFixed(1) + "%");
+      }, { passive: true });
+
+      stage.addEventListener("pointerleave", function () {
+        phone.style.setProperty("--tilt-x", "0");
+        phone.style.setProperty("--tilt-y", "0");
+      });
+    }
+
+    selectTab(0, false);
+  }
+
+  function setUpMagnetic() {
+    if (!finePointer.matches || prefersReduced.matches) {
+      return;
+    }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-magnetic]"), function (el) {
+      el.addEventListener("pointermove", function (event) {
+        var rect = el.getBoundingClientRect();
+        var dx = ((event.clientX - rect.left) / rect.width - 0.5) * 8;
+        var dy = ((event.clientY - rect.top) / rect.height - 0.5) * 6;
+        el.style.setProperty("--mag-x", dx.toFixed(2) + "px");
+        el.style.setProperty("--mag-y", dy.toFixed(2) + "px");
+      }, { passive: true });
+
+      el.addEventListener("pointerleave", function () {
+        el.style.setProperty("--mag-x", "0px");
+        el.style.setProperty("--mag-y", "0px");
+      });
+    });
+  }
+
+  function setUpWaxSeal() {
+    var seal = document.querySelector("[data-wax-seal]");
+    var stamp = document.querySelector("[data-love-stamp]");
+    var burst = document.querySelector("[data-seal-burst]");
+    if (!seal || !burst) {
+      return;
+    }
+
+    var colors = ["#dc5878", "#c43d63", "#efc174", "#f099ac", "#b63259"];
+
+    function triggerBurst() {
+      if (prefersReduced.matches) {
+        return;
+      }
+      var count = 12;
+      for (var i = 0; i < count; i += 1) {
+        var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("class", "seal-particle");
+        var use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+        use.setAttribute("href", "#i-heart");
+        svg.appendChild(use);
+
+        var angle = (-Math.PI * 0.85) + (i / (count - 1)) * (Math.PI * 0.7) + (Math.random() - 0.5) * 0.35;
+        var dist = 62 + Math.random() * 68;
+        var tx = Math.cos(angle) * dist;
+        var ty = Math.sin(angle) * dist - 14;
+        var rot = (Math.random() - 0.5) * 70;
+        var size = 10 + Math.round(Math.random() * 8);
+
+        svg.style.setProperty("--p-x", tx.toFixed(1) + "px");
+        svg.style.setProperty("--p-y", ty.toFixed(1) + "px");
+        svg.style.setProperty("--p-rot", rot.toFixed(1) + "deg");
+        svg.style.setProperty("--p-size", size + "px");
+        svg.style.setProperty("--p-color", colors[i % colors.length]);
+
+        svg.addEventListener("animationend", function () {
+          if (this.parentNode) {
+            this.parentNode.removeChild(this);
+          }
+        });
+        burst.appendChild(svg);
+      }
+    }
+
+    seal.addEventListener("click", triggerBurst);
+    if (stamp) {
+      stamp.addEventListener("click", triggerBurst);
+    }
   }
 
   function init() {
     setUpLanguage();
     setUpNav();
+    setUpNavSpy();
     setUpFaq();
     setUpReveal();
     setUpMotion();
+    setUpShowcase();
+    setUpMagnetic();
+    setUpWaxSeal();
   }
 
   if (document.readyState === "loading") {
