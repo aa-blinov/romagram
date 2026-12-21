@@ -53,7 +53,7 @@ class LandingPageTests(unittest.TestCase):
         self.assertIsNotNone(block)
         data = json.loads(block.group(1))
         self.assertEqual(data["name"], "Romagram")
-        self.assertIn("459.1.0.56.68", data["operatingSystem"])
+        self.assertIn("Android", data["operatingSystem"])
 
     def test_download_buttons_point_to_stable_release_assets(self):
         self.assertIn(DOWNLOAD_URL, HTML)
@@ -72,10 +72,11 @@ class LandingPageTests(unittest.TestCase):
             "not affiliated",
             "meta platforms",
             "self-signed",
-            "debug certificate",
+            "unknown developer",
             "romagram-full.apk",
             "patched build",
             "terms of service",
+            "permanent ban",
             "warranty",
         ]:
             self.assertIn(phrase, lower)
@@ -89,11 +90,20 @@ class LandingPageTests(unittest.TestCase):
         self.assertGreaterEqual(len(en_keys), 100)
 
     def test_russian_copy_is_present(self):
-        for phrase in ["для Instagram", "Скачать Romagram", "Дисклеймер", "Настройки Romagram", "Телеметрия"]:
+        for phrase in ["для Instagram", "Скачать приложение", "Дисклеймер", "Настройки Romagram", "слежки"]:
             self.assertIn(phrase, JS)
         self.assertNotIn("lang-switch", HTML)
         self.assertNotIn("data-lang-btn", HTML)
         self.assertIn("navigator.languages", JS)
+
+    def test_faq_opens_one_item_at_a_time(self):
+        details = re.findall(r"<details\b[^>]*>", HTML)
+        self.assertGreaterEqual(len(details), 6)
+        for tag in details:
+            self.assertIn('name="faq"', tag)
+        self.assertIn("setUpFaq", JS)
+        self.assertIn('querySelectorAll(".faq-list details")', JS)
+        self.assertIn("other.open = false", JS)
 
     def test_accessibility_hooks(self):
         self.assertIn('class="skip-link"', HTML)
