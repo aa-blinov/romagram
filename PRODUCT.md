@@ -22,7 +22,7 @@ Every tweak is anchored to the exact Instagram 459 build and tested on a logged-
 
 ## Operating Context
 
-A user downloads the published full patched APK, or downloads or builds `romagram.apk`, prepares an arm64-v8a Instagram 459.1.0.56.68 APK, and patches it with LSPatch in `--injectdex` mode. The patched client is installed with `adb install -r` over an existing patched build, or as a fresh install after removing stock Instagram. Inside the app, the user opens Settings and activity and taps the Romagram row, or holds the top bar title. Toggles write to `romagram_prefs.xml` in Instagram's shared preferences. Some hooks require a process restart.
+A user downloads the published full patched APK, or downloads or builds `romagram.apk`, prepares an arm64-v8a Instagram 459.1.0.56.68 APK, and patches it with LSPatch in `--injectdex` mode. The patched client is installed with `adb install -r` over an existing patched build, or as a fresh install after removing stock Instagram. Inside the app, the user opens Settings and activity and taps the Romagram row, or holds the top bar title. Toggles write to `romagram_prefs.xml` in Instagram's shared preferences. Closing the settings dialog after a change recreates the Instagram task so hooks re-read the new values.
 
 ## Capabilities and Constraints
 
@@ -34,7 +34,7 @@ A user downloads the published full patched APK, or downloads or builds `romagra
 - Identity: Romagram label, adaptive and legacy launcher icons, hidden top wordmark, unified in-app icons, localized settings dialog describing the entry as Mod settings / Настройки мода.
 - Other hooks: external browser redirect, clickable links in text views, swipe navigation lock.
 - Feed post quality: a settings selector (Auto, Data saver 480p, Balanced 720p, High 1080p) collapses image and video candidate lists per post; default Auto leaves responses untouched.
-- Reliability: bounded response buffers, bounded media/user/identity caches, separate indexing and download executors, and automatic process restart after any setting change.
+- Reliability: bounded response buffers, bounded media/user/identity caches, separate indexing and download executors, exact-length response padding that preserves trailing newlines, and automatic Instagram task restart after any setting change.
 - Clone build: `romagram-clone.apk` ships the same patched app under package `com.romagram.clone` with label `Romagram Clone` for side-by-side installation.
 - Supported environment: Android 15 emulator testing, arm64-v8a, Instagram 459.1.0.56.68, LSPatch with `--injectdex`. Other versions are unsupported and may fail to hook.
 - Distributed APKs, including the module, original-package full build and clone build, are self-signed: the module uses the Android debug certificate and both patched builds use the project's own `CN=Romagram Release` key.

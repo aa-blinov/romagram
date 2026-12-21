@@ -52,7 +52,7 @@ Full prerequisites, host rebranding notes and a clean build walkthrough live in 
 - **Romagram identity.** Replaces the launcher label and adaptive/legacy icons, hides the stock top wordmark, unifies the in-app logo and download icon, and adds a dedicated Romagram row in Settings and activity with a bilingual header.
 - **Quality-of-life hooks.** External browser redirect for in-app links, clickable URL links in text views, and an optional swipe-navigation lock.
 - **Feed post quality.** A selector in Romagram settings keeps one suitable image/video candidate per feed post: Auto (untouched), Data saver (up to 480p), Balanced (up to 720p) or High quality (up to 1080p), reducing mobile-data stalls.
-- **Clean restart on settings change.** Closing the settings dialog after changing a toggle or feed quality restarts Instagram automatically through an AlarmManager relaunch so every hook re-reads the new preferences.
+- **Clean restart on settings change.** Closing the settings dialog after changing a toggle or feed quality clears and recreates the Instagram task so the UI reloads and every hook reads the new preferences on its next call. The Android 15/17 background activity launch restriction applies to killed-process relaunches, so the task is restarted in place instead.
 
 ## Screenshots
 

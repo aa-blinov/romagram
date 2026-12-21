@@ -114,7 +114,7 @@ Open Instagram, sign in, then go to Settings and activity and tap Romagram. The 
 adb shell am broadcast -a dev.romagram.mod.OPEN_SETTINGS -p com.instagram.android
 ```
 
-Preferences are stored inside Instagram's data directory at `/data/data/com.instagram.android/shared_prefs/romagram_prefs.xml` (or `/data/data/com.romagram.clone/shared_prefs/romagram_prefs.xml` for the clone build) and are readable on an emulator or with root. Closing the Romagram settings dialog after changing a toggle or feed quality restarts the app automatically; the PID changes and the new values are re-read on launch.
+Preferences are stored inside Instagram's data directory at `/data/data/com.instagram.android/shared_prefs/romagram_prefs.xml` (or `/data/data/com.romagram.clone/shared_prefs/romagram_prefs.xml` for the clone build) and are readable on an emulator or with root. Closing the Romagram settings dialog after changing a toggle or feed quality clears and recreates the Instagram task so the UI reloads; hooks read the new values from SharedPreferences on launch. Killing the process and relaunching through an alarm is blocked by Android 15/17 background activity launch rules, so the restart happens in place.
 
 ## Release checklist
 
@@ -124,4 +124,4 @@ Preferences are stored inside Instagram's data directory at `/data/data/com.inst
 4. Patch the branded host APK with the 16 KiB-aligned LSPatch jar, sign it with the Romagram release keystore (`CN=Romagram Release`), and confirm `zipalign -c -P 16 -v 4` passes.
 5. Create a GitHub release and upload `romagram.apk`; attach the original-package patched build as `romagram-full.apk`, the clone build as `romagram-clone.apk`, and publish a `.sha256` checksum file next to each APK.
 6. Update `CHANGELOG.md` before tagging.
-7. On the emulator, install both variants, open Romagram settings through the broadcast opener, change a toggle and feed quality, then confirm the dialog dismiss restarts the process with a new PID and the values persist.
+7. On the emulator, install both variants, open Romagram settings through the broadcast opener, change a toggle and feed quality, then confirm dismissing the dialog recreates the Instagram task and the values persist and apply.

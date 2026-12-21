@@ -2,11 +2,18 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.2.1] — 2026-12-21
+
+### Fixed
+
+- Feed refresh failures (`Couldn't refresh feed`, `Empty response body with status code 200`): response rewrites now insert length-padding spaces before trailing newlines instead of appending them after a final newline, which had created a blank whitespace-only JSON line. Verified on a logged-in Android 15 emulator with feed quality High/Balanced and Remove Ads enabled across refreshed feeds, Reels and Explore.
+- Reliable settings restart on Android 15/17: instead of killing the process and relying on an AlarmManager PendingIntent (which Android 15 blocks with background activity launch restrictions), the Instagram task is cleared and recreated in place. Every hook reads its preference on each call, so changed toggles and feed quality take effect after the automatic restart.
+
 ## [0.2.0] — 2026-12-21
 
 ### Added
 
-- Settings changes now restart Instagram automatically after the Romagram dialog closes, so preferences and all hooks reload from a clean process.
+- Settings changes now restart Instagram automatically after the Romagram dialog closes, so preferences and hooks reload with the new values.
 - Feed post quality selector (`pref_feed_quality`): Auto, Data saver (up to 480p), Balanced (up to 720p) and High quality (up to 1080p). It collapses `image_versions2.candidates` and `video_versions` in content responses to one mobile-friendly candidate.
 - Side-by-side clone build `romagram-clone.apk` (package `com.romagram.clone`, label `Romagram Clone`) with renamed provider authorities, permissions and hardcoded authority literals; the module scope and resource lookups support both packages.
 

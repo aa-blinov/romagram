@@ -1,9 +1,7 @@
 package dev.romagram.mod
 
 import android.app.Activity
-import android.app.AlarmManager
 import android.app.AlertDialog
-import android.app.PendingIntent
 import android.content.res.Configuration
 import android.content.BroadcastReceiver
 import android.content.ContentValues
@@ -900,7 +898,9 @@ class RomagramHook : IXposedHookLoadPackage {
         val modified = outLines.joinToString("\n").toByteArray(Charsets.UTF_8)
         // Downstream listeners size their buffers from the original Content-Length
         // header, so the rewritten body must keep the exact original byte length.
-        // JSON ignores trailing whitespace, so pad the shorter body with spaces.
+        // JSON ignores trailing whitespace, but padding must be inserted before
+        // trailing newlines: spaces appended after a final newline would become a
+        // separate blank line and fail with "Empty response body with status 200".
         if (modified.size > bytes.size) {
             Log.w(TAG, "Response rewrite skipped [${kind ?: "quality"}]: rewritten body larger (${modified.size} > ${bytes.size})")
             return bytes
@@ -908,9 +908,23 @@ class RomagramHook : IXposedHookLoadPackage {
         val result = if (modified.size == bytes.size) {
             modified
         } else {
+            val pad = bytes.size - modified.size
+            var trailingStart = modified.size
+            while (trailingStart > 0) {
+                val b = modified[trailingStart - 1].toInt()
+                if (b == '\n'.code || b == '\r'.code || b == ' '.code || b == '\t'.code) {
+                    trailingStart--
+                } else {
+                    break
+                }
+            }
             ByteArray(bytes.size).also { padded ->
-                System.arraycopy(modified, 0, padded, 0, modified.size)
-                for (i in modified.size until padded.size) padded[i] = 0x20
+                System.arraycopy(modified, 0, padded, 0, trailingStart)
+                for (i in 0 until pad) padded[trailingStart + i] = 0x20
+                val suffixLen = modified.size - trailingStart
+                if (suffixLen > 0) {
+                    System.arraycopy(modified, trailingStart, padded, trailingStart + pad, suffixLen)
+                }
             }
         }
         if (removedTotal > 0) {
@@ -1168,10 +1182,10 @@ class RomagramHook : IXposedHookLoadPackage {
     }
 
     /**
-     * Restart Instagram after settings change. The launch intent is scheduled
-     * through AlarmManager so it still fires after this process is killed, then
-     * the process is terminated promptly so hooks and SharedPreferences reload
-     * from a clean state.
+     * Restart the Instagram UI task after settings change. Killing the process
+     * and relaunching through AlarmManager is blocked by Android 15/17 background
+     * activity launch rules, so the foreground task is cleared and recreated in
+     * place; every hook reads its toggle from SharedPreferences on each call.
      */
     private fun restartInstagram(activity: Activity) {
         try {
@@ -1186,39 +1200,9 @@ class RomagramHook : IXposedHookLoadPackage {
                     Intent.FLAG_ACTIVITY_CLEAR_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP
             )
-            val pendingFlags = PendingIntent.FLAG_CANCEL_CURRENT or
-                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
-            val launchPending = PendingIntent.getActivity(ctx, 4242, launch, pendingFlags)
-            val alarms = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            val triggerAt = SystemClock.elapsedRealtime() + 900L
-            if (alarms != null) {
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarms.canScheduleExactAlarms()) {
-                        alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, launchPending)
-                    } else {
-                        alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, launchPending)
-                    }
-                } catch (t: Throwable) {
-                    alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, launchPending)
-                }
-            }
             Toast.makeText(ctx, "Romagram: restarting Instagram", Toast.LENGTH_SHORT).show()
-            currentActivity = null
             Log.i(TAG, "Restart scheduled for ${ctx.packageName}")
-            mainHandler.postDelayed({
-                if (alarms == null) {
-                    try {
-                        ctx.startActivity(launch)
-                    } catch (_: Throwable) {
-                    }
-                }
-                try {
-                    val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
-                    am?.killBackgroundProcesses(ctx.packageName)
-                } catch (_: Throwable) {
-                }
-                android.os.Process.killProcess(android.os.Process.myPid())
-            }, 250L)
+            activity.startActivity(launch)
         } catch (t: Throwable) {
             Log.w(TAG, "Restart failed: ${t.javaClass.simpleName}: ${t.message}")
         }

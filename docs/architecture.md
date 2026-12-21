@@ -47,8 +47,8 @@ runtime inside Instagram process:
              on a separate downloadExecutor
 
    Settings dialog (on dismiss, if any toggle or quality changed):
-     └─ schedule launcher PendingIntent via AlarmManager → kill process
-          └─ fresh process re-reads romagram_prefs.xml and reloads every hook
+     └─ clear and recreate the Instagram task (same process)
+          └─ UI reloads; every hook re-reads romagram_prefs.xml on each call
 
    Instagram upload pipeline:
      X.0BW4.A00 → forced true
@@ -57,9 +57,9 @@ runtime inside Instagram process:
 
 ## Decisions worth knowing about
 
-### The ad filter preserves exact byte length
+### The ad filter preserves exact byte length and trailing newlines
 
-Downstream Tigon listeners size their buffers from `Content-Length`. Shortening the response body causes truncation or JSON parse errors. `transformAdResponse` serializes the filtered JSON and pads the body with ASCII spaces to the exact original byte count, then re-dispatches it in chunks no larger than 4096 bytes.
+Downstream Tigon listeners size their buffers from `Content-Length`. Shortening the response body causes truncation or JSON parse errors. `transformResponse` serializes the filtered JSON and pads the body with ASCII spaces to the exact original byte count, then re-dispatches it in chunks no larger than 4096 bytes. Padding is inserted before any trailing newline/whitespace suffix: spaces appended after a final newline would be parsed as a separate blank JSON line and fail with `Empty response body with status code 200`, which showed up as `Couldn't refresh feed` on logged-in feeds until fixed in 0.2.1.
 
 ### Each response chunk is a separate 0-based ByteBuffer
 
@@ -79,7 +79,7 @@ A sliced buffer whose `position` is non-zero breaks listeners that read `ByteBuf
 
 ### Settings restart and clone package
 
-`SettingsDialog` snapshots toggles and feed quality on open and compares them on dismiss. Only actual changes schedule a restart: `restartInstagram` creates the launcher `PendingIntent`, arms an `AlarmManager` alarm so launch still fires after the process dies, calls `killBackgroundProcesses`, and kills the current process. The module registers for both `com.instagram.android` and `com.romagram.clone`; the clone host renames declared authorities, permissions and matching smali authority literals while keeping component class names from the Instagram DEX, and resource lookups try both package names.
+`SettingsDialog` snapshots toggles and feed quality on open and compares them on dismiss. Only actual changes trigger `restartInstagram`, which starts the launcher intent with `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK | FLAG_ACTIVITY_CLEAR_TOP` to clear and recreate the Instagram task in place. Earlier versions killed the process and relied on an `AlarmManager` `PendingIntent`; Android 15/17 blocks that launch with background activity launch restrictions once the app is no longer foreground. The module registers for both `com.instagram.android` and `com.romagram.clone`; the clone host renames declared authorities, permissions and matching smali authority literals while keeping component class names from the Instagram DEX, and resource lookups try both package names.
 
 ### Brand assets are embedded as base64 in code
 
