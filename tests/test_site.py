@@ -35,6 +35,7 @@ class LandingPageTests(unittest.TestCase):
             "assets/favicon.png",
             "assets/logo-wide.png",
             "assets/download-icon.png",
+            "assets/app-settings.png",
             "assets/fonts/Onest-Variable.ttf",
             "assets/fonts/OFL.txt",
             "assets/og-cover.png",

@@ -444,6 +444,18 @@ p {
   flex-direction: column;
 }
 
+.phone-screen-shot {
+  display: block;
+  aspect-ratio: 9 / 20;
+}
+
+.phone-shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .status-row {
   display: flex;
   align-items: center;
@@ -1498,26 +1510,37 @@ html[lang="ru"] .showcase-copy h2 {
   }
 
   .device-stage {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
     width: 100%;
-    max-width: 390px;
+    max-width: 340px;
     margin-left: auto;
     margin-right: auto;
     padding: 8px 0 0;
-    flex-wrap: wrap;
-    gap: 8px;
   }
 
   .phone {
-    order: -1;
-    flex: 0 0 100%;
-    max-width: 260px;
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: 286px;
+    max-width: 100%;
     margin-left: auto;
     margin-right: auto;
-    margin-bottom: 8px;
+    margin-bottom: 4px;
   }
 
   .float-chip {
     position: static;
+    justify-content: center;
+    min-height: 38px;
+    padding: 8px 6px;
+    border-radius: 14px;
+    font-size: 0.72rem;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
     animation: none;
   }
 
@@ -1567,6 +1590,13 @@ html[lang="ru"] .showcase-copy h2 {
   }
 }
 
+@media (max-width: 340px) {
+  .wrap {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
 @media (max-width: 600px) {
   .site-header .header-inner {
     min-height: 60px;
@@ -1611,8 +1641,7 @@ html[lang="ru"] .showcase-copy h2 {
   }
 
   .float-chip {
-    font-size: 0.72rem;
-    padding: 7px 10px;
+    padding: 8px 6px;
   }
 
   .settings-mock {

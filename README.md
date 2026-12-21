@@ -54,7 +54,7 @@ Full prerequisites, host rebranding notes and a clean build walkthrough live in 
 
 ## Screenshots
 
-The committed screenshot is generated from the bilingual landing page in `site/`. The app screenshots used during verification contained private account content and are intentionally not committed.
+The committed landing screenshots are generated from `site/`. The hero phone shows a real emulator capture of the Romagram settings dialog (`site/assets/app-settings.png`); private feed and account content is cropped out and not committed.
 
 | English landing page | Russian landing page |
 | :---: | :---: |
