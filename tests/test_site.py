@@ -88,10 +88,10 @@ class LandingPageTests(unittest.TestCase):
         ru_keys = js_language_keys("ru")
         self.assertEqual(en_keys, ru_keys)
         self.assertEqual(html_keys - en_keys, set())
-        self.assertGreaterEqual(len(en_keys), 100)
+        self.assertGreaterEqual(len(en_keys), 50)
 
     def test_russian_copy_is_present(self):
-        for phrase in ["для Instagram", "Скачать приложение", "Дисклеймер", "Настройки Romagram", "слежки"]:
+        for phrase in ["для Instagram", "Скачать приложение", "Дисклеймер", "Частые вопросы", "слежки"]:
             self.assertIn(phrase, JS)
         self.assertNotIn("lang-switch", HTML)
         self.assertNotIn("data-lang-btn", HTML)

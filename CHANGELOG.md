@@ -12,6 +12,7 @@ All notable changes to romagram. Versions are ordered newest first.
 
 - Rewrote the landing page in plain language and removed build-level details; the FAQ now keeps one answer open at a time.
 - Reworked the mobile hero so the feature chips sit in one clean row below an unclipped phone, and replaced the CSS feed mockup with a real emulator screenshot of the Romagram settings dialog.
+- Shortened the landing to hero, six compact features, three install steps, disclaimer, FAQ and download band; removed the facts strip, settings showcase, Good to know cards, bullet lists, dot separators and trailing periods in headings.
 - Switched the full patched APK to the project release signing key (`CN=Romagram Release`) instead of LSPatch's bundled public test key; builds signed with the old test key need one uninstall before installing the release-signed APK.
 
 ### Fixed
