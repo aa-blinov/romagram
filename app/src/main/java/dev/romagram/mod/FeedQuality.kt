@@ -4,6 +4,37 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
+ * Keeps a rewritten response body at the exact original Content-Length while
+ * inserting padding spaces before any trailing newline/whitespace suffix.
+ * Appending spaces after a final newline would create an extra blank JSON
+ * line and make Instagram fail with "Empty response body with status code 200".
+ */
+object ResponsePadding {
+    fun padToOriginalLength(modified: ByteArray, originalLength: Int): ByteArray? {
+        if (modified.size > originalLength) return null
+        if (modified.size == originalLength) return modified
+        val pad = originalLength - modified.size
+        var trailingStart = modified.size
+        while (trailingStart > 0) {
+            val b = modified[trailingStart - 1].toInt()
+            if (b == '\n'.code || b == '\r'.code || b == ' '.code || b == '\t'.code) {
+                trailingStart--
+            } else {
+                break
+            }
+        }
+        val result = ByteArray(originalLength)
+        System.arraycopy(modified, 0, result, 0, trailingStart)
+        for (i in 0 until pad) result[trailingStart + i] = 0x20
+        val suffixLen = modified.size - trailingStart
+        if (suffixLen > 0) {
+            System.arraycopy(modified, trailingStart, result, trailingStart + pad, suffixLen)
+        }
+        return result
+    }
+}
+
+/**
  * Feed post quality levels. Auto leaves Instagram's original candidate lists
  * untouched; the other levels keep one image/video candidate per media object
  * so the app cannot pick a heavier variant over mobile data.

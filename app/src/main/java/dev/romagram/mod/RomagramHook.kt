@@ -625,6 +625,7 @@ class RomagramHook : IXposedHookLoadPackage {
         val out = ByteArrayOutputStream()
         var accounted = 0L
         var passthrough = false
+        var lastActivityAt: Long = createdAt
     }
 
     private data class MediaSlide(val imageUrl: String?, val videoUrl: String?)
@@ -685,7 +686,7 @@ class RomagramHook : IXposedHookLoadPackage {
                     val rewriteKind = adEndpointKind(url)
                     val indexable = isIndexableEndpoint(url)
                     val stripAds = rewriteKind != null &&
-                        RomagramPrefs.isEnabled(RomagramPrefs.KEY_REMOVE_ADS)
+                        RomagramPrefs.isEnabled(RomagramPrefs.KEY_REMOVE_ADS, true)
                     val quality = FeedQuality.fromKey(RomagramPrefs.getFeedQuality())
                     val rewriteRequested = stripAds || (indexable && quality != FeedQuality.AUTO)
                     if (!rewriteRequested && !indexable) return
@@ -739,6 +740,7 @@ class RomagramHook : IXposedHookLoadPackage {
                     }
                     buf.out.write(arr)
                     buf.accounted += remaining
+                    buf.lastActivityAt = now
                     synchronized(responseLock) { responseBufferBytes += remaining }
                     if (buf.suppress) param.result = null
                 }
@@ -785,8 +787,11 @@ class RomagramHook : IXposedHookLoadPackage {
         val it = responseBuffers.entries.iterator()
         while (it.hasNext()) {
             val entry = it.next()
-            if (now - entry.value.createdAt > STALE_RESPONSE_BUFFER_MS) {
+            // Sliding expiry: an active slow response keeps refreshing this
+            // timestamp on every chunk, so it is never evicted mid-body.
+            if (now - entry.value.lastActivityAt > STALE_RESPONSE_BUFFER_MS) {
                 responseBufferBytes = (responseBufferBytes - entry.value.accounted).coerceAtLeast(0L)
+                responsePassthroughOwners[entry.key] = now
                 it.remove()
             }
         }
@@ -905,28 +910,8 @@ class RomagramHook : IXposedHookLoadPackage {
             Log.w(TAG, "Response rewrite skipped [${kind ?: "quality"}]: rewritten body larger (${modified.size} > ${bytes.size})")
             return bytes
         }
-        val result = if (modified.size == bytes.size) {
-            modified
-        } else {
-            val pad = bytes.size - modified.size
-            var trailingStart = modified.size
-            while (trailingStart > 0) {
-                val b = modified[trailingStart - 1].toInt()
-                if (b == '\n'.code || b == '\r'.code || b == ' '.code || b == '\t'.code) {
-                    trailingStart--
-                } else {
-                    break
-                }
-            }
-            ByteArray(bytes.size).also { padded ->
-                System.arraycopy(modified, 0, padded, 0, trailingStart)
-                for (i in 0 until pad) padded[trailingStart + i] = 0x20
-                val suffixLen = modified.size - trailingStart
-                if (suffixLen > 0) {
-                    System.arraycopy(modified, trailingStart, padded, trailingStart + pad, suffixLen)
-                }
-            }
-        }
+        val result = ResponsePadding.padToOriginalLength(modified, bytes.size)
+            ?: return bytes
         if (removedTotal > 0) {
             Log.i(TAG, "Ads filtered [$kind]: removed $removedTotal item(s), size ${bytes.size} -> ${result.size}")
         }
@@ -1122,6 +1107,14 @@ class RomagramHook : IXposedHookLoadPackage {
                 lpparam.classLoader
             )
             XposedHelpers.findAndHookMethod(shellClass, "onCreate", object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    // Load SharedPreferences before InstagramAppShell.onCreate runs its
+                    // early startup telemetry, so a disabled analytics toggle is honored
+                    // even for the first requests of a cold process.
+                    val app = param.thisObject as? Context ?: return
+                    RomagramPrefs.init(app)
+                }
+
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val app = param.thisObject as? Context ?: return
                     RomagramPrefs.init(app)

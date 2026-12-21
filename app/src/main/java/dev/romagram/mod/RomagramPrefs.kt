@@ -35,7 +35,7 @@ object RomagramPrefs {
         ToggleSpec(KEY_GHOST_TYPING, "Ghost: Typing", "Hide typing indicator in Direct (indicate_activity)"),
         ToggleSpec(KEY_GHOST_DIRECT, "Ghost: Direct", "Suppress Direct read receipts"),
         ToggleSpec(KEY_DISABLE_ANALYTICS, "Disable Analytics", "Block telemetry: analytics, logging, crash pings", true),
-        ToggleSpec(KEY_REMOVE_ADS, "Remove Ads", "Filter ads in feed, Stories, Reels and Explore"),
+        ToggleSpec(KEY_REMOVE_ADS, "Remove Ads", "Filter ads in feed, Stories, Reels and Explore", true),
         ToggleSpec(KEY_HIGH_QUALITY_UPLOAD, "High Quality Upload", "Force HQ upload and boost video bitrate to 12 Mbps", true),
         ToggleSpec(KEY_CAROUSEL_START, "Carousel Start First", "Always open feed carousels on slide 1 (pending hook)"),
         ToggleSpec(KEY_DISABLE_SWIPE, "Disable Swipe Nav", "Lock horizontal swipe between feed/camera/DM"),
@@ -46,6 +46,7 @@ object RomagramPrefs {
     @Volatile
     private var prefs: SharedPreferences? = null
 
+    @Synchronized
     fun init(context: Context) {
         if (prefs == null) {
             prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

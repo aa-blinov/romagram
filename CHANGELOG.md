@@ -2,6 +2,24 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.2.2] — 2026-12-21
+
+### Fixed
+
+- Remove Ads default: the toggle shows enabled by default and the response pipeline now also defaults to enabled, so fresh installs filter ads without visiting settings first.
+- Disable Analytics cold start: SharedPreferences are loaded in the before-hook of `InstagramAppShell.onCreate`, before its startup telemetry runs. Disabling analytics now yields zero blocked-request logs even for the first cold-start requests.
+- Response buffer expiry is now sliding per chunk (`lastActivityAt`), so active slow responses are not evicted mid-body after 20 seconds. Stale evictions are also added to the pass-through set to prevent a partial rewrite if a stalled dispatcher resumes.
+- Extracted trailing-newline-safe padding into `ResponsePadding` with JVM regression tests for LF, CRLF, multi-line and growth-skip cases.
+
+### Verified on the logged-in emulator
+
+- Fresh-default launch: Remove Ads filters ads in timeline (`Ads filtered [timeline]`), analytics telemetry blocked while enabled, zero feed/UI errors.
+- Analytics off + cold start: zero `Telemetry blocked` entries; re-enabled restored blocking.
+- Six-cycle Home/Explore/Reels stress test with default Auto quality + Remove Ads: 9 ad filters, 15 media index updates, zero `Couldn't refresh feed` / `Empty response body` errors, zero module warnings.
+- Downloads: 5-slide carousel (2 MP4 h264 + 3 JPEG), Reel MP4 (720x1280 h264/aac) and Story MP4 were saved to `Downloads/Romagram` and probed as valid media.
+- Settings: swipe lock blocks horizontal tab swipe while vertical scrolling still works; unlock restores swipe switching; back-press dismissal restarts the task; Diagnostics reports bounded cache stats and DexKit Rescan completes with 26 cached matches.
+- Clone build launches alongside the original package, settings persist with soft restart, and hooks load cleanly.
+
 ## [0.2.1] — 2026-12-21
 
 ### Fixed
