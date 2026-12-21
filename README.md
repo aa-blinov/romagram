@@ -30,7 +30,7 @@ adb install romagram-full.apk
 
 ### Updating and removing old installs
 
-- **Already have a Romagram-patched Instagram installed?** Do not uninstall it. Install the new patched APK over it with `adb install -r out/instagram-459-merged-487-lspatched.apk`. Uninstalling or clearing app storage deletes the Instagram login session and local app data. You may delete the old patched APK file from your computer after the update succeeds.
+- **Already have a Romagram-patched Instagram installed?** Do not uninstall it. Install the new patched APK over it with `adb install -r out/instagram-459-merged-493-lspatched.apk`. Uninstalling or clearing app storage deletes the Instagram login session and local app data. You may delete the old patched APK file from your computer after the update succeeds.
 - **Coming from stock Instagram?** Android rejects the patched APK because its signature differs from the store build. Remove stock Instagram once with `adb uninstall com.instagram.android`, then install the patched APK. This erases local Instagram data on the device, so back up anything you need first.
 - **Never uninstall the patched app just to update it.** Delete the old APK file if you want, but keep the installed app and use `adb install -r`.
 
