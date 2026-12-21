@@ -11,7 +11,7 @@ A privacy-first LSPatch module for Instagram 459.1.0.56.68 (versionCode 38651480
 
 ## Quick start
 
-Available downloads include the self-signed Romagram LSPatch module ([`romagram.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk)) and the full patched build ([`romagram-full.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk)) for Instagram 459.1.0.56.68 arm64-v8a. The full build is the ready-to-install option. The module APK is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. To build the full patch yourself, you need your own arm64-v8a Instagram 459.1.0.56.68 APK, Java 21, and [LSPatch](https://github.com/JingMatrix/LSPatch).
+Available downloads include the self-signed Romagram LSPatch module ([`romagram.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk)), the full patched build ([`romagram-full.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk)) and the clone-package build ([`romagram-clone.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk)) for Instagram 459.1.0.56.68 arm64-v8a. The full build is the ready-to-install option for package `com.instagram.android`; the clone build uses package `com.romagram.clone` and label `Romagram Clone` so it can be installed alongside the original-package build. The module APK is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. To build the full patch yourself, you need your own arm64-v8a Instagram 459.1.0.56.68 APK, Java 21, and [LSPatch](https://github.com/JingMatrix/LSPatch).
 
 ```bash
 # 1. Download romagram-full.apk for a ready patched build,
@@ -51,6 +51,8 @@ Full prerequisites, host rebranding notes and a clean build walkthrough live in 
 - **High Quality Upload.** Forces Instagram's high-quality media upload path and raises client video transcode bitrate to 12 Mbps from the 9 Mbps default observed on build 459. Instagram may still re-encode the published output.
 - **Romagram identity.** Replaces the launcher label and adaptive/legacy icons, hides the stock top wordmark, unifies the in-app logo and download icon, and adds a dedicated Romagram row in Settings and activity with a bilingual header.
 - **Quality-of-life hooks.** External browser redirect for in-app links, clickable URL links in text views, and an optional swipe-navigation lock.
+- **Feed post quality.** A selector in Romagram settings keeps one suitable image/video candidate per feed post: Auto (untouched), Data saver (up to 480p), Balanced (up to 720p) or High quality (up to 1080p), reducing mobile-data stalls.
+- **Clean restart on settings change.** Closing the settings dialog after changing a toggle or feed quality restarts Instagram automatically through an AlarmManager relaunch so every hook re-reads the new preferences.
 
 ## Screenshots
 
@@ -62,7 +64,7 @@ The committed landing screenshots are generated from `site/`. The hero phone sho
 
 ## Configuration
 
-Settings are stored in Instagram's shared preferences at `/data/data/com.instagram.android/shared_prefs/romagram_prefs.xml` (readable on an emulator or with root). The defaults are compiled into `RomagramPrefs.kt`; toggles can be changed live in the Romagram settings dialog.
+Settings are stored in Instagram's shared preferences at `/data/data/com.instagram.android/shared_prefs/romagram_prefs.xml` (or `/data/data/com.romagram.clone/shared_prefs/romagram_prefs.xml` for the clone build; readable on an emulator or with root). The defaults are compiled into `RomagramPrefs.kt`; toggles can be changed in the Romagram settings dialog. Closing the dialog after a change restarts Instagram automatically so all hooks reload; unchanged dialogs do not restart.
 
 | Toggle | Preference key | Default | What it does |
 | --- | --- | --- | --- |
@@ -77,6 +79,7 @@ Settings are stored in Instagram's shared preferences at `/data/data/com.instagr
 | Disable Swipe Nav | `pref_disable_swipe` | `false` | Locks horizontal swipes between main tabs |
 | External Browser | `pref_external_browser` | `false` | Opens links in the system browser |
 | Clickable Links | `pref_linkify_comments` | `false` | Linkifies URLs in TextViews |
+| Feed post quality | `pref_feed_quality` | `auto` | One candidate per post: `auto`, `saver` (480p), `balanced` (720p), `high` (1080p) |
 
 ## How it works
 

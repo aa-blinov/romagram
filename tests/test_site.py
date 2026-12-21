@@ -11,6 +11,7 @@ JS = (SITE / "site.js").read_text(encoding="utf-8")
 
 DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk"
 FULL_DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk"
+CLONE_DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk"
 
 
 def html_text_keys():
@@ -59,8 +60,10 @@ class LandingPageTests(unittest.TestCase):
     def test_download_buttons_point_to_stable_release_assets(self):
         self.assertIn(DOWNLOAD_URL, HTML)
         self.assertIn(FULL_DOWNLOAD_URL, HTML)
+        self.assertIn(CLONE_DOWNLOAD_URL, HTML)
         self.assertGreaterEqual(HTML.count(DOWNLOAD_URL), 3)
         self.assertGreaterEqual(HTML.count(FULL_DOWNLOAD_URL), 3)
+        self.assertGreaterEqual(HTML.count(CLONE_DOWNLOAD_URL), 2)
         self.assertRegex(
             HTML,
             r'id="heroDownload"\s+href="%s"' % re.escape(FULL_DOWNLOAD_URL),

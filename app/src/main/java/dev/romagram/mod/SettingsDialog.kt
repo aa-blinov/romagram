@@ -17,13 +17,22 @@ import android.widget.Toast
 import java.io.File
 
 object SettingsDialog {
-    fun show(activity: Activity, onRescan: () -> Unit) {
+    fun show(activity: Activity, onRescan: () -> Unit, onRestart: () -> Unit) {
         if (activity.isFinishing || activity.isDestroyed) return
         val pad = dp(activity, 16)
         val container = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, dp(activity, 8), pad, dp(activity, 8))
         }
+        val initialEnabled = RomagramPrefs.toggles.associate {
+            it.key to RomagramPrefs.isEnabled(it.key, it.defaultValue)
+        }
+        val initialQuality = RomagramPrefs.getFeedQuality()
+        fun hasChanges(): Boolean =
+            RomagramPrefs.getFeedQuality() != initialQuality ||
+                RomagramPrefs.toggles.any {
+                    RomagramPrefs.isEnabled(it.key, it.defaultValue) != initialEnabled[it.key]
+                }
 
         for (spec in RomagramPrefs.toggles) {
             val row = LinearLayout(activity).apply {
@@ -47,7 +56,9 @@ object SettingsDialog {
             val sw = Switch(activity).apply {
                 isChecked = RomagramPrefs.isEnabled(spec.key, spec.defaultValue)
                 setOnCheckedChangeListener { _, checked ->
-                    RomagramPrefs.setEnabled(spec.key, checked)
+                    if (RomagramPrefs.isEnabled(spec.key, spec.defaultValue) != checked) {
+                        RomagramPrefs.setEnabled(spec.key, checked)
+                    }
                 }
             }
             row.addView(labels)
@@ -55,6 +66,61 @@ object SettingsDialog {
             row.setOnClickListener { sw.toggle() }
             container.addView(row)
         }
+
+        // Feed post quality selector
+        val qualityRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(activity, 10), 0, dp(activity, 10))
+        }
+        val qualityLabels = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        qualityLabels.addView(TextView(activity).apply {
+            text = "Feed post quality"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        val qualitySummary = TextView(activity).apply {
+            text = FeedQuality.fromKey(RomagramPrefs.getFeedQuality()).summary
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            alpha = 0.72f
+        }
+        qualityLabels.addView(qualitySummary)
+        val qualityValue = TextView(activity).apply {
+            text = FeedQuality.fromKey(RomagramPrefs.getFeedQuality()).title
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.END
+            setPadding(dp(activity, 10), 0, 0, 0)
+        }
+        qualityRow.addView(qualityLabels)
+        qualityRow.addView(qualityValue)
+        qualityRow.setOnClickListener {
+            val current = FeedQuality.fromKey(RomagramPrefs.getFeedQuality())
+            val options = FeedQuality.values()
+            val titles = options.map { "${it.title} — ${it.summary}" }.toTypedArray()
+            AlertDialog.Builder(activity)
+                .setTitle("Feed post quality")
+                .setSingleChoiceItems(titles, current.ordinal) { dialog, which ->
+                    val selected = options[which]
+                    RomagramPrefs.setFeedQuality(selected.key)
+                    qualitySummary.text = selected.summary
+                    qualityValue.text = selected.title
+                    dialog.dismiss()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        container.addView(qualityRow)
+
+        container.addView(TextView(activity).apply {
+            text = "Changes take effect after Instagram restarts"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            alpha = 0.62f
+            setPadding(0, dp(activity, 4), 0, dp(activity, 6))
+        })
 
         val scroll = ScrollView(activity).apply { addView(container) }
         val logo = ImageView(activity).apply {
@@ -93,18 +159,25 @@ object SettingsDialog {
                 Gravity.CENTER
             ))
         }
-        AlertDialog.Builder(activity)
+        val dialog = AlertDialog.Builder(activity)
             .setCustomTitle(titleBox)
             .setView(scroll)
             .setNeutralButton("Diagnostics") { _, _ -> showDiagnostics(activity, onRescan) }
             .setNegativeButton("MobileConfig") { _, _ -> showMobileConfig(activity) }
             .setPositiveButton("Close", null)
-            .show()
+            .create()
+        dialog.setOnDismissListener {
+            if (hasChanges()) onRestart()
+        }
+        dialog.show()
     }
 
     private fun showDiagnostics(activity: Activity, onRescan: () -> Unit) {
         val sb = StringBuilder()
         sb.append("Package: ").append(activity.packageName).append('\n')
+        sb.append("Feed quality: ")
+            .append(FeedQuality.fromKey(RomagramPrefs.getFeedQuality()).title).append('\n')
+        sb.append(RomagramHook.runtimeStats()).append('\n')
         val report = DexTargets.lastReport
         if (report.isEmpty()) {
             sb.append("No DexKit results yet.\n")

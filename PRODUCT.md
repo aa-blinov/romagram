@@ -33,8 +33,11 @@ A user downloads the published full patched APK, or downloads or builds `romagra
 - High Quality Upload: forces Instagram's high-quality media upload flag and raises client video transcode bitrate from 9 Mbps to 12 Mbps; Instagram may still re-encode the published output server-side.
 - Identity: Romagram label, adaptive and legacy launcher icons, hidden top wordmark, unified in-app icons, localized settings dialog describing the entry as Mod settings / Настройки мода.
 - Other hooks: external browser redirect, clickable links in text views, swipe navigation lock.
+- Feed post quality: a settings selector (Auto, Data saver 480p, Balanced 720p, High 1080p) collapses image and video candidate lists per post; default Auto leaves responses untouched.
+- Reliability: bounded response buffers, bounded media/user/identity caches, separate indexing and download executors, and automatic process restart after any setting change.
+- Clone build: `romagram-clone.apk` ships the same patched app under package `com.romagram.clone` with label `Romagram Clone` for side-by-side installation.
 - Supported environment: Android 15 emulator testing, arm64-v8a, Instagram 459.1.0.56.68, LSPatch with `--injectdex`. Other versions are unsupported and may fail to hook.
-- Distributed APKs, including the module and full patched build, are self-signed: the module uses the Android debug certificate and the full build uses the project's own `CN=Romagram Release` key.
+- Distributed APKs, including the module, original-package full build and clone build, are self-signed: the module uses the Android debug certificate and both patched builds use the project's own `CN=Romagram Release` key.
 - Known limitation: Story videos missing from the network media index fall back to a recent-media chooser instead of direct download.
 
 ## Brand Commitments

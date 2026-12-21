@@ -1,7 +1,9 @@
 package dev.romagram.mod
 
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.AlertDialog
+import android.app.PendingIntent
 import android.content.res.Configuration
 import android.content.BroadcastReceiver
 import android.content.ContentValues
@@ -18,6 +20,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.text.Spanned
 import android.text.style.URLSpan
@@ -51,13 +54,17 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.WeakHashMap
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 class RomagramHook : IXposedHookLoadPackage {
     companion object {
         private const val TAG = "Romagram"
         private const val TARGET_PKG = "com.instagram.android"
+        private const val CLONE_PKG = "com.romagram.clone"
         const val ACTION_OPEN_SETTINGS = "dev.romagram.mod.OPEN_SETTINGS"
 
         // Local sink for analytics requests when "Disable Analytics" is enabled.
@@ -86,35 +93,74 @@ class RomagramHook : IXposedHookLoadPackage {
 
         // Response pipeline: buffers Tigon response chunks per X.04ol dispatcher
         // instance (there are two dispatcher objects per request sharing one C04fl).
-        // Used both for ad-response rewriting and for media-indexing for downloads.
-        private val responseBuffers = ConcurrentHashMap<Any, ResponseBuffer>()
+        // Used both for response rewriting (ads/feed quality) and media-indexing
+        // for downloads. The map and its byte budget are bounded so a stalled
+        // dispatcher cannot grow memory forever or slow down feed loading.
+        private val responseBuffers = LinkedHashMap<Any, ResponseBuffer>()
+        // Dispatcher owners whose body is already passing through unfiltered because
+        // we ran out of response buffer budget. Bounded + timestamped by cleanup.
+        private val responsePassthroughOwners = LinkedHashMap<Any, Long>()
+        // The same request body reaches two X.04ol dispatchers sharing one X.04fl;
+        // remember the recent request objects so media JSON is indexed only once.
+        private val indexedResponseOwners = BoundedIdentitySet(128)
+        private val responseLock = Any()
+        private var responseBufferBytes = 0L
         private val adDispatchOwner = ThreadLocal<Any?>()
         private const val MAX_BUFFERED_BODY = 8_000_000
+        private const val MAX_RESPONSE_BUFFERS = 8
+        private const val MAX_RESPONSE_TOTAL_BYTES = 24_000_000L
+        private const val STALE_RESPONSE_BUFFER_MS = 20_000L
 
         // Media cache for the download feature (in-memory, process lifetime).
         private val mediaCache = LinkedHashMap<String, MediaEntry>()
         private val mediaCacheLock = Any()
         private var mediaOrder = 0L
-        private const val MAX_CACHED_MEDIA = 400
-        private val userDirectory = ConcurrentHashMap<String, String>()
+        private const val MAX_CACHED_MEDIA = 300
+        private val userDirectory = HashMap<String, String>()
+        private const val MAX_USER_DIRECTORY = 4000
 
         @Volatile
         private var appContextRef: Context? = null
 
-        // Native menu injection state
-        private val mediaMenuInjectedLists = java.util.Collections.synchronizedMap(java.util.IdentityHashMap<Any, Boolean>())
-        private val reelsInjectedBuilders = java.util.Collections.synchronizedMap(java.util.IdentityHashMap<Any, Boolean>())
+        // Native menu injection state (identity guard sets are capped so they cannot leak)
+        private val mediaMenuInjectedLists = BoundedIdentitySet(256)
+        private val reelsInjectedBuilders = BoundedIdentitySet(512)
         private val reelsInjectingGuard = ThreadLocal<Boolean?>()
-        private val mimicryMenuInjected = java.util.Collections.synchronizedMap(java.util.IdentityHashMap<Any, Boolean>())
+        private val mimicryMenuInjected = BoundedIdentitySet(128)
         @Volatile
         private var nativeMenuHooksReady = false
 
-        private val bgExecutor = Executors.newSingleThreadExecutor()
+        private val bgExecutor = Executors.newSingleThreadExecutor(namedThreadFactory("RomagramDex"))
+        private val indexExecutor = ThreadPoolExecutor(
+            1, 1, 0L, TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(4),
+            namedThreadFactory("RomagramIndex"),
+            ThreadPoolExecutor.DiscardOldestPolicy()
+        )
+        private val downloadExecutor = Executors.newSingleThreadExecutor(namedThreadFactory("RomagramDownload"))
         private val mainHandler = Handler(Looper.getMainLooper())
+
+        private fun namedThreadFactory(name: String): ThreadFactory = ThreadFactory { runnable ->
+            Thread(runnable, name).apply { isDaemon = true }
+        }
+
+        fun runtimeStats(): String {
+            val bufferCount: Int
+            val bufferBytes: Long
+            synchronized(responseLock) {
+                bufferCount = responseBuffers.size
+                bufferBytes = responseBufferBytes
+            }
+            val mediaCount = synchronized(mediaCacheLock) { mediaCache.size }
+            val userCount = synchronized(userDirectory) { userDirectory.size }
+            return "Response buffers: $bufferCount/$MAX_RESPONSE_BUFFERS (${bufferBytes / 1024} KiB / ${MAX_RESPONSE_TOTAL_BYTES / 1024} KiB), " +
+                "media cache: $mediaCount/$MAX_CACHED_MEDIA, users: $userCount/$MAX_USER_DIRECTORY, " +
+                "index queue: ${indexExecutor.queue.size}/4"
+        }
     }
 
     override fun handleLoadPackage(lpparam: XC_LoadPackage.LoadPackageParam) {
-        if (lpparam.packageName != TARGET_PKG) return
+        if (lpparam.packageName != TARGET_PKG && lpparam.packageName != CLONE_PKG) return
         Log.i(TAG, "Loaded in ${lpparam.packageName} (process=${lpparam.processName})")
         XposedBridge.log("[$TAG] Loaded in ${lpparam.packageName} (${lpparam.processName})")
 
@@ -175,13 +221,13 @@ class RomagramHook : IXposedHookLoadPackage {
                 Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
                 Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType
             )
-            val injectedRows = java.util.Collections.synchronizedMap(java.util.IdentityHashMap<Any, Any>())
+            val injectedRows = BoundedIdentitySet(256)
 
             XposedBridge.hookAllMethods(fragmentCls, "onViewCreated", object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     val fragment = param.thisObject ?: return
-                    if (mimicryMenuInjected[fragment] == true) return
-                    mimicryMenuInjected[fragment] = true
+                    if (mimicryMenuInjected.contains(fragment)) return
+                    mimicryMenuInjected.add(fragment)
                     try {
                         val oldList = XposedHelpers.getObjectField(fragment, "A01") as? List<*> ?: return
                         val viewCtx = (param.args.getOrNull(0) as? View)?.context
@@ -203,7 +249,7 @@ class RomagramHook : IXposedHookLoadPackage {
                             newFunction0(cl), iconRes,
                             false, false, false, true, false, false
                         )
-                        injectedRows[row] = true
+                        injectedRows.add(row)
                         val newList = ArrayList<Any>(oldList.size + 1)
                         newList.add(row)
                         for (x in oldList) if (x != null) newList.add(x)
@@ -218,7 +264,7 @@ class RomagramHook : IXposedHookLoadPackage {
                             cl,
                             arrayOf(cbIface),
                             java.lang.reflect.InvocationHandler { _, method, args ->
-                                if (method.name == "G99" && args != null && args.isNotEmpty() && injectedRows[args[0]] == true) {
+                                if (method.name == "G99" && args != null && args.isNotEmpty() && injectedRows.contains(args[0])) {
                                     val act = try {
                                         XposedHelpers.callMethod(fragment, "getActivity") as? Activity
                                     } catch (t: Throwable) {
@@ -254,7 +300,7 @@ class RomagramHook : IXposedHookLoadPackage {
                         val pos = param.args.getOrNull(1) as? Int ?: return
                         val list = XposedHelpers.getObjectField(param.thisObject, "A02") as? List<*> ?: return
                         val row = list.getOrNull(pos) ?: return
-                        if (injectedRows[row] != true) return
+                        if (!injectedRows.contains(row)) return
                         val holder = param.args.getOrNull(0) ?: return
                         val iconView = XposedHelpers.getObjectField(holder, "A01") as? ImageView ?: return
                         iconView.setImageBitmap(BrandAssets.downloadIcon())
@@ -288,10 +334,13 @@ class RomagramHook : IXposedHookLoadPackage {
             } catch (t: Throwable) {
             }
             try {
-                val id = res.getIdentifier("download", "string", "com.instagram.android")
-                if (id != 0) {
-                    val s = res.getString(id)
-                    if (s.isNotBlank()) return s
+                val packages = listOfNotNull(context?.packageName, "com.instagram.android").distinct()
+                for (pkg in packages) {
+                    val id = res.getIdentifier("download", "string", pkg)
+                    if (id != 0) {
+                        val s = res.getString(id)
+                        if (s.isNotBlank()) return s
+                    }
                 }
             } catch (t: Throwable) {
             }
@@ -333,10 +382,13 @@ class RomagramHook : IXposedHookLoadPackage {
 
     private fun downloadIconRes(context: Context?): Int {
         try {
-            val id = context?.resources?.getIdentifier(
-                "instagram_download_outline_24", "drawable", "com.instagram.android"
-            ) ?: 0
-            if (id != 0) return id
+            val packages = listOfNotNull(context?.packageName, "com.instagram.android").distinct()
+            for (pkg in packages) {
+                val id = context?.resources?.getIdentifier(
+                    "instagram_download_outline_24", "drawable", pkg
+                ) ?: 0
+                if (id != 0) return id
+            }
         } catch (t: Throwable) {
         }
         return 2131234847
@@ -360,7 +412,7 @@ class RomagramHook : IXposedHookLoadPackage {
                         val opt = param.args.getOrNull(1) ?: return
                         if (opt !== downloadOpt) return
                         val list = param.args.getOrNull(5) as? ArrayList<*> ?: return
-                        if (mediaMenuInjectedLists[list] == true) {
+                        if (mediaMenuInjectedLists.contains(list)) {
                             // We already prepended our own Download entry.
                             param.result = null
                         }
@@ -368,8 +420,8 @@ class RomagramHook : IXposedHookLoadPackage {
 
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val list = param.args.getOrNull(5) as? ArrayList<*> ?: return
-                        if (mediaMenuInjectedLists[list] == true) return
-                        mediaMenuInjectedLists[list] = true
+                        if (mediaMenuInjectedLists.contains(list)) return
+                        mediaMenuInjectedLists.add(list)
                         for (existing in list) {
                             val eo = try {
                                 XposedHelpers.getObjectField(existing, "A01")
@@ -450,7 +502,7 @@ class RomagramHook : IXposedHookLoadPackage {
                         if (opt !== downloadOpt) return
                         if (reelsInjectingGuard.get() == true) return
                         val builder = param.args.getOrNull(1) ?: return
-                        if (reelsInjectedBuilders[builder] == true) {
+                        if (reelsInjectedBuilders.contains(builder)) {
                             // Already injected by us; suppress native duplicate.
                             param.result = null
                         }
@@ -460,8 +512,8 @@ class RomagramHook : IXposedHookLoadPackage {
                         val opt = param.args.getOrNull(0) ?: return
                         if (opt !== copyLinkOpt) return
                         val builder = param.args.getOrNull(1) ?: return
-                        if (reelsInjectedBuilders[builder] == true) return
-                        reelsInjectedBuilders[builder] = true
+                        if (reelsInjectedBuilders.contains(builder)) return
+                        reelsInjectedBuilders.add(builder)
                         try {
                             reelsInjectingGuard.set(true)
                             XposedHelpers.callMethod(param.thisObject, "A0L", downloadOpt, builder)
@@ -516,8 +568,8 @@ class RomagramHook : IXposedHookLoadPackage {
                         if (opt === downloadOpt) return
                         val sheetBuilder = param.args.getOrNull(2) ?: return
                         val c0Nzf = param.args.getOrNull(3) ?: return
-                        if (reelsInjectedBuilders[sheetBuilder] == true) return
-                        reelsInjectedBuilders[sheetBuilder] = true
+                        if (reelsInjectedBuilders.contains(sheetBuilder)) return
+                        reelsInjectedBuilders.add(sheetBuilder)
                         try {
                             reelsInjectingGuard.set(true)
                             XposedHelpers.callMethod(
@@ -566,10 +618,16 @@ class RomagramHook : IXposedHookLoadPackage {
     }
 
     private class ResponseBuffer(
-        val out: ByteArrayOutputStream,
         val suppress: Boolean,
-        val rewriteKind: String?
-    )
+        val stripAds: Boolean,
+        val rewriteKind: String?,
+        val quality: FeedQuality,
+        val createdAt: Long
+    ) {
+        val out = ByteArrayOutputStream()
+        var accounted = 0L
+        var passthrough = false
+    }
 
     private data class MediaSlide(val imageUrl: String?, val videoUrl: String?)
 
@@ -601,13 +659,25 @@ class RomagramHook : IXposedHookLoadPackage {
      * receive the same chunks for one request, so buffers are keyed by the
      * dispatcher instance (param.thisObject), not by the request object.
      *
-     * For ad-filter targets when Remove Ads is enabled we suppress streaming and
-     * re-dispatch a rewritten body on A03. For all content endpoints we keep a
-     * copy of the body and index its media JSON in the background for downloads.
+     * Buffering is bounded by count, total bytes and per-body size. If a body
+     * exceeds the budget, already-withheld chunks are flushed and the remaining
+     * stream passes through unfiltered instead of stalling or crashing.
      */
     private fun hookAdResponseFilter(cl: ClassLoader) {
         runSafe("X.04ol response pipeline") {
             val cls = XposedHelpers.findClass("X.04ol", cl)
+            XposedBridge.hookAllMethods(cls, "A08", object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val owner = param.thisObject ?: return
+                    synchronized(responseLock) {
+                        val removed = responseBuffers.remove(owner)
+                        if (removed != null) {
+                            responseBufferBytes = (responseBufferBytes - removed.accounted).coerceAtLeast(0L)
+                        }
+                        responsePassthroughOwners.remove(owner)
+                    }
+                }
+            })
             XposedBridge.hookAllMethods(cls, "A09", object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     val owner = param.thisObject ?: return
@@ -616,78 +686,183 @@ class RomagramHook : IXposedHookLoadPackage {
                     val url = requestUrl(fl)
                     val rewriteKind = adEndpointKind(url)
                     val indexable = isIndexableEndpoint(url)
-                    val wantSuppress = rewriteKind != null &&
+                    val stripAds = rewriteKind != null &&
                         RomagramPrefs.isEnabled(RomagramPrefs.KEY_REMOVE_ADS)
-                    if (!wantSuppress && !indexable) return
+                    val quality = FeedQuality.fromKey(RomagramPrefs.getFeedQuality())
+                    val rewriteRequested = stripAds || (indexable && quality != FeedQuality.AUTO)
+                    if (!rewriteRequested && !indexable) return
                     val bb = param.args.getOrNull(1) as? ByteBuffer ?: return
                     val dup = bb.duplicate()
-                    val arr = ByteArray(dup.remaining())
+                    val remaining = dup.remaining()
+                    if (remaining <= 0) return
+                    val arr = ByteArray(remaining)
                     dup.get(arr)
-                    val state = responseBuffers.computeIfAbsent(owner) {
-                        ResponseBuffer(ByteArrayOutputStream(), wantSuppress, rewriteKind)
+                    val now = SystemClock.elapsedRealtime()
+                    var state: ResponseBuffer? = null
+                    synchronized(responseLock) {
+                        cleanupStaleResponseBuffersLocked(now)
+                        if (responsePassthroughOwners.containsKey(owner)) return
+                        state = responseBuffers[owner]
+                        if (state == null) {
+                            if (responseBuffers.size >= MAX_RESPONSE_BUFFERS ||
+                                responseBufferBytes + remaining > MAX_RESPONSE_TOTAL_BYTES) {
+                                // Budget exhausted: mark this dispatcher as pass-through so
+                                // later chunks cannot start a partial response buffer.
+                                responsePassthroughOwners[owner] = now
+                                while (responsePassthroughOwners.size > MAX_RESPONSE_BUFFERS * 4) {
+                                    val it = responsePassthroughOwners.entries.iterator()
+                                    if (!it.hasNext()) break
+                                    it.next()
+                                    it.remove()
+                                }
+                                return
+                            }
+                            state = ResponseBuffer(
+                                suppress = rewriteRequested,
+                                stripAds = stripAds,
+                                rewriteKind = rewriteKind,
+                                quality = quality,
+                                createdAt = now
+                            )
+                            responseBuffers[owner] = state
+                        }
                     }
-                    if (state.out.size() < MAX_BUFFERED_BODY) state.out.write(arr)
-                    if (state.suppress) param.result = null
+                    val buf = state ?: return
+                    if (buf.passthrough) return
+                    val overBody = buf.accounted + remaining > MAX_BUFFERED_BODY
+                    val overTotal = synchronized(responseLock) {
+                        responseBufferBytes + remaining > MAX_RESPONSE_TOTAL_BYTES
+                    }
+                    if (overBody || overTotal) {
+                        flushResponseBuffer(owner, fl, buf)
+                        buf.passthrough = true
+                        Log.w(TAG, "Response buffer cap reached; flushing and passing through")
+                        return
+                    }
+                    buf.out.write(arr)
+                    buf.accounted += remaining
+                    synchronized(responseLock) { responseBufferBytes += remaining }
+                    if (buf.suppress) param.result = null
                 }
             })
             XposedBridge.hookAllMethods(cls, "A03", object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     val owner = param.thisObject ?: return
-                    val state = responseBuffers.remove(owner) ?: return
+                    if (adDispatchOwner.get() === owner) return
+                    val state: ResponseBuffer
+                    val original: ByteArray
+                    synchronized(responseLock) {
+                        responsePassthroughOwners.remove(owner)
+                        state = responseBuffers.remove(owner) ?: return
+                        responseBufferBytes = (responseBufferBytes - state.accounted).coerceAtLeast(0L)
+                        if (state.passthrough) return
+                        original = state.out.toByteArray()
+                    }
                     val fl = param.args.getOrNull(0)
                     val url = requestUrl(fl)
-                    val original = state.out.toByteArray()
-                    if (state.suppress) {
-                        val kind = state.rewriteKind ?: "timeline"
-                        val transformed = try {
-                            transformAdResponse(kind, original)
+                    val transformed = if (state.suppress) {
+                        try {
+                            transformResponse(state.rewriteKind, state.stripAds, state.quality, original)
                         } catch (t: Throwable) {
-                            Log.w(TAG, "Ad filter error [$kind]: ${t.javaClass.simpleName}: ${t.message}")
+                            Log.w(TAG, "Response rewrite error [${state.rewriteKind ?: "quality"}]: ${t.javaClass.simpleName}: ${t.message}")
                             original
                         }
-                        try {
-                            adDispatchOwner.set(owner)
-                            // Stream in <=4096-byte chunks: listeners such as X.03m2
-                            // copy each onNewData() buffer into a 4096-byte staging buffer.
-                            var offset = 0
-                            while (offset < transformed.size) {
-                                val len = minOf(4096, transformed.size - offset)
-                                // Each chunk needs its own 0-based buffer: some listeners
-                                // read ByteBuffer.array() from index 0 and ignore position.
-                                val chunk = ByteBuffer.allocate(len)
-                                chunk.put(transformed, offset, len)
-                                chunk.flip()
-                                XposedHelpers.callMethod(owner, "A09", fl, chunk)
-                                offset += len
-                            }
-                        } catch (t: Throwable) {
-                            Log.w(TAG, "Ad filter dispatch error [$kind] $url", t)
-                        } finally {
-                            adDispatchOwner.set(null)
-                        }
-                        indexMediaAsync(url, transformed)
                     } else {
-                        indexMediaAsync(url, original)
+                        original
                     }
-                }
-            })
-            XposedBridge.hookAllMethods(cls, "A08", object : XC_MethodHook() {
-                override fun beforeHookedMethod(param: MethodHookParam) {
-                    val owner = param.thisObject ?: return
-                    responseBuffers.remove(owner)
+                    if (state.suppress) {
+                        dispatchResponseBuffer(owner, fl, transformed)
+                    }
+                    if (state.suppress || state.stripAds) {
+                        if (transformed.isNotEmpty()) indexMediaAsync(url, transformed, fl)
+                    } else if (original.isNotEmpty()) {
+                        indexMediaAsync(url, original, fl)
+                    }
                 }
             })
         }
     }
 
+    private fun cleanupStaleResponseBuffersLocked(now: Long) {
+        val it = responseBuffers.entries.iterator()
+        while (it.hasNext()) {
+            val entry = it.next()
+            if (now - entry.value.createdAt > STALE_RESPONSE_BUFFER_MS) {
+                responseBufferBytes = (responseBufferBytes - entry.value.accounted).coerceAtLeast(0L)
+                it.remove()
+            }
+        }
+        val pit = responsePassthroughOwners.entries.iterator()
+        while (pit.hasNext()) {
+            val entry = pit.next()
+            if (now - entry.value > STALE_RESPONSE_BUFFER_MS) pit.remove()
+        }
+    }
+
+    private fun flushResponseBuffer(owner: Any, fl: Any?, buf: ResponseBuffer) {
+        val data: ByteArray
+        synchronized(responseLock) {
+            if (buf.accounted > 0) {
+                responseBufferBytes = (responseBufferBytes - buf.accounted).coerceAtLeast(0L)
+                buf.accounted = 0
+            }
+            data = buf.out.toByteArray()
+            buf.out.reset()
+        }
+        if (data.isNotEmpty()) dispatchResponseBuffer(owner, fl, data)
+    }
+
+    private fun dispatchResponseBuffer(owner: Any, fl: Any?, data: ByteArray) {
+        if (data.isEmpty()) return
+        val previousOwner = adDispatchOwner.get()
+        adDispatchOwner.set(owner)
+        try {
+            // Stream in <=4096-byte chunks: listeners such as X.03m2 copy each
+            // onNewData() buffer into a 4096-byte staging buffer.
+            var offset = 0
+            while (offset < data.size) {
+                val len = minOf(4096, data.size - offset)
+                // Each chunk needs its own 0-based buffer: some listeners read
+                // ByteBuffer.array() from index 0 and ignore position.
+                val chunk = ByteBuffer.allocate(len)
+                chunk.put(data, offset, len)
+                chunk.flip()
+                XposedHelpers.callMethod(owner, "A09", fl, chunk)
+                offset += len
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Response dispatch error: ${t.javaClass.simpleName}: ${t.message}")
+        } finally {
+            adDispatchOwner.set(previousOwner)
+        }
+    }
+
     private data class FilterResult(val removed: Int)
 
-    private fun transformAdResponse(kind: String, bytes: ByteArray): ByteArray {
+    private fun filterResponseDoc(kind: String, obj: JSONObject): Int = when (kind) {
+        "timeline" -> filterTimelineDoc(obj).removed
+        "tray" -> filterTrayDoc(obj).removed
+        "reels_media_stream" -> filterReelsMediaStreamDoc(obj).removed
+        "injected_reels" -> filterInjectedReelsDoc(obj).removed
+        "clips" -> filterClipsDoc(obj).removed
+        "explore" -> filterExploreDoc(obj).removed
+        "async_ads" -> filterAsyncAdsDoc(obj).removed
+        else -> 0
+    }
+
+    private fun transformResponse(
+        kind: String?,
+        stripAds: Boolean,
+        quality: FeedQuality,
+        bytes: ByteArray
+    ): ByteArray {
+        if (bytes.isEmpty()) return bytes
         val text = String(bytes, Charsets.UTF_8)
         val lines = text.split('\n')
         val outLines = ArrayList<String>(lines.size)
         var changed = false
         var removedTotal = 0
+        var qualityChanged = 0
         for (line in lines) {
             if (line.isBlank()) {
                 outLines.add(line)
@@ -699,19 +874,23 @@ class RomagramHook : IXposedHookLoadPackage {
                 outLines.add(line)
                 continue
             }
-            val result = when (kind) {
-                "timeline" -> filterTimelineDoc(obj)
-                "tray" -> filterTrayDoc(obj)
-                "reels_media_stream" -> filterReelsMediaStreamDoc(obj)
-                "injected_reels" -> filterInjectedReelsDoc(obj)
-                "clips" -> filterClipsDoc(obj)
-                "explore" -> filterExploreDoc(obj)
-                "async_ads" -> filterAsyncAdsDoc(obj)
-                else -> FilterResult(0)
+            var lineChanged = false
+            if (stripAds && kind != null) {
+                val removed = filterResponseDoc(kind, obj)
+                if (removed > 0) {
+                    removedTotal += removed
+                    lineChanged = true
+                }
             }
-            if (result.removed > 0) {
+            if (quality != FeedQuality.AUTO) {
+                val q = FeedQualityPatcher.rewriteInPlace(obj, quality)
+                if (q > 0) {
+                    qualityChanged += q
+                    lineChanged = true
+                }
+            }
+            if (lineChanged) {
                 changed = true
-                removedTotal += result.removed
                 outLines.add(obj.toString())
             } else {
                 outLines.add(line)
@@ -723,7 +902,7 @@ class RomagramHook : IXposedHookLoadPackage {
         // header, so the rewritten body must keep the exact original byte length.
         // JSON ignores trailing whitespace, so pad the shorter body with spaces.
         if (modified.size > bytes.size) {
-            Log.w(TAG, "Ad filter skipped [$kind]: rewritten body larger (${modified.size} > ${bytes.size})")
+            Log.w(TAG, "Response rewrite skipped [${kind ?: "quality"}]: rewritten body larger (${modified.size} > ${bytes.size})")
             return bytes
         }
         val result = if (modified.size == bytes.size) {
@@ -734,7 +913,12 @@ class RomagramHook : IXposedHookLoadPackage {
                 for (i in modified.size until padded.size) padded[i] = 0x20
             }
         }
-        Log.i(TAG, "Ads filtered [$kind]: removed $removedTotal item(s), size ${bytes.size} -> ${result.size}")
+        if (removedTotal > 0) {
+            Log.i(TAG, "Ads filtered [$kind]: removed $removedTotal item(s), size ${bytes.size} -> ${result.size}")
+        }
+        if (qualityChanged > 0) {
+            Log.i(TAG, "Feed quality [${quality.key}] applied to ${kind ?: "response"} (${bytes.size} bytes)")
+        }
         return result
     }
 
@@ -963,9 +1147,13 @@ class RomagramHook : IXposedHookLoadPackage {
                 override fun onReceive(context: Context, intent: Intent) {
                     val act = currentActivity?.get() ?: return
                     mainHandler.post {
-                        SettingsDialog.show(act) {
-                            scheduleDexScan(appCtx, appCtx.applicationInfo.sourceDir, act.classLoader, force = true)
-                        }
+                        SettingsDialog.show(
+                            act,
+                            onRescan = {
+                                scheduleDexScan(appCtx, appCtx.applicationInfo.sourceDir, act.classLoader, force = true)
+                            },
+                            onRestart = { restartInstagram(act) }
+                        )
                     }
                 }
             }
@@ -976,6 +1164,63 @@ class RomagramHook : IXposedHookLoadPackage {
             }
             receiverRegistered = true
             Log.i(TAG, "Broadcast receiver registered for $ACTION_OPEN_SETTINGS")
+        }
+    }
+
+    /**
+     * Restart Instagram after settings change. The launch intent is scheduled
+     * through AlarmManager so it still fires after this process is killed, then
+     * the process is terminated promptly so hooks and SharedPreferences reload
+     * from a clean state.
+     */
+    private fun restartInstagram(activity: Activity) {
+        try {
+            val ctx = activity.applicationContext
+            val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+            if (launch == null) {
+                Log.w(TAG, "Restart skipped: no launch intent for ${ctx.packageName}")
+                return
+            }
+            launch.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            )
+            val pendingFlags = PendingIntent.FLAG_CANCEL_CURRENT or
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+            val launchPending = PendingIntent.getActivity(ctx, 4242, launch, pendingFlags)
+            val alarms = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            val triggerAt = SystemClock.elapsedRealtime() + 900L
+            if (alarms != null) {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarms.canScheduleExactAlarms()) {
+                        alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, launchPending)
+                    } else {
+                        alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, launchPending)
+                    }
+                } catch (t: Throwable) {
+                    alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, launchPending)
+                }
+            }
+            Toast.makeText(ctx, "Romagram: restarting Instagram", Toast.LENGTH_SHORT).show()
+            currentActivity = null
+            Log.i(TAG, "Restart scheduled for ${ctx.packageName}")
+            mainHandler.postDelayed({
+                if (alarms == null) {
+                    try {
+                        ctx.startActivity(launch)
+                    } catch (_: Throwable) {
+                    }
+                }
+                try {
+                    val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                    am?.killBackgroundProcesses(ctx.packageName)
+                } catch (_: Throwable) {
+                }
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }, 250L)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Restart failed: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
@@ -992,9 +1237,13 @@ class RomagramHook : IXposedHookLoadPackage {
                     view.setOnLongClickListener { v ->
                         val act = (v.context as? Activity) ?: currentActivity?.get()
                         if (act != null) {
-                            SettingsDialog.show(act) {
-                                scheduleDexScan(act.applicationContext, act.applicationInfo.sourceDir, cl, force = true)
-                            }
+                            SettingsDialog.show(
+                                act,
+                                onRescan = {
+                                    scheduleDexScan(act.applicationContext, act.applicationInfo.sourceDir, cl, force = true)
+                                },
+                                onRestart = { restartInstagram(act) }
+                            )
                             true
                         } else {
                             Toast.makeText(v.context, "Romagram active", Toast.LENGTH_SHORT).show()
@@ -1151,9 +1400,13 @@ class RomagramHook : IXposedHookLoadPackage {
         ))
         row.setOnClickListener { v ->
             val act = (v.context as? Activity) ?: currentActivity?.get() ?: return@setOnClickListener
-            SettingsDialog.show(act) {
-                scheduleDexScan(act.applicationContext, act.applicationInfo.sourceDir, cl, force = true)
-            }
+            SettingsDialog.show(
+                act,
+                onRescan = {
+                    scheduleDexScan(act.applicationContext, act.applicationInfo.sourceDir, cl, force = true)
+                },
+                onRestart = { restartInstagram(act) }
+            )
         }
         return row
     }
@@ -1601,45 +1854,65 @@ class RomagramHook : IXposedHookLoadPackage {
 
     // --- Media indexing & download -------------------------------------
 
-    private fun indexMediaAsync(url: String, bytes: ByteArray) {
+    private fun indexMediaAsync(url: String, bytes: ByteArray, requestKey: Any? = null) {
         if (!isIndexableEndpoint(url)) return
-        bgExecutor.execute {
-            try {
-                val text = String(bytes, Charsets.UTF_8)
-                var added = 0
-                for (line in text.split(('\n'))) {
-                    if (line.isBlank()) continue
-                    val hasMediaHints = line.contains("\"image_versions2\"") ||
-                        line.contains("\"video_versions\"") ||
-                        line.contains("\"carousel_media\"")
-                    val directorySource = line.contains("\"username\"") && (
-                        url.contains("/api/v1/feed/") || url.contains("/api/v1/clips/") ||
-                            url.contains("/api/v1/users/") || url.contains("/api/v1/discover/")
-                        )
-                    if (!hasMediaHints && !directorySource) continue
-                    val root = try {
-                        JSONObject(line)
-                    } catch (t: Throwable) {
-                        continue
-                    }
-                    collectUsers(root)
-                    if (hasMediaHints) {
-                        val found = ArrayList<MediaEntry>()
-                        walkMedia(root, "", "", found)
-                        for (entry in found) {
-                            putMediaEntry(entry)
-                            added++
+        if (requestKey != null) {
+            if (indexedResponseOwners.contains(requestKey)) return
+            indexedResponseOwners.add(requestKey)
+        }
+        try {
+            indexExecutor.execute {
+                try {
+                    val text = String(bytes, Charsets.UTF_8)
+                    var added = 0
+                    for (line in text.split(('\n'))) {
+                        if (line.isBlank()) continue
+                        val hasMediaHints = line.contains("\"image_versions2\"") ||
+                            line.contains("\"video_versions\"") ||
+                            line.contains("\"carousel_media\"")
+                        val directorySource = line.contains("\"username\"") && (
+                            url.contains("/api/v1/feed/") || url.contains("/api/v1/clips/") ||
+                                url.contains("/api/v1/users/") || url.contains("/api/v1/discover/")
+                            )
+                        if (!hasMediaHints && !directorySource) continue
+                        val root = try {
+                            JSONObject(line)
+                        } catch (t: Throwable) {
+                            continue
+                        }
+                        collectUsers(root)
+                        if (hasMediaHints) {
+                            val found = ArrayList<MediaEntry>()
+                            walkMedia(root, "", "", found)
+                            for (entry in found) {
+                                putMediaEntry(entry)
+                                added++
+                            }
                         }
                     }
+                    if (added > 0) {
+                        val path = url.substringAfter("i.instagram.com", "").substringBefore('?')
+                        Log.i(TAG, "Indexed $added media reference(s) from $path (cache=${mediaCacheSize()})")
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Media index error: ${t.javaClass.simpleName}: ${t.message}")
                 }
-                if (added > 0) {
-                    val path = url.substringAfter("i.instagram.com", "").substringBefore('?')
-                    Log.i(TAG, "Indexed $added media reference(s) from $path (cache=${mediaCacheSize()})")
-                }
-            } catch (t: Throwable) {
-                Log.w(TAG, "Media index error: ${t.javaClass.simpleName}: ${t.message}")
             }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Media index enqueue failed: ${t.javaClass.simpleName}: ${t.message}")
         }
+    }
+
+    private fun putUser(id: String, username: String) {
+        synchronized(userDirectory) {
+            if (userDirectory.containsKey(id)) return
+            if (userDirectory.size >= MAX_USER_DIRECTORY) return
+            userDirectory[id] = username
+        }
+    }
+
+    private fun lookupUser(id: String): String? = synchronized(userDirectory) {
+        userDirectory[id]
     }
 
     private fun collectUsers(node: Any?) {
@@ -1647,11 +1920,9 @@ class RomagramHook : IXposedHookLoadPackage {
             is JSONObject -> {
                 val un = node.optString("username", "")
                 if (un.isNotEmpty() && !un.startsWith("http")) {
-                    if (userDirectory.size < 5000) {
-                        for (k in arrayOf("pk", "id", "strong_id__", "pk_id")) {
-                            val v = node.optString(k, "")
-                            if (v.isNotEmpty() && v != "0") userDirectory.putIfAbsent(v, un)
-                        }
+                    for (k in arrayOf("pk", "id", "strong_id__", "pk_id")) {
+                        val v = node.optString(k, "")
+                        if (v.isNotEmpty() && v != "0") putUser(v, un)
                     }
                 }
                 val keys = node.keys()
@@ -1670,9 +1941,9 @@ class RomagramHook : IXposedHookLoadPackage {
         for (k in arrayOf("pk", "id", "strong_id__", "pk_id")) {
             val v = u.optString(k, "")
             if (v.isEmpty() || v == "0") continue
-            userDirectory[v]?.let { return it }
+            lookupUser(v)?.let { return it }
             if (v.contains('_')) {
-                userDirectory[v.substringBefore('_')]?.let { return it }
+                lookupUser(v.substringBefore('_'))?.let { return it }
             }
         }
         return ""
@@ -2163,7 +2434,7 @@ class RomagramHook : IXposedHookLoadPackage {
         val base = entry.username.ifEmpty { "instagram" }
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
             .ifEmpty { "instagram" }
-        bgExecutor.execute {
+        downloadExecutor.execute {
             var ok = 0
             var failed = 0
             items.forEachIndexed { idx, slide ->

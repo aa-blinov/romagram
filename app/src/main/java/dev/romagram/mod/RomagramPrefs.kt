@@ -17,6 +17,7 @@ object RomagramPrefs {
     const val KEY_DISABLE_SWIPE = "pref_disable_swipe"
     const val KEY_EXTERNAL_BROWSER = "pref_external_browser"
     const val KEY_LINKIFY_COMMENTS = "pref_linkify_comments"
+    const val KEY_FEED_QUALITY = "pref_feed_quality"
 
     const val KEY_CACHE_VERSION = "dexkit_cache_version_v2"
     const val KEY_CACHE_PREFIX = "dexkit_target_v2_"
@@ -56,6 +57,12 @@ object RomagramPrefs {
 
     fun setEnabled(key: String, value: Boolean) {
         prefs?.edit()?.putBoolean(key, value)?.apply()
+    }
+
+    fun getFeedQuality(): String = prefs?.getString(KEY_FEED_QUALITY, FeedQuality.AUTO.key) ?: FeedQuality.AUTO.key
+
+    fun setFeedQuality(value: String) {
+        prefs?.edit()?.putString(KEY_FEED_QUALITY, value)?.apply()
     }
 
     fun getCachedVersion(): Long = prefs?.getLong(KEY_CACHE_VERSION, -1L) ?: -1L

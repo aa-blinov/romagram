@@ -6,9 +6,11 @@ Romagram is one Xposed module injected into the Instagram process, plus a static
 
 | Module | Responsibility |
 | --- | --- |
-| `app/.../RomagramHook.kt` | Entry point for every Xposed hook: activity lifecycle, Instagram feature hooks, Tigon ad/telemetry pipeline, download indexing, native menu injection, upload quality and host branding |
+| `app/.../RomagramHook.kt` | Entry point for every Xposed hook: activity lifecycle, Instagram feature hooks, bounded Tigon response pipeline and telemetry blocking, media indexing/downloads, native menu injection, upload quality, settings restart and host branding |
+| `app/.../FeedQuality.kt` | Feed post quality levels and pure JSON rewriter for `image_versions2.candidates` and `video_versions` |
+| `app/.../Bounds.kt` | `BoundedIdentitySet` identity-keyed guard set with a hard size cap |
 | `app/.../RomagramPrefs.kt` | Toggle keys, defaults, metadata and SharedPreferences access inside Instagram's data directory |
-| `app/.../SettingsDialog.kt` | Native Android AlertDialog with the Romagram wordmark header, toggles, diagnostics and MobileConfig viewer |
+| `app/.../SettingsDialog.kt` | Native Android AlertDialog with the Romagram wordmark header, toggles, feed quality selector, diagnostics and MobileConfig viewer; restarts the app when values changed |
 | `app/.../BrandAssets.kt` | Base64-embedded PNG bitmaps for in-app logos and download icons because LSPatch `--injectdex` does not merge module resources into the host |
 | `app/.../DexTargets.kt` | DexKit diagnostics helpers used to locate obfuscated classes and report scan results |
 | `app/src/main/res/` | Module manifest and the module's own launcher icon resource |
@@ -35,11 +37,18 @@ runtime inside Instagram process:
      └─ telemetry URL check → rewrite to http://127.0.0.1:9/blocked
 
    Tigon response (X.04ol.A09 chunks → A03 completion)
-     ├─ buffer by dispatcher instance while suppress/index enabled
-     ├─ ad endpoints: rewrite JSON, pad with spaces to original byte length,
-     │  re-dispatch in 4096-byte 0-based ByteBuffers
-     └─ content endpoints: index media JSON into a bounded in-memory cache
+     ├─ bounded per-dispatcher buffers (8 bodies, 8 MB each, 24 MB total, 20 s stale)
+     │  with pass-through marker when the budget is exhausted
+     ├─ ad endpoints/feed quality: rewrite JSON, pad with spaces to original byte
+     │  length, re-dispatch in 4096-byte 0-based ByteBuffers
+     └─ content endpoints: index media JSON once per request on indexExecutor
+          (bounded 4-item queue) into a 300-entry media cache; users capped at 4000
           └─ Download menu item → score visible URL/text → MediaStore.Downloads
+             on a separate downloadExecutor
+
+   Settings dialog (on dismiss, if any toggle or quality changed):
+     └─ schedule launcher PendingIntent via AlarmManager → kill process
+          └─ fresh process re-reads romagram_prefs.xml and reloads every hook
 
    Instagram upload pipeline:
      X.0BW4.A00 → forced true
@@ -60,9 +69,17 @@ A sliced buffer whose `position` is non-zero breaks listeners that read `ByteBuf
 
 `X.06ju.A01` and `X.06jv.A00` build Graph logging URLs; `X.04fl` construction catches any other Tigon request whose URL matches telemetry paths; `X.06BQ` fixes the MQTT analytics endpoint; and `X.00Zl` / `X.0LAb` early crash pings are skipped before they open an `HttpsURLConnection`. Functional GraphQL and media traffic are not matched.
 
+### Feed quality and response buffering are bounded
+
+`FeedQualityPatcher` walks content JSON and keeps the largest image/video candidate whose short edge fits the selected tier (`saver` 480, `balanced` 720, `high` 1080), falling back to the smallest candidate if all are larger; `auto` skips the walk. `responseBuffers` is capped by count, total bytes, per-body bytes and stale age. If a body overflows, already withheld chunks are flushed and the remaining stream passes through unfiltered, with a pass-through marker preventing a partial buffer from being rewritten later. `indexMediaAsync` runs on its own `ThreadPoolExecutor` with a 4-item queue and `DiscardOldestPolicy`, and deduplicates the two dispatcher copies of one response by request object (`X.04fl`).
+
 ### Download indexing is deliberately bounded
 
-`indexMediaAsync` parses content responses off the main thread with a single background executor, stores at most 400 media entries, and extracts image/video URLs, aliases, captions and owner IDs. Menu download scoring prioritizes the rendered image URL over visible text, then falls back to recent media when no confident match exists.
+`indexMediaAsync` parses content responses off the main thread on `indexExecutor`, stores at most 300 media entries, and extracts image/video URLs, aliases, captions and owner IDs. The user alias directory is synchronized and capped at 4000 entries. Menu download scoring prioritizes the rendered image URL over visible text, then falls back to recent media when no confident match exists. Downloads run on a separate `downloadExecutor`; DexKit scans run on `bgExecutor`.
+
+### Settings restart and clone package
+
+`SettingsDialog` snapshots toggles and feed quality on open and compares them on dismiss. Only actual changes schedule a restart: `restartInstagram` creates the launcher `PendingIntent`, arms an `AlarmManager` alarm so launch still fires after the process dies, calls `killBackgroundProcesses`, and kills the current process. The module registers for both `com.instagram.android` and `com.romagram.clone`; the clone host renames declared authorities, permissions and matching smali authority literals while keeping component class names from the Instagram DEX, and resource lookups try both package names.
 
 ### Brand assets are embedded as base64 in code
 

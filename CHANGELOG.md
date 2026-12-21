@@ -2,6 +2,24 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.2.0] — 2026-12-21
+
+### Added
+
+- Settings changes now restart Instagram automatically after the Romagram dialog closes, so preferences and all hooks reload from a clean process.
+- Feed post quality selector (`pref_feed_quality`): Auto, Data saver (up to 480p), Balanced (up to 720p) and High quality (up to 1080p). It collapses `image_versions2.candidates` and `video_versions` in content responses to one mobile-friendly candidate.
+- Side-by-side clone build `romagram-clone.apk` (package `com.romagram.clone`, label `Romagram Clone`) with renamed provider authorities, permissions and hardcoded authority literals; the module scope and resource lookups support both packages.
+
+### Changed
+
+- Media JSON indexing moved to its own single-thread executor with a bounded 4-item queue (oldest dropped); downloads and DexKit scans run on separate executors.
+- Release version bumped to 0.2.0 and the landing page offers the full build, the clone build and the module with updated settings/quality FAQ.
+
+### Fixed
+
+- Feed loading efficiency: duplicate response bodies from the two `X.04ol` dispatchers are indexed only once per request, and background indexing no longer shares a serial executor with DexKit or downloads.
+- Cache and buffer hardening: response buffers are capped at 8 bodies, 24 MB total and 8 MB per body with 20-second stale eviction and a pass-through marker on budget exhaustion; media cache capped at 300 entries; user directory capped at 4000 entries and synchronized; native menu guard sets bounded.
+
 ## [Unreleased]
 
 ### Added

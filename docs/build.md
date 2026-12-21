@@ -1,8 +1,8 @@
 # Build and patch
 
-Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has two artifacts: the Romagram module APK produced from this repository, and a full patched Instagram APK produced with the base app. Both artifacts can be published as release assets: `romagram.apk` for the module and `romagram-full.apk` for the full patched build.
+Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has three artifacts: the Romagram module APK produced from this repository, a full patched Instagram APK with package `com.instagram.android` (`romagram-full.apk`), and a clone patched APK with package `com.romagram.clone` and label `Romagram Clone` (`romagram-clone.apk`). All three can be published as release assets alongside `romagram.apk` and per-file `.sha256` checksums.
 
-`romagram.apk` is only the Romagram module (package `dev.romagram.mod`, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. It becomes usable only after LSPatch injects it into your own Instagram APK.
+`romagram.apk` is only the Romagram module (package `dev.romagram.mod`, version 0.2.0, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. It becomes usable only after LSPatch injects it into your own Instagram APK or a clone host.
 
 ## Requirements
 
@@ -59,7 +59,23 @@ java -Xmx4g -jar tools/lspatch-16k.jar work/instagram-459-romagram.apk \
   -o out
 ```
 
-The patched APK is written to `out/instagram-459-romagram-493-lspatched.apk`. Never publish the keystore or its password. Back the keystore up: every future full build must use the same key or existing installs cannot update with `adb install -r`. The 16 KiB rebuild of v0.1.0 was the first build signed with this key; earlier full builds used LSPatch's bundled test key, so switching from those requires uninstalling the old app once.
+The patched APK is written to `out/instagram-459-romagram-493-lspatched.apk`.
+
+## Build the clone variant
+
+The clone build keeps the same Instagram 459 code and module but changes the host package to `com.romagram.clone` and the label to `Romagram Clone` so it can be installed alongside an original-package build. Start from the label-fixed branded host APK, decode it with APKEditor in XML mode (this also produces smali), then run:
+
+```bash
+python3 scripts/prepare-clone.py /tmp/clone-decoded --label "Romagram Clone"
+java -Xmx4g -jar APKEditor.jar b -i /tmp/clone-decoded -o work/instagram-459-clone-host.apk -f
+java -Xmx4g -jar tools/lspatch-16k.jar work/instagram-459-clone-host.apk \
+  -m app/build/outputs/apk/debug/app-debug.apk \
+  -l 2 --injectdex -f \
+  -k work/keystore/romagram-release.p12 "$ROMAGRAM_KEYSTORE_PASSWORD" romagram "$ROMAGRAM_KEYSTORE_PASSWORD" \
+  -o out
+```
+
+The script rewrites the manifest package, all declared provider authorities, app-defined permissions, task affinities and matching hardcoded authority literals in smali while leaving component class names untouched. It never edits `work/` inputs or the keystore. The clone output is written next to the original patched APK in `out/`; copy the clone patched APK to the release asset name `romagram-clone.apk` and verify `zipalign -c -P 16 -v 4` and the `CN=Romagram Release` signer before publishing. Both packages are listed in `xposed_scope`, and runtime resource lookups try both `com.instagram.android` and the current package name. Never publish the keystore or its password. Back the keystore up: every future full build must use the same key or existing installs cannot update with `adb install -r`. The 16 KiB rebuild of v0.1.0 was the first build signed with this key; earlier full builds used LSPatch's bundled test key, so switching from those requires uninstalling the old app once.
 
 Verify the zip alignment and signer before publishing:
 
@@ -98,7 +114,7 @@ Open Instagram, sign in, then go to Settings and activity and tap Romagram. The 
 adb shell am broadcast -a dev.romagram.mod.OPEN_SETTINGS -p com.instagram.android
 ```
 
-Preferences are stored inside Instagram's data directory at `/data/data/com.instagram.android/shared_prefs/romagram_prefs.xml` and are readable on an emulator or with root.
+Preferences are stored inside Instagram's data directory at `/data/data/com.instagram.android/shared_prefs/romagram_prefs.xml` (or `/data/data/com.romagram.clone/shared_prefs/romagram_prefs.xml` for the clone build) and are readable on an emulator or with root. Closing the Romagram settings dialog after changing a toggle or feed quality restarts the app automatically; the PID changes and the new values are re-read on launch.
 
 ## Release checklist
 
@@ -106,5 +122,6 @@ Preferences are stored inside Instagram's data directory at `/data/data/com.inst
 2. Run the golden-repo house-style check.
 3. Build the module APK and confirm it is signed with the local debug certificate, not an official signature.
 4. Patch the branded host APK with the 16 KiB-aligned LSPatch jar, sign it with the Romagram release keystore (`CN=Romagram Release`), and confirm `zipalign -c -P 16 -v 4` passes.
-5. Create a GitHub release and upload `romagram.apk`; attach the full patched build as `romagram-full.apk` and publish a `.sha256` checksum file next to each APK.
+5. Create a GitHub release and upload `romagram.apk`; attach the original-package patched build as `romagram-full.apk`, the clone build as `romagram-clone.apk`, and publish a `.sha256` checksum file next to each APK.
 6. Update `CHANGELOG.md` before tagging.
+7. On the emulator, install both variants, open Romagram settings through the broadcast opener, change a toggle and feed quality, then confirm the dialog dismiss restarts the process with a new PID and the values persist.
