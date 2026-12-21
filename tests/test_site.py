@@ -115,6 +115,30 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn('querySelectorAll(".faq-list details")', JS)
         self.assertIn("other.open = false", JS)
 
+    def test_romantic_love_note_hearts_and_informal_russian(self):
+        for phrase in [
+            "With love for my friend Roma",
+            "Who is so far away, yet always so close to my heart",
+            "love-heart",
+            "hero-heart",
+            "band-heart",
+        ]:
+            self.assertIn(phrase, HTML)
+        for phrase in [
+            "С любовью для моего друга Ромы",
+            "Который так далеко, но всегда так близко в сердце",
+            "Обнимаю тебя через расстояние",
+            "Твой палец заслуживает отдыха",
+            "Попробуй Romagram",
+        ]:
+            self.assertIn(phrase, JS)
+        self.assertNotIn("вы получите", JS.lower())
+        self.assertNotIn("Попробуйте", JS)
+        self.assertIn("heart-beat", CSS)
+        self.assertIn("heart-float", CSS)
+        self.assertIn("love-chips", CSS)
+        self.assertIn("loveSignature", JS)
+
     def test_accessibility_hooks(self):
         self.assertIn('class="skip-link"', HTML)
         self.assertIn('href="#main"', HTML)
