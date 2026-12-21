@@ -7,7 +7,7 @@ Thanks for looking at Romagram.
 - **Open an issue first** for anything larger than a fix. A design that is discussed in an issue costs less than a design that is discovered to be wrong after it is already built.
 - **One concern per pull request.** A fix and a refactor belong in two pull requests.
 - **Match the existing code.** Read a file in full before changing it, and follow the conventions you find there rather than the ones you would choose.
-- **Never include a patched Instagram APK, an Instagram base APK, or private account screenshots.** Those binaries are excluded from git and must stay out of pull requests.
+- **Keep large binaries and private data out of pull requests.** APKs, `work/`, `out/`, `tools/` and private account screenshots are excluded from git; release binaries are attached to GitHub Releases or the project site instead.
 
 ## House rules for the pull request
 

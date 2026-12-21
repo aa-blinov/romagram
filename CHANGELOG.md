@@ -6,7 +6,7 @@ All notable changes to romagram. Versions are ordered newest first.
 
 ### Added
 
-- Nothing yet.
+- Published the full patched build as the `romagram-full.apk` release asset with a SHA-256 checksum, and linked both APKs from the landing page.
 
 ## 0.1.0 — 2026-12-21
 

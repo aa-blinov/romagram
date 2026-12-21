@@ -11,16 +11,21 @@ A privacy-first LSPatch module for Instagram 459.1.0.56.68 (versionCode 38651480
 
 ## Quick start
 
-The public download (`romagram.apk`) is the self-signed Romagram LSPatch module. It is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. It is also not a patched Instagram APK. You need your own arm64-v8a Instagram 459.1.0.56.68 APK, Java 21, and [LSPatch](https://github.com/JingMatrix/LSPatch).
+Available downloads include the self-signed Romagram LSPatch module ([`romagram.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk)) and the full patched build ([`romagram-full.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk)) for Instagram 459.1.0.56.68 arm64-v8a. The full build is the ready-to-install option. The module APK is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. To build the full patch yourself, you need your own arm64-v8a Instagram 459.1.0.56.68 APK, Java 21, and [LSPatch](https://github.com/JingMatrix/LSPatch).
 
 ```bash
-# 1. Download romagram.apk from the latest GitHub Release
+# 1. Download romagram-full.apk for a ready patched build,
+#    or romagram.apk to patch your own merged Instagram APK
 # 2. Patch your own merged Instagram APK with injectdex mode
 java -Xmx4g -jar lspatch.jar instagram-459-merged.apk \
   -m romagram.apk -l 2 --injectdex -f -o out
 
-# 3. Install over an existing patched build, or after removing stock Instagram
-adb install -r out/instagram-459-merged-487-lspatched.apk
+# 3a. Install the full build, or step 2 output, over an existing patched build
+adb install -r romagram-full.apk
+
+# 3b. First install from stock Instagram: remove stock once, then install
+adb uninstall com.instagram.android
+adb install romagram-full.apk
 ```
 
 ### Updating and removing old installs
@@ -119,7 +124,7 @@ Known limitation: if a Story video comes from an old on-disk cache and is missin
 
 ## Disclaimer
 
-Romagram is an independent community project. It is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc., Instagram, or Google. The module APK is signed with a local debug certificate, not an official Meta or Google Play signature, and Android or Play Protect may warn about an unknown developer. The repository does not distribute a patched Instagram APK; you must supply your own legally obtained APK and patch it yourself. Modifying Instagram may violate its Terms of Service and can lead to account restrictions or a permanent ban. Use a secondary account and keep backups. The software is provided as-is under the MIT License without warranty. Read the full text in [docs/disclaimer.md](docs/disclaimer.md).
+Romagram is an independent community project. It is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc., Instagram, or Google. Romagram APKs are self-signed with local developer/test certificates (the Android debug certificate for the module, LSPatch's test key for the full build), not an official Meta or Google Play signature, and Android or Play Protect may warn about an unknown developer. You can also supply your own legally obtained APK and patch it yourself. Modifying Instagram may violate its Terms of Service and can lead to account restrictions or a permanent ban. Use a secondary account and keep backups. The software is provided as-is under the MIT License without warranty. Read the full text in [docs/disclaimer.md](docs/disclaimer.md).
 
 ## License
 

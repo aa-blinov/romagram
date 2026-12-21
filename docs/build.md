@@ -1,6 +1,6 @@
 # Build and patch
 
-Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has two artifacts: the Romagram module APK produced from this repository, and a locally patched Instagram APK produced with your own copy of the app. The repository never ships the patched Instagram APK.
+Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has two artifacts: the Romagram module APK produced from this repository, and a full patched Instagram APK produced with the base app. Both artifacts can be published as release assets: `romagram.apk` for the module and `romagram-full.apk` for the full patched build.
 
 `romagram.apk` is only the Romagram module (package `dev.romagram.mod`, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. It becomes usable only after LSPatch injects it into your own Instagram APK.
 
@@ -88,5 +88,5 @@ Preferences are stored inside Instagram's data directory at `/data/data/com.inst
 1. Run `python3 -m unittest discover -s tests -v`.
 2. Run the golden-repo house-style check.
 3. Build the module APK and confirm it is signed with the local debug certificate, not an official signature.
-4. Create a GitHub release and upload `romagram.apk`.
+4. Create a GitHub release and upload `romagram.apk`; attach the full patched build as `romagram-full.apk` and publish a `.sha256` checksum file next to each APK.
 5. Update `CHANGELOG.md` before tagging.

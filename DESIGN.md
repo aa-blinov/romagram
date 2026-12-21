@@ -373,7 +373,7 @@ Cards and mock panels use 14 to 16px corners; buttons and language controls are 
 - **Do** use `#0866ff` for actions and focus, and keep the white/cloud/near-black hierarchy.
 - **Do** keep Russian and English copy in the translation table and test every key in both languages.
 - **Do** use factual, measured statements for verification claims and repeat the server re-encoding caveat for upload quality.
-- **Do** keep the self-signed package, no-patched-Instagram-APK, and account-risk disclaimers visible on the landing page.
+- **Do** keep the self-signed package, non-affiliation, and account-risk disclaimers visible on the landing page.
 - **Do** preserve focus rings, reduced-motion behavior, skip link and semantic landmarks.
 
 ### Don't:
@@ -381,5 +381,4 @@ Cards and mock panels use 14 to 16px corners; buttons and language controls are 
 - **Don't** use gradient text, eyebrow/kicker labels above headings, or emoji as icons.
 - **Don't** use glass/blur decoration, one-sided colored card bars, or colored halo shadows.
 - **Don't** imply Romagram is affiliated with Meta or Instagram, or that the module APK is signed by Meta or Google Play.
-- **Don't** ship a patched Instagram APK in the repository or releases.
 - **Don't** hardcode English-only copy in new controls without adding both translations.

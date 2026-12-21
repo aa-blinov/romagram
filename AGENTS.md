@@ -45,12 +45,12 @@ Patching a host APK is intentionally manual and documented in `docs/build.md`; i
 - **The top wordmark is intentionally transparent.** The host resource `instagram_wordmark_ig_wordmark_r3_finalize_v1` is replaced with a 1x1 transparent WebP so the feed top bar has no black-and-white label. The launcher label is set to `Romagram` in the host manifest.
 - **Every hook is version-specific.** Class names such as `X.0nel`, `X.0nqg`, `X.0Bmj`, `X.0R5p`, `X.0W5Z`, `X.04ol`, `X.04fl`, `X.0BW4` and `X.0gNr` are tied to Instagram 459.1.0.56.68 (versionCode 386514807). Re-verify DexKit anchors after any Instagram update.
 - **High Quality Upload has a server limit.** The module logs a 9 to 12 Mbps client transcode increase, but Instagram may still re-encode the published Reel to 720p near 1 Mbps. Do not promise improved server-delivered quality without a fresh measurement.
-- **Do not commit APKs, `work/`, `out/` or `tools/`.** They contain large proprietary binaries and local state; `.gitignore` excludes them. Never add a patched Instagram APK to the repository or releases.
+- **Do not commit APKs, `work/`, `out/` or `tools/`.** They contain large proprietary binaries and local state; `.gitignore` excludes them.
 
 ## Style / safety rails
 
 - **No emojis** in any tracked file; the house-style checker rejects them.
 - **English repository docs, bilingual landing.** README, docs, PRODUCT, DESIGN and AGENTS are English. The landing page keeps every visible string in both `en` and `ru` dictionaries in `site/site.js`.
-- **Keep disclaimer visible.** Any public-facing copy that mentions the download must say the module APK is self-signed, not affiliated with Meta/Instagram, and does not include a patched Instagram APK.
+- **Keep disclaimer visible.** Any public-facing copy that mentions the download must say the APK is self-signed, not affiliated with Meta/Instagram, and carries account-risk warnings.
 - **Never silently remove working functionality.** Hooks are anchored to exact build IDs; ask before changing scope.
 - **No new runtime dependency without a reason.** The module uses Xposed API 82 and DexKit 2.3.1 only; the landing page uses no external runtime dependencies or CDNs.

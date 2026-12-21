@@ -48,7 +48,7 @@
         <a href="#faq" data-i18n="navFaq">FAQ</a>
       </nav>
       <div class="header-actions">
-        <a class="btn btn-small btn-primary" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk" data-i18n="navDownload">Download</a>
+        <a class="btn btn-small btn-primary" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk" data-i18n="navDownload">Download</a>
       </div>
     </div>
   </header>
@@ -63,13 +63,13 @@
           </h1>
           <p class="lede" data-i18n="heroLede">Ghost mode, ad blocking, media downloads, telemetry blocking and uploads up to 12 Mbps in one app for Instagram. Works as an LSPatch module, root not required.</p>
           <div class="actions">
-            <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk">
+            <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk">
               <img src="assets/download-icon.png" width="22" height="22" alt="">
-              <span data-i18n="downloadModule">Download Romagram</span>
+              <span data-i18n="downloadFull">Download full APK</span>
             </a>
-            <a class="btn btn-secondary btn-large" href="https://github.com/aa-blinov/romagram" data-i18n="viewSource">View source</a>
+            <a class="btn btn-secondary btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk" data-i18n="downloadModule">Download module</a>
           </div>
-          <p class="micro-note" data-i18n="heroNote">Self-signed Romagram APK (v0.1.0). Works as an LSPatch module: you need your own arm64-v8a Instagram 459.1.0.56.68 APK and LSPatch. Not affiliated with Meta.</p>
+          <p class="micro-note"><span data-i18n="heroNote">Self-signed Romagram APKs (v0.1.0): the romagram.apk module for LSPatch and the romagram-full.apk patched build for Instagram 459.1.0.56.68 arm64-v8a. Not affiliated with Meta.</span> <a class="text-link" href="https://github.com/aa-blinov/romagram" data-i18n="viewSource">View source</a></p>
           <ul class="hero-points">
             <li data-i18n="heroPoint1">No root required</li>
             <li data-i18n="heroPoint2">MIT-licensed source</li>
@@ -272,14 +272,18 @@
       <div class="wrap">
         <div class="section-head">
           <h2 data-i18n="installTitle">Installation</h2>
-          <p class="section-lede" data-i18n="installLede">Romagram is a self-signed app that works as an LSPatch module. It does not include Instagram. Patch your own arm64-v8a APK with LSPatch in injectdex mode.</p>
+          <p class="section-lede" data-i18n="installLede">Romagram is distributed as a self-signed LSPatch module (romagram.apk) and a full patched build (romagram-full.apk) for Instagram 459.1.0.56.68 arm64-v8a. Install the full build, or patch your own APK with LSPatch in injectdex mode.</p>
         </div>
         <div class="steps">
           <article class="step">
             <span class="step-number">1</span>
             <h3 data-i18n="step1Title">Download Romagram</h3>
-            <p data-i18n="step1Text">Download romagram.apk from the latest GitHub release. Android may warn about an unknown developer because the APK uses a local debug certificate.</p>
-            <a class="text-link" href="https://github.com/aa-blinov/romagram/releases/latest" data-i18n="step1Link">Open releases</a>
+            <p data-i18n="step1Text">Download romagram-full.apk for the ready patched build, or romagram.apk if you are patching your own Instagram copy. Android may warn about an unknown developer because the APKs are self-signed with local developer/test certificates.</p>
+            <div class="step-links">
+              <a class="text-link" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk" data-i18n="step1FullLink">romagram-full.apk</a>
+              <a class="text-link" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk" data-i18n="step1ModuleLink">romagram.apk</a>
+              <a class="text-link" href="https://github.com/aa-blinov/romagram/releases/latest" data-i18n="step1Link">Open releases</a>
+            </div>
           </article>
           <article class="step">
             <span class="step-number">2</span>
@@ -345,8 +349,8 @@
             <p class="disclaimer-lede" data-i18n="disclaimerLede">Romagram is a personal project shared so others can test it. Read the limits below before installing.</p>
             <ul class="disclaimer-list">
               <li data-i18n="disc1">Romagram is an independent project. It is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc., Instagram, or Google.</li>
-              <li data-i18n="disc2">The Romagram APK is self-signed with a local developer/debug certificate. It is not an official Google Play or Meta release, so Android and Play Protect may show an unknown developer warning.</li>
-              <li data-i18n="disc3">No patched Instagram APK is distributed in this repository or its releases. You need your own legally obtained Instagram 459.1.0.56.68 arm64-v8a APK and patch it with LSPatch.</li>
+              <li data-i18n="disc2">The Romagram APKs are self-signed with local developer/test certificates (the Android debug certificate for the module, LSPatch's test key for the full build). They are not official Google Play or Meta releases, so Android and Play Protect may show an unknown developer warning.</li>
+              <li data-i18n="disc3">Release assets may include both the Romagram module (romagram.apk) and the full patched build (romagram-full.apk) for Instagram 459.1.0.56.68 arm64-v8a. You can also use your own legally obtained Instagram APK and patch it with LSPatch.</li>
               <li data-i18n="disc4">Modifying Instagram may violate its Terms of Service and can lead to account restrictions or a permanent ban. Use a secondary account, keep backups, and do not test on an account you cannot afford to lose.</li>
               <li data-i18n="disc5">Romagram is provided as-is under the MIT License, without a warranty of fitness, stability or compatibility with future Instagram versions. Hooks target one build and can break after an update.</li>
               <li data-i18n="disc6">Download only from the official repository and its GitHub Releases. An APK from another source may be modified or unsafe.</li>
@@ -376,7 +380,7 @@
           </details>
           <details>
             <summary data-i18n="faq4Q">Why does Android warn about the app?</summary>
-            <p data-i18n="faq4A">The build is self-signed with a local debug certificate instead of being signed by Meta or distributed through Google Play. Verify the SHA-256 on the release page before installing.</p>
+            <p data-i18n="faq4A">The builds are self-signed with local developer/test certificates instead of being signed by Meta or distributed through Google Play. Verify the SHA-256 on the release page before installing.</p>
           </details>
           <details>
             <summary data-i18n="faq5Q">Do video downloads always work?</summary>
@@ -384,7 +388,7 @@
           </details>
           <details>
             <summary data-i18n="faq6Q">Is romagram.apk a standalone app?</summary>
-            <p data-i18n="faq6A">No. It is the Romagram module APK with no launcher icon, so it cannot be installed or opened on its own. It has to be applied to your own Instagram APK with LSPatch. The repository does not include patched or standalone Instagram.</p>
+            <p data-i18n="faq6A">No. romagram.apk is the Romagram module APK with no launcher icon, so it cannot be installed or opened on its own; it has to be applied to your Instagram APK with LSPatch. The full patched build is distributed separately as romagram-full.apk.</p>
           </details>
         </div>
       </div>
@@ -394,11 +398,11 @@
       <div class="wrap download-band-inner">
         <div>
           <h2 data-i18n="bandTitle">Download Romagram</h2>
-          <p data-i18n="bandText">Download the self-signed Romagram app, read the disclaimer and patch your own Instagram APK with LSPatch.</p>
+          <p data-i18n="bandText">Download the self-signed Romagram module or full patched build, read the disclaimer and install the APK that fits your setup.</p>
         </div>
         <div class="band-actions">
-          <a class="btn btn-white btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk" data-i18n="downloadModule">Download Romagram</a>
-          <a class="btn btn-outline-light btn-large" href="https://github.com/aa-blinov/romagram" data-i18n="viewSource">View source</a>
+          <a class="btn btn-white btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk" data-i18n="downloadFull">Download full APK</a>
+          <a class="btn btn-outline-light btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk" data-i18n="downloadModule">Download module</a>
         </div>
       </div>
     </section>

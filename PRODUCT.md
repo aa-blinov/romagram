@@ -6,7 +6,7 @@
 
 android
 
-The deliverable is an Android Xposed/LSPatch module and a bilingual static web landing page in `site/` that explains and distributes it.
+The deliverable is an Android Xposed/LSPatch module and a bilingual static web landing page in `site/` that explains and distributes the project's APK builds.
 
 ## Users
 
@@ -14,15 +14,15 @@ Instagram power users on Android who want more control over their feed without r
 
 ## Product Purpose
 
-Romagram packages a set of focused tweaks for Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a) as a single LSPatch module. It replaces the stock app label, icon and selected menus with a consistent Romagram identity, adds a settings entry inside Instagram, and keeps the original login and app data when the patched APK is installed with `adb install -r`. Success means the recipient can download one small module APK, patch their own Instagram APK, open Settings and activity, and recognize which switches are active without reading logs.
+Romagram packages a set of focused tweaks for Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a) as a single LSPatch module. It replaces the stock app label, icon and selected menus with a consistent Romagram identity, adds a settings entry inside Instagram, and keeps the original login and app data when the patched APK is installed with `adb install -r`. Success means the recipient can install a published full build or patch their own Instagram APK with the module, open Settings and activity, and recognize which switches are active without reading logs.
 
 ## Positioning
 
-Every tweak is anchored to the exact Instagram 459 build and tested on a logged-in Android 15 arm64-v8a emulator. The module rewrites Tigon response bodies in place while preserving exact byte length, embeds its typography and brand assets in code because LSPatch `--injectdex` does not merge module resources, and exposes a native-looking settings surface instead of a separate companion app. It is not a repackaged Instagram client: the repository distributes the module and source code only.
+Every tweak is anchored to the exact Instagram 459 build and tested on a logged-in Android 15 arm64-v8a emulator. The module rewrites Tigon response bodies in place while preserving exact byte length, embeds its typography and brand assets in code because LSPatch `--injectdex` does not merge module resources, and exposes a native-looking settings surface instead of a separate companion app. The module and source code remain open for audit, and the full patched build is reproducible from the documented steps.
 
 ## Operating Context
 
-A user downloads or builds `romagram.apk`, prepares an arm64-v8a Instagram 459.1.0.56.68 APK, and patches it with LSPatch in `--injectdex` mode. The patched client is installed with `adb install -r` over an existing patched build, or as a fresh install after removing stock Instagram. Inside the app, the user opens Settings and activity and taps the Romagram row, or holds the top bar title. Toggles write to `romagram_prefs.xml` in Instagram's shared preferences. Some hooks require a process restart.
+A user downloads the published full patched APK, or downloads or builds `romagram.apk`, prepares an arm64-v8a Instagram 459.1.0.56.68 APK, and patches it with LSPatch in `--injectdex` mode. The patched client is installed with `adb install -r` over an existing patched build, or as a fresh install after removing stock Instagram. Inside the app, the user opens Settings and activity and taps the Romagram row, or holds the top bar title. Toggles write to `romagram_prefs.xml` in Instagram's shared preferences. Some hooks require a process restart.
 
 ## Capabilities and Constraints
 
@@ -34,7 +34,7 @@ A user downloads or builds `romagram.apk`, prepares an arm64-v8a Instagram 459.1
 - Identity: Romagram label, adaptive and legacy launcher icons, hidden top wordmark, unified in-app icons, localized settings dialog describing the entry as Mod settings / Настройки мода.
 - Other hooks: external browser redirect, clickable links in text views, swipe navigation lock.
 - Supported environment: Android 15 emulator testing, arm64-v8a, Instagram 459.1.0.56.68, LSPatch with `--injectdex`. Other versions are unsupported and may fail to hook.
-- The repository does not distribute a patched Instagram APK. The module APK is self-signed with a local debug certificate.
+- Distributed APKs, including the module and full patched build, are self-signed with local developer/test certificates.
 - Known limitation: Story videos missing from the network media index fall back to a recent-media chooser instead of direct download.
 
 ## Brand Commitments
@@ -47,7 +47,7 @@ The name is Romagram everywhere. Visual identity uses the generated gradient squ
 - `app/src/main/java/dev/romagram/mod/RomagramHook.kt` contains the hook implementations.
 - Verified on an Android 15 Pixel 7 emulator with a logged-in account: feed, Reels and Stories load after ad filtering and telemetry blocking; post carousels, Reels and Story photos download as valid files; analytics and MQTT telemetry logs show blocked endpoints; client upload transcode logs show 9,000,000 to 12,000,000 bps.
 - Measured caveat: the published test Reel was re-encoded by Instagram to 720x1280 near 1 Mbps even with the 12 Mbps client bitrate.
-- Absent: no user testimonials, no install-count claims, no benchmarks beyond the recorded emulator checks, no patched Instagram binary in the repository.
+- Absent: no user testimonials, no install-count claims, no benchmarks beyond the recorded emulator checks.
 
 ## Product Principles
 

@@ -77,4 +77,4 @@ LSPatch `--injectdex` injects DEX only; module resources such as `@drawable/...`
 - Module code may reference Xposed API and DexKit from the host classloader, but must not assume module resources or a standalone app process exist.
 - Host APK edits belong in the decoded host workflow and must never be committed.
 - Landing page code must stay dependency-free and work from `file://` and GitHub Pages.
-- The repository and release artifacts never contain a patched Instagram APK; only the Romagram module, source and documentation are distributed.
+- Release artifacts may include the Romagram module APK and a full patched APK; source and documentation remain in the repository.

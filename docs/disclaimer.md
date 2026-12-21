@@ -8,13 +8,15 @@ Romagram is not affiliated with, endorsed by, sponsored by, or approved by Meta 
 
 ## Self-signed package
 
-The downloadable `romagram.apk` is a self-signed community build signed with a local Android debug/developer certificate. It is not signed by Meta, Google Play, or any recognized store authority. Android and Google Play Protect may display a warning about an unknown developer, and some devices may require enabling installation from an unknown source or disabling Play Protect scanning for the install to complete.
+The downloadable Romagram builds, including `romagram.apk` and `romagram-full.apk`, are self-signed community builds: the module uses the Android debug certificate and the full patched build uses LSPatch's bundled test key. They are not signed by Meta, Google Play, or any recognized store authority. Android and Google Play Protect may display a warning about an unknown developer, and some devices may require enabling installation from an unknown source or disabling Play Protect scanning for the install to complete.
 
 `romagram.apk` is only the module. It is not a standalone app and has no launcher activity, so it cannot be installed or opened on its own. It is also not the Instagram app: it must be injected into a patched copy of Instagram on your own device. When updating an existing patched build, install over it with `adb install -r` and do not uninstall it; uninstalling removes the app and its login data. Removing stock Instagram is only for the first switch to a patched build.
 
-## No patched Instagram APK
+`romagram-full.apk` is the complete patched build for Instagram 459.1.0.56.68 (arm64-v8a). Install it with `adb install -r` over an existing patched build, or remove stock Instagram first when switching from the store version.
 
-This repository and its GitHub Releases do not distribute a patched Instagram APK or any proprietary Instagram binary. You must obtain Instagram 459.1.0.56.68 (arm64-v8a) yourself from a legitimate source and patch your own copy with LSPatch in `--injectdex` mode. Do not redistribute patched copies of Instagram from this project; that is outside the project's scope and may violate copyright and platform terms.
+## Patched builds
+
+Release assets can include both the self-signed Romagram module (`romagram.apk`) and a full patched build (`romagram-full.apk`) prepared for Instagram 459.1.0.56.68 (arm64-v8a). To patch your own copy instead, obtain Instagram 459.1.0.56.68 from a legitimate source and apply LSPatch in `--injectdex` mode. Redistribution of third-party binaries may be subject to copyright and platform terms.
 
 ## Account and terms-of-service risk
 

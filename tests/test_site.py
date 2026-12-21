@@ -10,6 +10,7 @@ CSS = (SITE / "style.css").read_text(encoding="utf-8")
 JS = (SITE / "site.js").read_text(encoding="utf-8")
 
 DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk"
+FULL_DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk"
 
 
 def html_text_keys():
@@ -54,9 +55,15 @@ class LandingPageTests(unittest.TestCase):
         self.assertEqual(data["name"], "Romagram")
         self.assertIn("459.1.0.56.68", data["operatingSystem"])
 
-    def test_download_button_points_to_stable_release_asset(self):
+    def test_download_buttons_point_to_stable_release_assets(self):
         self.assertIn(DOWNLOAD_URL, HTML)
+        self.assertIn(FULL_DOWNLOAD_URL, HTML)
         self.assertGreaterEqual(HTML.count(DOWNLOAD_URL), 3)
+        self.assertGreaterEqual(HTML.count(FULL_DOWNLOAD_URL), 3)
+        self.assertRegex(
+            HTML,
+            r'id="heroDownload"\s+href="%s"' % re.escape(FULL_DOWNLOAD_URL),
+        )
         self.assertIn("self-signed", HTML.lower())
 
     def test_disclaimer_covers_required_statements(self):
@@ -66,7 +73,8 @@ class LandingPageTests(unittest.TestCase):
             "meta platforms",
             "self-signed",
             "debug certificate",
-            "no patched instagram apk",
+            "romagram-full.apk",
+            "patched build",
             "terms of service",
             "warranty",
         ]:

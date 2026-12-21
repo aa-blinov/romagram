@@ -1070,6 +1070,13 @@ p {
   color: var(--blue-deep);
 }
 
+.step-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+
 .terminal-card {
   background: #0c1220;
   color: #dbe4f0;
