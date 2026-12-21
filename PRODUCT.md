@@ -42,7 +42,7 @@ A user downloads the published full patched APK, or downloads or builds `romagra
 
 ## Brand Commitments
 
-The name is Romagram everywhere. Visual identity uses the generated gradient squircle icon with a white R/camera/download glyph, the Onest typeface for the landing page, an Instagram/Meta-inspired palette anchored by `#0866ff` blue, white canvas, cloud-gray surfaces and near-black ink. The Russian and English landing versions are both first-class and stay in sync through `site/site.js`. The product must not present itself as an official Meta or Instagram app, and must carry the self-signed package and account-risk disclaimer on the landing page, README and docs.
+The name is Romagram everywhere. Visual identity uses the generated gradient squircle icon with a white R/camera/download glyph, Onest for UI and body copy, editorial serif display headings paired with warm paper canvas, forest ink, rose-coral accents and wine-dark love-letter surfaces on the landing page, and an Instagram/Meta-inspired palette anchored by `#0866ff` blue inside the Android settings dialog. The layered hero landscape and editorial layout follow the MIT-licensed Aster template (`site/assets/LICENSE-aster.txt`). The Russian and English landing versions are both first-class and stay in sync through `site/site.js`. The product must not present itself as an official Meta or Instagram app, and must carry the self-signed package and account-risk disclaimer on the landing page, README and docs.
 
 ## Evidence on Hand
 

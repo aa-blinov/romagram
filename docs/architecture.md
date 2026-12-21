@@ -14,7 +14,7 @@ Romagram is one Xposed module injected into the Instagram process, plus a static
 | `app/.../BrandAssets.kt` | Base64-embedded PNG bitmaps for in-app logos and download icons because LSPatch `--injectdex` does not merge module resources into the host |
 | `app/.../DexTargets.kt` | DexKit diagnostics helpers used to locate obfuscated classes and report scan results |
 | `app/src/main/res/` | Module manifest and the module's own launcher icon resource |
-| `site/` | Bilingual static landing page (HTML, CSS, JS, self-hosted Onest font and brand images) |
+| `site/` | Bilingual static landing page (editorial warm-paper HTML, CSS and JS, self-hosted Onest font, layered Aster landscape assets and brand images) |
 | `tests/` | Stdlib Python tests for site structure, translations, assets, download links and disclaimer copy |
 | `scripts/` | Packaging and local preview helpers |
 

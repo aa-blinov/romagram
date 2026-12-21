@@ -18,6 +18,10 @@ def html_text_keys():
     return set(re.findall(r'data-i18n="([^"]+)"', HTML))
 
 
+def html_attribute_keys():
+    return set(re.findall(r'data-i18n-(?:alt|aria-label)="([^"]+)"', HTML))
+
+
 def js_language_keys(lang):
     match = re.search(r"\n    %s: \{\n(.*?)\n    \}" % lang, JS, re.S)
     if not match:
@@ -37,6 +41,10 @@ class LandingPageTests(unittest.TestCase):
             "assets/logo-wide.png",
             "assets/download-icon.png",
             "assets/app-settings.png",
+            "assets/hero-horizon.webp",
+            "assets/hero-midground.webp",
+            "assets/hero-foreground.webp",
+            "assets/LICENSE-aster.txt",
             "assets/fonts/Onest-Variable.ttf",
             "assets/fonts/OFL.txt",
             "assets/og-cover.png",
@@ -51,6 +59,7 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn('rel="canonical"', HTML)
         self.assertIn('rel="stylesheet" href="style.css"', HTML)
         self.assertIn('src="site.js"', HTML)
+        self.assertIn('rel="preload" href="assets/hero-horizon.webp"', HTML)
         block = re.search(r'<script type="application/ld\+json">(.*?)</script>', HTML, re.S)
         self.assertIsNotNone(block)
         data = json.loads(block.group(1))
@@ -93,11 +102,13 @@ class LandingPageTests(unittest.TestCase):
 
     def test_english_and_russian_dictionaries_cover_all_html_keys(self):
         html_keys = html_text_keys()
+        attr_keys = html_attribute_keys()
         en_keys = js_language_keys("en")
         ru_keys = js_language_keys("ru")
         self.assertEqual(en_keys, ru_keys)
         self.assertEqual(html_keys - en_keys, set())
-        self.assertGreaterEqual(len(en_keys), 50)
+        self.assertEqual(attr_keys - en_keys, set())
+        self.assertGreaterEqual(len(en_keys), 90)
 
     def test_russian_copy_is_present(self):
         for phrase in ["для Instagram", "Скачать приложение", "Дисклеймер", "Частые вопросы", "слежки"]:
@@ -105,6 +116,19 @@ class LandingPageTests(unittest.TestCase):
         self.assertNotIn("lang-switch", HTML)
         self.assertNotIn("data-lang-btn", HTML)
         self.assertIn("navigator.languages", JS)
+
+    def test_russian_copy_addresses_the_reader_informally(self):
+        formal = re.compile(
+            r"(?<![а-яё])(вы|вас|ваш|ваша|ваше|ваши|вам)(?![а-яё])|"
+            r"Скачайте|Установите|Откройте|войдите|найдите|используйте|"
+            r"делайте|пользуйтесь|передавайте|загляните|Сохраняйте|"
+            r"скрывайте|выбирайте|загружайте|Скрывайте|Блокируйте|"
+            r"Ставьте|удалите|Отключите|Попробуйте",
+            re.IGNORECASE,
+        )
+        self.assertIsNone(formal.search(JS))
+        for phrase in ["Попробуй", "Войди", "открой", "Скачай", "сохраняй"]:
+            self.assertIn(phrase, JS.lower() if phrase[0] == "о" else JS)
 
     def test_faq_opens_one_item_at_a_time(self):
         details = re.findall(r"<details\b[^>]*>", HTML)
@@ -115,29 +139,43 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn('querySelectorAll(".faq-list details")', JS)
         self.assertIn("other.open = false", JS)
 
-    def test_romantic_love_note_hearts_and_informal_russian(self):
+    def test_aster_editorial_structure_and_romance(self):
         for phrase in [
             "With love for my friend Roma",
             "Who is so far away, yet always so close to my heart",
+            "For Roma",
             "love-heart",
             "hero-heart",
-            "band-heart",
+            "backdrop-heart",
+            "closing-heart",
+            "heart-beat",
+            "heart-float",
+            "love-chips",
+            "loveSignature",
+            "love-stamp",
         ]:
-            self.assertIn(phrase, HTML)
+            self.assertIn(phrase, HTML + CSS + JS)
         for phrase in [
             "С любовью для моего друга Ромы",
             "Который так далеко, но всегда так близко в сердце",
             "Обнимаю тебя через расстояние",
             "Твой палец заслуживает отдыха",
-            "Попробуй Romagram",
+            "Лента поспокойнее",
+            "и немного любви.",
         ]:
             self.assertIn(phrase, JS)
         self.assertNotIn("вы получите", JS.lower())
-        self.assertNotIn("Попробуйте", JS)
-        self.assertIn("heart-beat", CSS)
-        self.assertIn("heart-float", CSS)
-        self.assertIn("love-chips", CSS)
-        self.assertIn("loveSignature", JS)
+        self.assertIn('id="love"', HTML)
+        self.assertIn('id="features"', HTML)
+        self.assertIn('id="install"', HTML)
+        self.assertIn('id="faq"', HTML)
+        self.assertIn('id="disclaimer"', HTML)
+        self.assertIn("hero-scene", HTML)
+        self.assertIn("showcase-shell", HTML)
+        self.assertIn("feature-grid", HTML)
+        self.assertIn("faq-layout", HTML)
+        self.assertGreaterEqual(HTML.count("hero-heart"), 8)
+        self.assertGreaterEqual(HTML.count("closing-heart"), 4)
 
     def test_accessibility_hooks(self):
         self.assertIn('class="skip-link"', HTML)
@@ -147,12 +185,17 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion", CSS)
         self.assertNotIn('aria-pressed="true"', HTML)
         self.assertIn("aria-label=", HTML)
+        self.assertIn('aria-controls="nav-links"', HTML)
+        self.assertIn("data-nav-toggle", HTML)
+        self.assertIn('data-i18n-alt="showcaseAlt"', HTML)
+        self.assertIn("setUpNav", JS)
+        self.assertEqual(HTML.count('<h1'), 1)
 
     def test_design_system_css_avoids_banned_hacks(self):
         self.assertNotIn("gradient-text", CSS)
         self.assertNotIn("backdrop-filter", CSS)
         self.assertNotIn("🙂", HTML + CSS + JS)
-        for token in ["--blue: #0866ff", "--ink: #0b0d10", "@font-face", "Onest"]:
+        for token in ["--blue: #0866ff", "--ink: #0b0d10", "@font-face", "Onest", "--coral:", "--display:"]:
             self.assertIn(token, CSS)
 
     def test_local_links_and_images_resolve(self):

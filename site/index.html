@@ -6,6 +6,7 @@
   <title>Romagram — a calmer Instagram for Android</title>
   <meta name="description" content="Instagram without ads, tracking or read receipts — a tiny love letter to Roma disguised as an Android app. Save photos and Reels, hide story views and upload in better quality. No root needed.">
   <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f6efe2">
   <meta property="og:title" content="Romagram — a calmer Instagram for Android">
   <meta property="og:description" content="No ads, no read receipts, no tracking — plus one-tap downloads, better-quality uploads and a little love letter for Roma.">
   <meta property="og:type" content="website">
@@ -15,6 +16,9 @@
   <link rel="canonical" href="https://aa-blinov.github.io/romagram/">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preload" href="assets/hero-horizon.webp" as="image" type="image/webp" fetchpriority="high">
+  <link rel="preload" href="assets/hero-midground.webp" as="image" type="image/webp" fetchpriority="high">
+  <link rel="preload" href="assets/hero-foreground.webp" as="image" type="image/webp" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
   <script type="application/ld+json">
@@ -32,185 +36,304 @@
   </script>
 </head>
 <body>
-  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+  <svg class="svg-defs" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="i-heart" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.4-4.4M12 15l-4.4-4.4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
 
-  <header class="site-header">
-    <div class="wrap header-inner">
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+  <div class="page-progress" aria-hidden="true"><span></span></div>
+
+  <header class="site-header" data-header>
+    <nav class="nav-shell wrap" aria-label="Primary navigation">
       <a class="brand" href="#top" aria-label="Romagram home">
-        <img src="assets/app-icon.png" width="32" height="32" alt="">
+        <img src="assets/app-icon.png" width="34" height="34" alt="">
         <span>Romagram</span>
       </a>
-      <nav class="site-nav" aria-label="Primary">
+      <div class="nav-links" id="nav-links">
         <a href="#features" data-i18n="navFeatures">Features</a>
         <a href="#love" data-i18n="navLove">For Roma</a>
         <a href="#install" data-i18n="navInstall">Install</a>
         <a href="#faq" data-i18n="navFaq">FAQ</a>
         <a href="#disclaimer" data-i18n="navDisclaimer">Disclaimer</a>
-      </nav>
-      <div class="header-actions">
-        <a class="btn btn-small btn-primary" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk" data-i18n="navDownload">Download</a>
       </div>
-    </div>
+      <div class="nav-end">
+        <a class="btn btn-small btn-coral" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk">
+          <span data-i18n="navDownload">Download</span>
+          <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu" data-i18n-aria-label="navOpen" data-nav-toggle>
+          <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i></span>
+        </button>
+      </div>
+    </nav>
   </header>
 
   <main id="main">
     <section class="hero" id="top">
       <div class="hero-hearts" aria-hidden="true">
-        <span class="hero-heart hero-heart-one"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="hero-heart hero-heart-two"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="hero-heart hero-heart-three"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="hero-heart hero-heart-four"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="hero-heart hero-heart-five"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="hero-heart hero-heart-six"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="hero-heart hero-heart-seven"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="hero-heart hero-heart-eight"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
+        <svg class="hero-heart hero-heart-one" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="hero-heart hero-heart-two" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="hero-heart hero-heart-three" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="hero-heart hero-heart-four" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="hero-heart hero-heart-five" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="hero-heart hero-heart-six" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="hero-heart hero-heart-seven" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="hero-heart hero-heart-eight" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
       </div>
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <div class="hero-kicker-wrap">
-            <span class="kicker-heart" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-            <p class="hero-kicker" data-i18n="heroKicker">A tiny love letter to Roma, disguised as an Instagram upgrade</p>
-          </div>
-          <h1>
-            <span data-i18n="heroLine1">Romagram</span><br>
-            <span class="accent" data-i18n="heroLine2">for Instagram</span>
-          </h1>
-          <p class="lede" data-i18n="heroLede">Instagram without ads, tracking or read receipts — save photos and Reels, hide story views, pick feed quality and upload in better quality. Your feed, minus the nonsense.</p>
-          <div class="actions">
-            <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk">
-              <img src="assets/download-icon.png" width="22" height="22" alt="">
-              <span data-i18n="downloadFull">Download the app</span>
-            </a>
-            <a class="btn btn-secondary btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk" data-i18n="downloadClone">Clone build</a>
-          </div>
-          <p class="micro-note"><span data-i18n="heroNote">Self-signed build, not affiliated with Meta or Instagram. Modifying Instagram can put your account at risk — use a backup account.</span> <a class="text-link" href="https://github.com/aa-blinov/romagram" data-i18n="viewSource">View source</a></p>
+      <div class="hero-copy wrap" data-reveal="hero">
+        <p class="hero-kicker-wrap">
+          <span class="kicker-heart" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg></span>
+          <span class="hero-kicker" data-i18n="heroKicker">A tiny love letter to Roma, disguised as an Instagram upgrade</span>
+        </p>
+        <h1 id="hero-title"><span data-i18n="heroLine1">Romagram</span><br><em data-i18n="heroLine2">for Instagram</em></h1>
+        <p class="hero-lede" data-i18n="heroLede">Instagram without ads, tracking or read receipts — save photos and Reels, hide story views, pick feed quality and upload in better quality. Your feed, minus the nonsense.</p>
+        <div class="hero-chips">
+          <span class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="chipTelemetry">No tracking</span></span>
+          <span class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="chipAds">No ads</span></span>
+          <span class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="chipUpload">Better uploads</span></span>
         </div>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg>
+            <span data-i18n="downloadFull">Download the app</span>
+          </a>
+          <a class="btn btn-outline btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk">
+            <span data-i18n="downloadClone">Clone build</span>
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </a>
+        </div>
+        <p class="hero-note"><span data-i18n="heroNote">Self-signed build, not affiliated with Meta or Instagram. Modifying Instagram can put your account at risk — use a backup account</span> <a class="text-link" href="https://github.com/aa-blinov/romagram" data-i18n="viewSource">View source</a></p>
+      </div>
 
-        <div class="hero-visual" aria-label="Romagram interface preview">
-          <div class="device-stage">
-            <div class="float-chip chip-one">
-              <span data-i18n="chipTelemetry">No tracking</span>
-            </div>
-            <div class="float-chip chip-two">
-              <span data-i18n="chipAds">No ads</span>
-            </div>
-            <div class="float-chip chip-three">
-              <span data-i18n="chipUpload">Better uploads</span>
-            </div>
+      <div class="hero-scene" aria-hidden="true">
+        <img class="hero-layer hero-layer-horizon" fetchpriority="high" decoding="async" src="assets/hero-horizon.webp" width="2172" height="724" alt="">
+        <img class="hero-layer hero-layer-midground" fetchpriority="high" decoding="async" src="assets/hero-midground.webp" width="2172" height="724" alt="">
+        <img class="hero-layer hero-layer-foreground" fetchpriority="high" decoding="async" src="assets/hero-foreground.webp" width="2172" height="724" alt="">
+        <div class="hero-edge-mask"></div>
+        <div class="hero-proof-scrim"></div>
+      </div>
 
+      <div class="hero-proof wrap">
+        <p class="hero-facts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg>
+          <span data-i18n="heroFacts">Free and open source · No root needed · Made with love for Roma</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg>
+        </p>
+      </div>
+    </section>
+
+    <section class="promise section-pad">
+      <div class="wrap narrow centered" data-reveal>
+        <p class="section-kicker" data-i18n="promiseKicker">A calmer Instagram, with a letter inside</p>
+        <h2><span data-i18n="promiseLine1">Less noise. More you.</span><br><em data-i18n="promiseLine2">And a little love for Roma.</em></h2>
+        <p class="founder-note"><span class="founder-seal" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg></span><span data-i18n="promiseNote">Hand-built by one friend, not a corporation</span></p>
+      </div>
+    </section>
+
+    <section class="features section-pad" id="features">
+      <div class="wrap narrow centered section-heading" data-reveal>
+        <p class="section-kicker" data-i18n="featuresKicker">Inside the app</p>
+        <h2 data-i18n="featuresTitle">What you get</h2>
+        <p class="section-lede" data-i18n="featuresLede">Everything works inside Instagram. Nothing extra to explain to your phone.</p>
+      </div>
+
+      <div class="wrap" data-reveal>
+        <div class="showcase-shell">
+          <div class="showcase-stage">
+            <span class="float-chip chip-one"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="showcaseChip1">Ghost mode</span></span>
+            <span class="float-chip chip-two"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="showcaseChip2">No ads</span></span>
+            <span class="float-chip chip-three"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="showcaseChip3">Balanced feed</span></span>
             <div class="phone">
-              <div class="phone-notch" aria-hidden="true"></div>
-              <div class="phone-screen phone-screen-shot">
-                <img class="phone-shot" src="assets/app-settings.png" width="720" height="1600" alt="Romagram settings dialog inside Instagram">
+              <div class="phone-screen">
+                <img class="phone-shot" src="assets/app-settings.png" width="720" height="1600" alt="Romagram settings dialog inside Instagram" data-i18n-alt="showcaseAlt">
               </div>
             </div>
           </div>
+          <div class="showcase-copy">
+            <p class="section-kicker" data-i18n="showcaseKicker">A look inside</p>
+            <h3 data-i18n="showcaseTitle">A control room disguised as a settings dialog</h3>
+            <p class="showcase-text" data-i18n="showcaseText">Sign in, open Settings and activity, and tap Romagram. Ghost mode, no ads, analytics blocking, feed quality and more are all one toggle away.</p>
+            <p class="path-chip"><span class="path-heart" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg></span><span data-i18n="showcasePath">Settings and activity → Romagram</span></p>
+          </div>
         </div>
       </div>
-    </section>
 
-    <section class="section features" id="features">
       <div class="wrap">
-        <div class="section-head">
-          <h2 data-i18n="featuresTitle">What you get</h2>
-          <p class="section-lede" data-i18n="featuresLede">Everything works inside Instagram. Nothing extra to explain to your phone.</p>
-        </div>
         <div class="feature-grid">
-          <article class="feature-card card-ghost">
-            <div class="feature-icon">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>
+          <article class="feature-card" data-reveal>
+            <div class="feature-visual tint-coral">
+              <svg class="feature-art" viewBox="0 0 320 240" fill="none" aria-hidden="true">
+                <circle cx="160" cy="120" r="96" fill="#fffdf8" opacity=".55"/>
+                <rect x="72" y="58" width="176" height="124" rx="28" fill="#fffdf8"/>
+                <path d="M102 120c18-24 44-36 58-36s40 12 58 36c-18 24-40 36-58 36s-40-12-58-36Z" fill="#15241c"/>
+                <circle cx="160" cy="120" r="17" fill="#fffdf8"/>
+                <circle cx="160" cy="120" r="7" fill="#dc5878"/>
+                <path d="M108 68 212 172" stroke="#c44566" stroke-width="10" stroke-linecap="round"/>
+                <rect x="216" y="34" width="64" height="32" rx="16" fill="#15241c"/>
+                <use href="#i-heart" x="228" y="41" width="18" height="18" fill="#f4d3da"/>
+                <circle cx="236" cy="108" r="5" fill="#f4d3da"/>
+                <circle cx="72" cy="176" r="10" fill="#dc5878"/>
+                <circle cx="248" cy="190" r="6" fill="#15241c" opacity=".5"/>
+              </svg>
             </div>
-            <div class="feature-copy">
-              <h3 data-i18n="featGhostTitle">Ghost mode</h3>
-              <p data-i18n="featGhostText">Hide story views, read receipts, typing and live viewers. Be a rumor, not a notification.</p>
-            </div>
+            <h3 data-i18n="featGhostTitle">Ghost mode</h3>
+            <p class="feature-head" data-i18n="featGhostHead">Be a rumor, not a notification.</p>
+            <p data-i18n="featGhostText">Hide story views, read receipts, typing and live viewers across Stories, Direct and Live — while the app keeps working like normal.</p>
           </article>
 
-          <article class="feature-card card-ads">
-            <div class="feature-icon">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/><path d="M8 4v16M16 4v16"/></svg>
+          <article class="feature-card" data-reveal>
+            <div class="feature-visual tint-sage">
+              <svg class="feature-art" viewBox="0 0 320 240" fill="none" aria-hidden="true">
+                <circle cx="160" cy="122" r="95" fill="#fffdf8" opacity=".45"/>
+                <g transform="rotate(-6 160 120)">
+                  <rect x="66" y="56" width="188" height="128" rx="24" fill="#fffdf8"/>
+                  <rect x="88" y="80" width="72" height="10" rx="5" fill="#c7d2b8"/>
+                  <rect x="88" y="102" width="118" height="10" rx="5" fill="#e4e7dd"/>
+                  <rect x="88" y="124" width="92" height="10" rx="5" fill="#e4e7dd"/>
+                  <rect x="88" y="150" width="54" height="18" rx="9" fill="#15241c" opacity=".14"/>
+                  <path d="M200 128 226 143l-26 15v-30Z" fill="#15241c" opacity=".28"/>
+                </g>
+                <circle cx="196" cy="126" r="38" stroke="#c44566" stroke-width="11"/>
+                <path d="M170 152 222 100" stroke="#c44566" stroke-width="11" stroke-linecap="round"/>
+                <use href="#i-heart" x="44" y="44" width="26" height="26" fill="#c44566"/>
+                <path d="m252 48 4 10 10 4-10 4-4 10-4-10-10-4 10-4 4-10Z" fill="#b58a3e"/>
+              </svg>
             </div>
-            <div class="feature-copy">
-              <h3 data-i18n="featAdsTitle">No ads</h3>
-              <p data-i18n="featAdsText">No ads in your feed, Stories, Reels or Explore. Your thumb deserves a break.</p>
-            </div>
+            <h3 data-i18n="featAdsTitle">No ads</h3>
+            <p class="feature-head" data-i18n="featAdsHead">Your thumb deserves a break.</p>
+            <p data-i18n="featAdsText">Ads and sponsored posts are filtered out of your feed, Stories, Reels and Explore.</p>
           </article>
 
-          <article class="feature-card card-download">
-            <div class="feature-icon">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+          <article class="feature-card" data-reveal>
+            <div class="feature-visual tint-blue">
+              <svg class="feature-art" viewBox="0 0 320 240" fill="none" aria-hidden="true">
+                <circle cx="160" cy="124" r="96" fill="#fffdf8" opacity=".4"/>
+                <g transform="rotate(-7 146 116)">
+                  <rect x="64" y="42" width="150" height="156" rx="18" fill="#fffdf8"/>
+                  <rect x="76" y="54" width="126" height="104" rx="12" fill="#bcd8da"/>
+                  <circle cx="161" cy="84" r="16" fill="#e8b45d"/>
+                  <path d="M76 142c24-28 46-42 64-42 22 0 38 16 62 42v16H76v-16Z" fill="#536451"/>
+                  <use href="#i-heart" x="87" y="63" width="18" height="18" fill="#c44566"/>
+                  <rect x="76" y="170" width="74" height="10" rx="5" fill="#ded7ca"/>
+                </g>
+                <g transform="rotate(5 218 168)">
+                  <circle cx="218" cy="168" r="38" fill="#15241c"/>
+                  <path d="M218 148v32m0 0 11-11m-11 11-11-11M199 190h38" stroke="#fffdf8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+              </svg>
             </div>
-            <div class="feature-copy">
-              <h3 data-i18n="featDownloadTitle">One-tap downloads</h3>
-              <p data-i18n="featDownloadText">Save photos and Reels from the menu to Downloads/Romagram. Because "save" should actually save.</p>
-            </div>
+            <h3 data-i18n="featDownloadTitle">One-tap downloads</h3>
+            <p class="feature-head" data-i18n="featDownloadHead">Because "save" should actually save.</p>
+            <p data-i18n="featDownloadText">Save photos and Reels straight from the menu to Downloads/Romagram in one tap.</p>
           </article>
 
-          <article class="feature-card card-telemetry">
-            <div class="feature-icon">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg>
+          <article class="feature-card" data-reveal>
+            <div class="feature-visual tint-gold">
+              <svg class="feature-art" viewBox="0 0 320 240" fill="none" aria-hidden="true">
+                <circle cx="160" cy="120" r="96" fill="#fffdf8" opacity=".45"/>
+                <path d="M48 100a118 118 0 0 1 224 0" stroke="#8a6a2a" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+                <path d="M72 132a88 88 0 0 1 176 0" stroke="#8a6a2a" stroke-width="3" stroke-linecap="round" opacity=".35"/>
+                <path d="M160 38 94 64v46c0 45 28 76 66 92 38-16 66-47 66-92V64l-66-26Z" fill="#fffdf8"/>
+                <path d="M160 54 108 74v38c0 36 21 61 52 76 31-15 52-40 52-76V74l-52-20Z" fill="#15241c"/>
+                <use href="#i-heart" x="142" y="94" width="36" height="36" fill="#f2d6a2"/>
+                <circle cx="65" cy="182" r="15" fill="#c44566"/>
+                <path d="m59 176 12 12m0-12-12 12" stroke="#fffdf8" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="254" cy="186" r="12" fill="#fffdf8" opacity=".85"/>
+                <circle cx="254" cy="186" r="5" fill="#536451"/>
+              </svg>
             </div>
-            <div class="feature-copy">
-              <h3 data-i18n="featTelemetryTitle">Less tracking</h3>
-              <p data-i18n="featTelemetryText">Block analytics and crash reports before they leave your phone. Your business stays your business.</p>
-            </div>
+            <h3 data-i18n="featTelemetryTitle">Less tracking</h3>
+            <p class="feature-head" data-i18n="featTelemetryHead">Your business stays your business.</p>
+            <p data-i18n="featTelemetryText">Analytics and crash reports are blocked before they leave your phone.</p>
           </article>
 
-          <article class="feature-card card-upload">
-            <div class="feature-icon">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9"/><path d="m7 13 5-5 5 5"/><path d="M4 4h16"/></svg>
+          <article class="feature-card" data-reveal>
+            <div class="feature-visual tint-lilac">
+              <svg class="feature-art" viewBox="0 0 320 240" fill="none" aria-hidden="true">
+                <circle cx="160" cy="120" r="96" fill="#fffdf8" opacity=".45"/>
+                <g transform="rotate(-4 148 112)">
+                  <rect x="58" y="66" width="184" height="112" rx="22" fill="#fffdf8"/>
+                  <rect x="74" y="82" width="152" height="80" rx="12" fill="#15241c"/>
+                  <path d="M138 104 168 122l-30 18v-36Z" fill="#fffdf8"/>
+                </g>
+                <g transform="rotate(6 226 162)">
+                  <circle cx="226" cy="162" r="38" fill="#c44566"/>
+                  <path d="M226 182v-36m0 0 11 11m-11-11-11 11" stroke="#fffdf8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+                <rect x="46" y="50" width="66" height="28" rx="14" fill="#fffdf8"/>
+                <path d="M60 64h8m5 0h8m5 0h12" stroke="#c44566" stroke-width="3.5" stroke-linecap="round"/>
+                <use href="#i-heart" x="236" y="42" width="24" height="24" fill="#fffdf8" opacity=".9"/>
+              </svg>
             </div>
-            <div class="feature-copy">
-              <h3 data-i18n="featUploadTitle">Better uploads</h3>
-              <p data-i18n="featUploadText">Higher-quality video uploads, though Instagram can still compress them. We try; Instagram tries harder.</p>
-            </div>
+            <h3 data-i18n="featUploadTitle">Better uploads</h3>
+            <p class="feature-head" data-i18n="featUploadHead">We try; Instagram tries harder.</p>
+            <p data-i18n="featUploadText">Uploads request a higher video bitrate, though Instagram can still re-encode them server-side.</p>
           </article>
 
-          <article class="feature-card card-identity">
-            <div class="feature-icon">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M9 15V9h3.2a2 2 0 0 1 0 4H9"/><path d="m13 13 2.5 3"/><path d="M8 20v1"/></svg>
+          <article class="feature-card" data-reveal>
+            <div class="feature-visual tint-dark">
+              <svg class="feature-art" viewBox="0 0 320 240" fill="none" aria-hidden="true">
+                <circle cx="160" cy="122" r="96" fill="#fffdf8" opacity=".08"/>
+                <g transform="rotate(-3 160 120)">
+                  <rect x="82" y="42" width="156" height="158" rx="24" fill="#fffdf8"/>
+                  <rect x="100" y="76" width="120" height="28" rx="14" fill="#f4d3da"/>
+                  <circle cx="196" cy="90" r="10" fill="#c44566"/>
+                  <rect x="100" y="114" width="120" height="28" rx="14" fill="#d9e5dd"/>
+                  <circle cx="196" cy="128" r="10" fill="#536451"/>
+                  <rect x="100" y="152" width="120" height="28" rx="14" fill="#ebe5d8"/>
+                  <circle cx="116" cy="166" r="10" fill="#b9b4a8"/>
+                  <circle cx="122" cy="66" r="20" fill="#f2d6a2"/>
+                </g>
+                <image href="assets/app-icon.png" x="40" y="128" width="74" height="74"/>
+                <use href="#i-heart" x="232" y="40" width="24" height="24" fill="#f2d6a2"/>
+                <circle cx="252" cy="188" r="7" fill="#f4d3da"/>
+              </svg>
             </div>
-            <div class="feature-copy">
-              <h3 data-i18n="featIdentityTitle">Romagram look</h3>
-              <p data-i18n="featIdentityText">Custom icon, clean top bar, feed quality selector and auto-restarting settings. Dressed like a proper app.</p>
-            </div>
+            <h3 data-i18n="featIdentityTitle">Romagram look</h3>
+            <p class="feature-head" data-i18n="featIdentityHead">Dressed like a proper app.</p>
+            <p data-i18n="featIdentityText">Custom icon, clean top bar, feed quality selector and settings that restart the app automatically.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="section love" id="love" aria-labelledby="love-title">
+    <section class="love" id="love" aria-labelledby="love-title">
       <div class="love-backdrop" aria-hidden="true">
-        <span class="backdrop-heart backdrop-heart-one"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="backdrop-heart backdrop-heart-two"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="backdrop-heart backdrop-heart-three"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="backdrop-heart backdrop-heart-four"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="backdrop-heart backdrop-heart-five"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="backdrop-heart backdrop-heart-six"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
+        <svg class="backdrop-heart backdrop-heart-one" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="backdrop-heart backdrop-heart-two" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="backdrop-heart backdrop-heart-three" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="backdrop-heart backdrop-heart-four" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="backdrop-heart backdrop-heart-five" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="backdrop-heart backdrop-heart-six" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
       </div>
       <div class="wrap">
-        <div class="love-note">
+        <div class="love-note" data-reveal>
+          <div class="love-stamp" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+            <span data-i18n="loveStamp">For Roma</span>
+          </div>
           <div class="love-confetti" aria-hidden="true">
-            <span class="love-heart love-heart-one"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-            <span class="love-heart love-heart-two"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-            <span class="love-heart love-heart-three"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-            <span class="love-heart love-heart-four"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-            <span class="love-heart love-heart-five"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-            <span class="love-heart love-heart-six"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-            <span class="love-heart love-heart-seven"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-            <span class="love-heart love-heart-eight"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-            <span class="love-heart love-heart-nine"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
+            <svg class="love-heart love-heart-one" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+            <svg class="love-heart love-heart-two" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+            <svg class="love-heart love-heart-three" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+            <svg class="love-heart love-heart-four" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+            <svg class="love-heart love-heart-five" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+            <svg class="love-heart love-heart-six" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+            <svg class="love-heart love-heart-seven" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
           </div>
           <div class="love-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg>
+            <svg viewBox="0 0 24 24"><use href="#i-heart"/></svg>
           </div>
           <p class="love-kicker" data-i18n="loveKicker">With love for my friend Roma</p>
           <h2 id="love-title" data-i18n="loveTitle">Who is so far away, yet always so close to my heart</h2>
+          <div class="love-rule" aria-hidden="true"><span></span><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg><span></span></div>
           <p class="love-text" data-i18n="loveText">They say distance makes the heart grow fonder. Mine just keeps growing this app for you.</p>
           <div class="love-chips">
-            <span class="love-chip"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg><span data-i18n="loveChip1">Hugging you across the distance</span></span>
-            <span class="love-chip"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg><span data-i18n="loveChip2">Always in my thoughts</span></span>
-            <span class="love-chip"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg><span data-i18n="loveChip3">This one is for you, Roma</span></span>
+            <span class="love-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="loveChip1">Hugging you across the distance</span></span>
+            <span class="love-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="loveChip2">Always in my thoughts</span></span>
+            <span class="love-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="loveChip3">This one is for you, Roma</span></span>
           </div>
           <p class="love-sub" data-i18n="loveSub">May your feed be ad-free, your stories unseen, and your Reels downloaded before the Wi-Fi gives up.</p>
           <p class="love-ps" data-i18n="lovePs">P.S. Yes, this whole app is just an elaborate way to say: I miss you, Roma.</p>
@@ -219,29 +342,39 @@
       </div>
     </section>
 
-    <section class="section install" id="install">
+    <section class="install section-pad" id="install">
+      <div class="wrap narrow centered section-heading" data-reveal>
+        <p class="section-kicker" data-i18n="installKicker">Three small steps</p>
+        <h2 data-i18n="installTitle">Install</h2>
+        <p class="section-lede" data-i18n="installLede">The full app and the clone build are ready to install. No secret handshake required.</p>
+      </div>
       <div class="wrap">
-        <div class="section-head">
-          <h2 data-i18n="installTitle">Install</h2>
-          <p class="section-lede" data-i18n="installLede">The full app and the clone build are ready to install. No secret handshake required.</p>
-        </div>
         <div class="steps">
-          <article class="step">
-            <span class="step-number">1</span>
+          <article class="step" data-reveal>
+            <div class="step-top">
+              <span class="step-number" aria-hidden="true">01</span>
+              <span class="step-icon step-icon-coral" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-download"/></svg></span>
+            </div>
             <h3 data-i18n="step1Title">Download</h3>
             <p data-i18n="step1Text">Get the full app or the clone build for a second package name. Both install like a normal APK, only cooler.</p>
             <div class="step-links">
-              <a class="text-link" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk" data-i18n="step1FullLink">Full app (romagram-full.apk)</a>
-              <a class="text-link" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk" data-i18n="step1CloneLink">Clone build (romagram-clone.apk)</a>
+              <a class="text-link" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk"><svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="step1FullLink">Full app (romagram-full.apk)</span></a>
+              <a class="text-link" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk"><svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="step1CloneLink">Clone build (romagram-clone.apk)</span></a>
             </div>
           </article>
-          <article class="step">
-            <span class="step-number">2</span>
+          <article class="step" data-reveal>
+            <div class="step-top">
+              <span class="step-number" aria-hidden="true">02</span>
+              <span class="step-icon step-icon-sage" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10 18h4"/><path d="m9 11 2 2 4-4"/></svg></span>
+            </div>
             <h3 data-i18n="step2Title">Install</h3>
             <p data-i18n="step2Text">Install the full app over an existing Romagram build, or install the clone build alongside Instagram. Remove stock Instagram first before installing the original-package build. Android may dramatically ask if you are sure — you are.</p>
           </article>
-          <article class="step">
-            <span class="step-number">3</span>
+          <article class="step" data-reveal>
+            <div class="step-top">
+              <span class="step-number" aria-hidden="true">03</span>
+              <span class="step-icon step-icon-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="15.5" r="4"/><path d="m11.5 12.5 7-7M15.5 8.5l2 2M18.5 5.5l2 2"/></svg></span>
+            </div>
             <h3 data-i18n="step3Title">Sign in</h3>
             <p data-i18n="step3Text">Open Instagram, sign in and find Romagram in Settings and activity. Changed settings restart the app automatically when you close the dialog. It is very polite like that.</p>
           </article>
@@ -249,99 +382,123 @@
       </div>
     </section>
 
-    <section class="section disclaimer-section" id="disclaimer">
+    <section class="disclaimer-section section-pad" id="disclaimer">
       <div class="wrap">
-        <div class="disclaimer-card">
-          <div class="disclaimer-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4"/><path d="M12 16.5v.2"/></svg>
-          </div>
-          <div class="disclaimer-body">
-            <h2 data-i18n="disclaimerTitle">Disclaimer</h2>
-            <div class="disclaimer-copy">
-              <p data-i18n="disc1">Romagram is an independent project. It is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc., Instagram or Google</p>
-              <p data-i18n="disc2">The builds are self-signed and not released by Meta or Google Play. Android may warn you about an unknown developer — that is expected</p>
-              <p data-i18n="disc3">The full and clone apps are patched builds with Instagram inside (romagram-full.apk, romagram-clone.apk). Modifying Instagram may violate its Terms of Service and can lead to account restrictions or a permanent ban. Use a secondary account and keep backups</p>
-              <p data-i18n="disc4">Provided as-is under the MIT License, without a warranty of fitness, stability or compatibility with future Instagram versions. Download only from the official repository and its GitHub Releases</p>
+        <div class="disclaimer-card" data-reveal>
+          <div class="disclaimer-head">
+            <div class="disclaimer-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4"/><path d="M12 16.5v.2"/></svg>
             </div>
+            <p class="section-kicker" data-i18n="disclaimerKicker">The serious bit</p>
+            <h2 data-i18n="disclaimerTitle">Disclaimer</h2>
+          </div>
+          <div class="disclaimer-copy">
+            <p data-i18n="disc1">Romagram is an independent project. It is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc., Instagram or Google</p>
+            <p data-i18n="disc2">The builds are self-signed and not released by Meta or Google Play. Android may warn you about an unknown developer — that is expected</p>
+            <p data-i18n="disc3">The full and clone apps are patched builds with Instagram inside (romagram-full.apk, romagram-clone.apk). Modifying Instagram may violate its Terms of Service and can lead to account restrictions or a permanent ban. Use a secondary account and keep backups</p>
+            <p data-i18n="disc4">Provided as-is under the MIT License, without a warranty of fitness, stability or compatibility with future Instagram versions. Download only from the official repository and its GitHub Releases</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section faq" id="faq">
-      <div class="wrap faq-wrap">
-        <div class="section-head">
+    <section class="faq section-pad" id="faq">
+      <div class="wrap faq-layout">
+        <div class="faq-intro" data-reveal>
+          <p class="section-kicker" data-i18n="faqKicker">Questions, answered</p>
           <h2 data-i18n="faqTitle">FAQ</h2>
+          <p data-i18n="faqLede">Still wondering whether Romagram fits your feed? Start here.</p>
         </div>
-        <div class="faq-list">
-          <details name="faq">
-            <summary data-i18n="faq1Q">Is Romagram free?</summary>
+        <div class="faq-list" data-reveal>
+          <details name="faq" open>
+            <summary><span data-i18n="faq1Q">Is Romagram free?</span><span class="faq-plus" aria-hidden="true"></span></summary>
             <p data-i18n="faq1A">Yes. It is free, with no account or subscription. The source code is open under the MIT License. Cheaper than a plane ticket to someone you miss.</p>
           </details>
           <details name="faq">
-            <summary data-i18n="faq2Q">Do I need root?</summary>
+            <summary><span data-i18n="faq2Q">Do I need root?</span><span class="faq-plus" aria-hidden="true"></span></summary>
             <p data-i18n="faq2A">No. Install the app like any other APK. Your phone does the heavy lifting; we just bring the good mood.</p>
           </details>
           <details name="faq">
-            <summary data-i18n="faq3Q">Which Instagram version does it work with?</summary>
+            <summary><span data-i18n="faq3Q">Which Instagram version does it work with?</span><span class="faq-plus" aria-hidden="true"></span></summary>
             <p data-i18n="faq3A">Instagram 459.1.0.56.68 on 64-bit Android phones. Turn off auto-updates to stay on this version.</p>
           </details>
           <details name="faq">
-            <summary data-i18n="faq4Q">Why does Android warn about the app?</summary>
+            <summary><span data-i18n="faq4Q">Why does Android warn about the app?</span><span class="faq-plus" aria-hidden="true"></span></summary>
             <p data-i18n="faq4A">The builds are self-signed and not from Google Play or Meta, so Android may call it an unknown app. That is normal. Even cool apps have trust issues.</p>
           </details>
           <details name="faq">
-            <summary data-i18n="faq5Q">What is the difference between the two downloads?</summary>
+            <summary><span data-i18n="faq5Q">What is the difference between the two downloads?</span><span class="faq-plus" aria-hidden="true"></span></summary>
             <p data-i18n="faq5A">romagram-full.apk uses package com.instagram.android. romagram-clone.apk uses com.romagram.clone and the label Romagram Clone so it can be installed alongside.</p>
           </details>
           <details name="faq">
-            <summary data-i18n="faq6Q">Do downloads always work?</summary>
+            <summary><span data-i18n="faq6Q">Do downloads always work?</span><span class="faq-plus" aria-hidden="true"></span></summary>
             <p data-i18n="faq6A">Almost always. An old Story video from cache may open your recent media instead of saving. Instagram keeps its secrets.</p>
           </details>
           <details name="faq">
-            <summary data-i18n="faq7Q">Do settings apply right away?</summary>
+            <summary><span data-i18n="faq7Q">Do settings apply right away?</span><span class="faq-plus" aria-hidden="true"></span></summary>
             <p data-i18n="faq7A">No. Changing any toggle or feed quality and closing the Romagram dialog restarts Instagram automatically so all hooks reload with the new values. If nothing changed, the app stays open. It knows when to relax.</p>
           </details>
           <details name="faq">
-            <summary data-i18n="faq8Q">What is the clone build?</summary>
-            <p data-i18n="faq8A">romagram-clone.apk is the same patched app under package com.romagram.clone with the label Romagram Clone. Separate provider authorities and permissions let it install next to the original-package build; the same account-risk warnings apply.</p>
+            <summary><span data-i18n="faq8Q">What is the clone build?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+            <p data-i18n="faq8A">romagram-clone.apk is the same patched app under package com.romagram.clone with the label Romagram Clone. Separate provider authorities and permissions let it install next to the original-package build; the same account-risk warnings apply</p>
           </details>
           <details name="faq">
-            <summary data-i18n="faq9Q">Who is Roma?</summary>
+            <summary><span data-i18n="faq9Q">Who is Roma?</span><span class="faq-plus" aria-hidden="true"></span></summary>
             <p data-i18n="faq9A">The very friend this whole thing was made for. If you are not Roma, you are still welcome to use the app — and to say hi.</p>
           </details>
         </div>
       </div>
     </section>
 
-    <section class="download-band">
-      <div class="band-hearts" aria-hidden="true">
-        <span class="band-heart band-heart-one"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="band-heart band-heart-two"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="band-heart band-heart-three"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
-        <span class="band-heart band-heart-four"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.1s-7.4-4.7-9.6-9.4C.8 8 3 4.3 6.8 4.3c2.1 0 3.8 1.1 5.2 2.9 1.4-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.7 4.4 7.4-2.2 4.7-9.6 9.4-9.6 9.4Z"/></svg></span>
+    <section class="closing" id="start">
+      <div class="closing-hearts" aria-hidden="true">
+        <svg class="closing-heart closing-heart-one" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="closing-heart closing-heart-two" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="closing-heart closing-heart-three" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="closing-heart closing-heart-four" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="closing-heart closing-heart-five" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+        <svg class="closing-heart closing-heart-six" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
       </div>
-      <div class="wrap download-band-inner">
-        <div>
-          <h2 data-i18n="bandTitle">Try Romagram</h2>
-          <p data-i18n="bandText">Download the full app or the clone build for a separate package name. Read the disclaimer first — it is the only serious paragraph here.</p>
+      <div class="closing-copy wrap centered" data-reveal>
+        <span class="closing-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg></span>
+        <p class="section-kicker" data-i18n="bandKicker">Ready when you are</p>
+        <h2><span data-i18n="bandLine1">A calmer feed</span><br><em data-i18n="bandLine2">and a little love.</em></h2>
+        <p class="closing-text" data-i18n="bandText">Download the full app or the clone build for a separate package name. Read the disclaimer first — it is the only serious paragraph here.</p>
+        <div class="closing-actions">
+          <a class="btn btn-light btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg>
+            <span data-i18n="downloadFull">Download the app</span>
+          </a>
+          <a class="btn btn-ghost-light btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk">
+            <span data-i18n="downloadClone">Clone build</span>
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </a>
         </div>
-        <div class="band-actions">
-          <a class="btn btn-white btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk" data-i18n="downloadFull">Download the app</a>
-          <a class="btn btn-outline-light btn-large" href="https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk" data-i18n="downloadClone">Clone build</a>
-        </div>
+        <small class="closing-note" data-i18n="bandNote">Tested on Android 15 and 17 · Free and open source under MIT</small>
       </div>
+      <img class="closing-horizon" src="assets/hero-horizon.webp" loading="lazy" decoding="async" width="2172" height="724" alt="" aria-hidden="true">
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
+  <footer class="footer">
+    <div class="wrap footer-grid">
       <div class="footer-brand">
-        <img src="assets/app-icon.png" width="24" height="24" alt="">
-        <span>Romagram</span>
+        <a class="brand" href="#top">
+          <img src="assets/app-icon.png" width="32" height="32" alt="">
+          <span>Romagram</span>
+        </a>
+        <p class="footer-tagline" data-i18n="footerTagline">Find your calmer feed.</p>
+        <small data-i18n="footerCopy">MIT License, 2026 Alexander Blinov. Made with love for Roma. Not affiliated with Meta or Instagram.</small>
       </div>
-      <p class="footer-copy" data-i18n="footerCopy">MIT License, 2026 Alexander Blinov. Made with love for Roma. Not affiliated with Meta or Instagram.</p>
-      <nav class="footer-nav" aria-label="Footer">
+      <nav class="footer-col" aria-label="Explore" data-i18n-aria-label="footerExplore">
+        <h3 data-i18n="footerExplore">Explore</h3>
+        <a href="#features" data-i18n="navFeatures">Features</a>
+        <a href="#love" data-i18n="navLove">For Roma</a>
+        <a href="#install" data-i18n="navInstall">Install</a>
+        <a href="#faq" data-i18n="navFaq">FAQ</a>
+      </nav>
+      <nav class="footer-col" aria-label="Project" data-i18n-aria-label="footerProject">
+        <h3 data-i18n="footerProject">Project</h3>
         <a href="https://github.com/aa-blinov/romagram" data-i18n="footerGithub">GitHub</a>
         <a href="https://github.com/aa-blinov/romagram/blob/main/docs/disclaimer.md" data-i18n="navDisclaimer">Disclaimer</a>
         <a href="https://github.com/aa-blinov/romagram/blob/main/LICENSE" data-i18n="footerLicense">License</a>

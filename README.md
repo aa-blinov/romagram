@@ -56,7 +56,7 @@ Full prerequisites, host rebranding notes and a clean build walkthrough live in 
 
 ## Screenshots
 
-The committed landing screenshots are generated from `site/`. The hero phone shows a real emulator capture of the Romagram settings dialog (`site/assets/app-settings.png`); private feed and account content is cropped out and not committed.
+The committed landing screenshots are full-page captures generated from `site/`. The product showcase shows a real emulator capture of the Romagram settings dialog (`site/assets/app-settings.png`); private feed and account content is cropped out and not committed. The layered sunset landscape assets are from the MIT-licensed Aster template (`site/assets/LICENSE-aster.txt`).
 
 | English landing page | Russian landing page |
 | :---: | :---: |

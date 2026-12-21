@@ -7,7 +7,8 @@ All notable changes to romagram. Versions are ordered newest first.
 ### Changed
 
 - Landing page now offers only the full app and clone build downloads; all module links and mentions were removed from the site, dictionaries and site tests.
-- Landing page rewritten with lighter, funnier copy and a romantic love-note section for Roma ("With love for my friend Roma, who is so far away, yet always so close to my heart"), plus animated SVG hearts across the hero, love note and download band, romantic parchment-style card, heart chips and matching English/Russian dictionaries. Russian copy now addresses the reader informally as "ты".
+- Landing page rebuilt on an editorial warm-paper layout inspired by the MIT-licensed Aster template (attribution in `site/assets/LICENSE-aster.txt`): layered sunset landscape hero with parallax, pill navigation with mobile menu, serif display headings, rose-coral accents, real settings screenshot in a showcase phone, six tinted SVG feature illustrations, a wine-dark love-letter section for Roma, sticky-intro FAQ accordion, golden-hour closing CTA and refreshed footer. Both English and Russian dictionaries, OG cover and committed landing screenshots were updated; Russian copy addresses the reader informally as "ты".
+- Documentation now describes the public landing as offering only the full and clone builds; site tests and the landing page itself keep the module download out of the public page.
 
 ### Fixed
 

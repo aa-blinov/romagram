@@ -64,3 +64,4 @@ Patching a host APK is intentionally manual and documented in `docs/build.md`; i
 - **Keep disclaimer visible.** Any public-facing copy that mentions the download must say the APK is self-signed, not affiliated with Meta/Instagram, and carries account-risk warnings.
 - **Never silently remove working functionality.** Hooks are anchored to exact build IDs; ask before changing scope.
 - **No new runtime dependency without a reason.** The module uses Xposed API 82 and DexKit 2.3.1 only; the landing page uses no external runtime dependencies or CDNs.
+- **Landing visual base.** `site/` uses the Aster editorial layout language (MIT, attribution in `site/assets/LICENSE-aster.txt`): warm paper canvas, forest ink, rose-coral accents, serif display headings over Onest body text, layered `hero-*.webp` landscape scene and tinted SVG feature art. Keep all visible copy in both `en` and `ru` dictionaries in `site/site.js`.

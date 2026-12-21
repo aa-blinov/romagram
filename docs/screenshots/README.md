@@ -4,7 +4,7 @@ Images referenced from the README and documentation. All screenshots in this dir
 
 | File | Provenance | Refresh |
 | --- | --- | --- |
-| `landing-en.png` | Desktop capture of `site/index.html?lang=en` served from the local repository | `impeccable shot 'http://127.0.0.1:8899/?lang=en' --full --out /tmp/shot` then copy `1440x900-full.png` |
-| `landing-ru.png` | Desktop capture of `site/index.html?lang=ru` | same capture with `?lang=ru` |
+| `landing-en.png` | Full-page 1440px capture of `site/index.html?lang=en` served locally | Serve `python3 -m http.server -d site 8899`, scroll through the page so all reveals are visible, then capture the full page with headless Chromium |
+| `landing-ru.png` | Full-page 1440px capture of `site/index.html?lang=ru` | Same capture with `?lang=ru` |
 
 The README references both screenshots from the Screenshots section. If the landing page layout changes, recapture this image and run the site tests so broken links and missing assets are caught.

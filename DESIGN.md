@@ -1,7 +1,21 @@
 ---
 name: romagram
-description: Meta-inspired clean blue and white landing system for Romagram, plus native Instagram-aligned Android settings.
+description: Editorial warm-paper landing system with rose-coral accents and a wine-dark love letter, plus native Instagram-aligned Android settings.
 colors:
+  landing-canvas: "#f6efe2"
+  landing-canvas-soft: "#efe7d8"
+  landing-paper: "#fffdf8"
+  landing-forest: "#17271f"
+  landing-forest-deep: "#0b1610"
+  landing-ink-soft: "#4f5a54"
+  landing-coral: "#dc5878"
+  landing-coral-display: "#c44566"
+  landing-coral-deep: "#a8274a"
+  landing-coral-action: "#c43d63"
+  landing-gold: "#c79a4a"
+  landing-wine: "#3a1428"
+  landing-sage: "#c7d2b8"
+  landing-lilac: "#d9cbe8"
   primary: "#0866ff"
   primary-deep: "#0054d6"
   primary-soft: "#e7f0ff"
@@ -287,98 +301,112 @@ spacing:
 
 ## Overview
 
-**Creative North Star: "The blue checkmark on a clean white desk"**
+**Creative North Star: "A love letter written on warm paper, with a sunset horizon inside."**
 
-Romagram borrows the visual confidence of Meta's product surfaces: white canvas, a decisive `#0866ff` blue, soft cloud-gray sections, pill call-to-action buttons, compact product UI mockups and quiet, factual copy. The page must feel like a polished consumer product release, not a hacker tool or a generic SaaS template. The dark navy showcase section borrows the focused contrast of a product keynote while the light sections keep long explanations readable.
+The landing page is an editorial product story built on the MIT-licensed Aster layout language (`site/assets/LICENSE-aster.txt`). A warm cream-paper canvas, deep forest ink, rose-coral actions and italic display serif headlines make Romagram feel like a gift rather than a utility. The layered sunset landscape scene from Aster frames the hero, while a wine-dark section carries the romantic letter for Roma. The Android settings surface keeps its native Instagram-aligned blue, white and green system documented in the tokens above.
 
 Key characteristics:
 
-- White and cloud-gray surfaces, near-black ink, a single saturated blue that carries calls to action and key highlights.
-- Onest variable typeface with tight display tracking, large headline contrast, and a readable 16px body.
-- Product UI is shown through crafted CSS phone and settings mockups rather than stock screenshots or invented claims.
-- Minimal motion: a slow float on three status chips, hover lift on feature cards, and reduced-motion fallbacks.
+- Warm paper surfaces (`#f6efe2`, `#efe7d8`, `#fffdf8`), forest ink, rose-coral actions and a wine-dark love-letter interlude.
+- Iowan Old Style / Palatino / Georgia editorial serif for display headings with italic coral emphasis; Onest variable sans for UI and body copy.
+- A real settings screenshot sits inside a dark phone bezel on a blush showcase stage; feature cards use pastel tinted panels with custom inline SVG illustrations.
+- Gentle motion: hero parallax layers, soft floating SVG hearts, scroll reveals, heartbeat badges and floating showcase chips, all disabled under `prefers-reduced-motion`.
+- English and Russian are equal first-class copies driven by `data-i18n` dictionaries in `site/site.js`; the Russian voice addresses the reader informally as "ты".
 
 ## Colors
 
-### Primary
+### Landing Primary
 
-- **Signal Blue** (`#0866ff`): primary buttons, links, step markers, hero accent word, focus ring and telemetry highlights.
-- **Deep Blue** (`#0054d6`): button hover, text links on light surfaces and terminal prompt accent.
-- **Blue Mist** (`#e7f0ff`): icon tiles, selected Download row background and soft callout fills.
+- **Rose Coral** (`--coral: #dc5878`): hearts, decorative accents and brand warmth.
+- **Display Coral** (`--coral-display: #c44566`): large italic display emphasis on light surfaces.
+- **Deep Coral** (`--coral-deep: #a8274a`): small labels, links and text on paper for AA contrast.
+- **Action Coral** (`--coral-action: #c43d63`, hover `#aa2d50`): primary buttons and heart badges with white text.
+- **Wine** (`--wine: #3a1428`): deep romantic background of the love-letter section.
 
-### Neutral
+### Landing Neutrals and Tints
 
-- **Paper** (`#ffffff`): page canvas, cards and settings mock surface.
-- **Cloud** (`#f5f6f8`): alternating section ground and subtle controls.
-- **Ink** (`#0b0d10`): headings and body text.
-- **Slate** (`#4f5a66`) and **Fog** (`#6f7a86`): secondary prose and metadata.
-- **Night** (`#0a0f1c`): the showcase section ground.
+- **Warm Canvas** (`#f6efe2`) and **Soft Canvas** (`#efe7d8`): alternating section grounds.
+- **Paper** (`#fffdf8`): cards, letter stationery and nav pill.
+- **Forest Ink** (`#17271f`) and **Ink** (`#0b0d10`): headings, dark closing surface and footer.
+- **Soft Ink** (`#4f5a54`): body copy on light surfaces.
+- **Gold** (`#c79a4a` / `#efc174`): italic closing emphasis, stamp details and small accents.
+- **Tints**: coral, sage, blue, gold, lilac and dark forest panels behind the six feature illustrations.
+- **Signal Blue** (`#0866ff`): retained from the app system for focus rings on light surfaces and the native Android settings identity.
 
 ### Named Rules
 
-**The One Blue Rule.** Blue is the action and highlight color; do not introduce competing decorative accents. Violet, pink, amber and green appear only inside the Romagram brand mark, feature icon tiles, status chips and category notes.
+**The Paper and Ink Rule.** The landing reads as warm editorial paper with forest ink and rose-coral highlights; large decorative gradients stay soft and photographic, never neon.
 
-**The Flat Surface Rule.** Cards use a 1px border and a soft offset shadow, never glass blur or a one-sided colored rail. The disclaimers are a full bordered white card with an icon and tinted icon tile.
+**The Contrast Rule.** Small text uses `--coral-deep` or ink on light paper, and paper/gold on wine or forest. Decorative coral fills are reserved for icons, badges and large display type. Focus rings switch to warm gold on dark sections.
+
+**The No Glass Rule.** Cards use opaque paper, fine borders and offset shadows; `backdrop-filter` blur and gradient text are not used.
 
 ## Typography
 
-**Display Font:** Onest (variable, self-hosted from `site/assets/fonts/Onest-Variable.ttf`, SIL OFL).
-**Body Font:** Onest.
+**Display Font (landing):** Iowan Old Style, Palatino Linotype, Palatino, Book Antiqua, Georgia, serif (system stack, no external font request).
+**Body and UI Font:** Onest variable, self-hosted from `site/assets/fonts/Onest-Variable.ttf` (SIL OFL).
 
-- **Display**: `clamp(2.75rem, 1.6rem + 4.1vw, 4.65rem)`, weight 780, line-height 1.02, tracking -0.04em. Two-line hero headline with the second line in Signal Blue.
-- **Section heading**: `clamp(2rem, 1.35rem + 2.2vw, 3.05rem)`, weight 760, line-height 1.08.
-- **Card heading**: 1.32rem, weight 720, line-height 1.2.
-- **Body**: 16px, weight 400, line-height 1.55; lede text uses soft ink and 56 to 64ch measure.
-- **Labels**: 0.76rem uppercase, weight 700, letter-spacing 0.06em for feature categories and note statuses.
-- **Russian**: tracking relaxes to -0.035em on the hero and -0.02em on card headings so Cyrillic does not crowd.
+- **Hero display**: `clamp(4rem, 8.4vw, 7.7rem)`, weight 400, line-height 0.85, tracking -0.05em, with the second line in italic Display Coral.
+- **Section display**: `clamp(2.9rem, 5vw, 4.8rem)`, weight 400, line-height 0.98, tracking -0.045em.
+- **Love letter title**: `clamp(2rem, 4vw, 3.55rem)`, line-height 1.05.
+- **Feature heads**: 1.38rem italic-ready serif above 0.92rem soft-ink descriptions.
+- **Kickers and labels**: 0.74rem uppercase, weight 750, letter-spacing 0.15em in Deep Coral.
+- **Body**: 16px Onest, line-height 1.55-1.62; ledes stay near 56-64ch.
+- **Russian**: the same sizes apply; serif fallbacks with Cyrillic coverage (Palatino Linotype, Georgia) render the display lines, and display tracking stays relaxed.
 
 ## Layout
 
-The page uses a 1120px max-width container with 28px inline padding (20px below 820px). The hero is a two-column grid (1.04fr copy, 0.96fr device preview) with a 56px gap; it collapses to one column at 820px. Feature cards sit on a 12-column bento grid: two-wide cards span 6 columns, standard cards span 4, collapsing to 6 below 1020px and 1 column below 600px. Sections use 92px vertical padding (68px on tablet) with more space above a heading than below it. Steps and field notes are three-column grids on desktop. The sticky header is 68px tall with a 1px bottom border and no blur effect.
+The page uses a 1180px maximum wrapper with 24px inline gutters (30px total width reduction on phones). A fixed pill navigation floats 18px from the top and gains a paper background and shadow after scrolling. The hero is a centered editorial composition over a layered full-bleed landscape scene; on phones it becomes flow-safe with the landscape in reserved bottom padding. Sections alternate warm canvas, soft canvas, blush showcase, wine love letter, cream install, soft disclaimer, sand FAQ, dark forest closing and near-black footer. Feature cards use a three-column grid collapsing to two then one; install steps use three columns collapsing to one at 1000px; FAQ pairs a sticky left intro with a bordered accordion list.
 
 ## Elevation & Depth
 
-Depth is reserved for product objects: the phone mockup uses a soft two-layer shadow and a dark hardware frame; floating status chips use a white surface with a light border and offset shadow; feature cards use a low 1px-border shadow that increases on hover. The showcase settings mock and terminal card use larger offset shadows to lift them off the dark and gray surfaces. Do not use colored halo blobs, blurs, or glass panels as decoration.
+Depth comes from paper cards and offset shadows (`--shadow-sm`, `--shadow-md`, `--shadow-lg`): the phone showcase carries a deep rose-tinted drop shadow, floating chips sit above the stage, and the love letter floats over a vignette with an inset double frame. The closing horizon image sits at low opacity behind the call to action. No blurred glass panels are used.
 
 ## Shapes
 
-Cards and mock panels use 14 to 16px corners; buttons and language controls are pills (999px); icon tiles use 12 to 14px corners; the phone frame uses a realistic 44px radius. The brand mark is a rounded squircle with the gradient and white glyph defined in `site/assets/app-icon.png`. Illustrations are limited to consistent 1.8px-stroke inline SVG icons drawn in the same round-cap style.
+Buttons use 14px corners (12px for small, pill-shaped chips for features); cards and steps use 22-32px corners; the phone bezel uses a 36px outer radius and 29px screen radius. The love note uses a 28px rounded stationery card with an inner 18px frame. Hearts are filled SVG shapes from a single inline sprite, and the stamp uses a dashed postal border.
 
 ## Components
 
 ### Buttons
 
-- **Shape:** pill, 42px minimum height (52px for large CTAs).
-- **Primary:** Signal Blue background, white text, soft blue offset shadow; hover deepens to Deep Blue and lifts 1px.
-- **Secondary:** white background, 1px line border, ink text; hover border becomes ink.
-- **Inverse band:** white background with Deep Blue text on the blue CTA band, plus an outline-light variant with white border.
-- **Focus:** 2px Signal Blue outline with 3px offset; never removed.
+- **Primary:** Action Coral background, white text, soft coral shadow; lifts 2px on hover.
+- **Outline:** translucent paper with a fine ink border for the clone build on the hero.
+- **Inverse:** paper background with forest text on the dark closing section, plus a ghost-light outline variant for the clone build.
+- **Focus:** 3px visible outline, Signal Blue on light and warm gold on dark; never removed.
 
-### Cards
+### Cards and Sections
 
-- **Feature cards:** 16px radius, white surface, 1px border, 26px padding, 44px icon tile, uppercase category label, 1.32rem heading, soft body, optional bottom meta strip separated by a hairline.
-- **Steps and notes:** same border and shadow family; numbered blue circle for sequence; status pills green (verified) or blue (measured).
-- **Disclaimer:** 1px border plus tinted warning icon tile; full-width list with drawn bullet dots, never a left border rail.
+- **Showcase:** rounded paper shell split into a blush stage with the phone screenshot and floating chips, and an editorial copy panel with a path chip.
+- **Feature cards:** tinted 238px illustration panel over a small bold sans title, serif headline and soft body copy.
+- **Love letter:** wine-dark starry backdrop, floating hearts, cream stationery card with wax-seal badge, postal stamp, chips, P.S. and italic signature.
+- **Steps:** paper cards with large italic serif numerals, tinted icon tiles, display titles and text download links.
+- **Disclaimer:** paper card with amber warning tile and a two-column heading/body layout; required English phrases remain verbatim in the HTML.
+- **FAQ:** serif summaries with a CSS-drawn plus/minus control; native `<details name="faq">` plus JS keeps one item open at a time.
+- **Closing and footer:** dark forest closing with gold italic emphasis, paper and ghost CTA buttons, horizon silhouette, then a compact three-column footer.
 
-### Controls
+### Controls and Motion
 
-- The interface language follows the browser locale (Russian for `ru` locales, English otherwise); there is no manual switch.
-- Copy button in terminal header uses outline-light style with localized Copied label.
-- All interactive targets are at least 36px high; primary actions are at least 44px.
+- The interface language follows `?lang=` or the browser locale (Russian for `ru` locales, English otherwise); there is no manual language switch UI.
+- Mobile navigation uses an accessible toggle (`aria-expanded`, `aria-controls`, localized label, Escape and outside-click close).
+- All primary actions are at least 50px high on mobile; scroll reveals are progressive enhancement under the `.js` class; reduced-motion users see static hearts, visible content and no parallax.
 
 ## Do's and Don'ts
 
 ### Do:
 
-- **Do** use `#0866ff` for actions and focus, and keep the white/cloud/near-black hierarchy.
-- **Do** keep Russian and English copy in the translation table and test every key in both languages.
-- **Do** use factual, measured statements for verification claims and repeat the server re-encoding caveat for upload quality.
-- **Do** keep the self-signed package, non-affiliation, and account-risk disclaimers visible on the landing page.
-- **Do** preserve focus rings, reduced-motion behavior, skip link and semantic landmarks.
+- **Do** keep the warm paper, forest ink and rose-coral hierarchy on the landing page; keep yellow-gold for dark-section emphasis.
+- **Do** keep every visible string in both `en` and `ru` dictionaries in `site/site.js`, with Russian copy addressed informally as "ты".
+- **Do** keep the full-app and clone-build downloads as the only download actions on the landing page, and verify all local links and assets in `tests/test_site.py`.
+- **Do** repeat the server re-encoding caveat for upload quality and keep verification claims factual.
+- **Do** keep the self-signed package, non-affiliation and account-risk disclaimers visible in the hero note, disclaimer card and footer.
+- **Do** preserve focus rings, skip link, reduced-motion behavior, single-h1 structure and semantic landmarks.
 
 ### Don't:
 
-- **Don't** use gradient text, eyebrow/kicker labels above headings, or emoji as icons.
-- **Don't** use glass/blur decoration, one-sided colored card bars, or colored halo shadows.
-- **Don't** imply Romagram is affiliated with Meta or Instagram, or that the module APK is signed by Meta or Google Play.
-- **Don't** hardcode English-only copy in new controls without adding both translations.
+- **Don't** use emoji as icons; hearts and arrows are inline SVG.
+- **Don't** add external runtime dependencies, CDN links, or remote fonts to the landing page.
+- **Don't** use `backdrop-filter`, gradient text or one-sided decorative rails behind cards.
+- **Don't** mention or link a module download on the landing page; only `romagram-full.apk` and `romagram-clone.apk` are offered there.
+- **Don't** imply Romagram is affiliated with Meta or Instagram, or that the builds are signed by Meta or Google Play.
+- **Don't** remove the MIT attribution for the Aster landscape assets (`site/assets/LICENSE-aster.txt`).

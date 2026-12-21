@@ -21,7 +21,7 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 ./gradlew :app:assembleDebug
 ```
 
-The debug-signed module APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Copy it to a release asset named `romagram.apk` when publishing; the landing page links to `releases/latest/download/romagram.apk`.
+The debug-signed module APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Copy it to a release asset named `romagram.apk` when publishing; the public landing page offers only `romagram-full.apk` and `romagram-clone.apk`, not the module APK.
 
 ## Merge the Instagram APK
 
