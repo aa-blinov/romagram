@@ -47,29 +47,36 @@ Brand source assets live in `work/romagram_brand/` locally; committed copies use
 
 `--injectdex` is required. Without it Instagram switches to `MultiDexClassLoaderLight` and crashes with `VerifyError`.
 
-On devices with 16 KiB memory pages (Android 16/17 builds and newer flagship phones), the stock LSPatch 1.2 CLI produces an APK that crashes at launch because `liblspatch.so` is only 4 KiB-aligned inside the zip. Patch a copy of the CLI jar so it aligns native libraries and `assets/lspatch/origin.apk` to 16 KiB (4096-byte devices are unaffected):
+On devices with 16 KiB memory pages (Android 16/17 builds and newer flagship phones), the stock LSPatch 1.2 CLI produces an APK that crashes at launch because `liblspatch.so` is only 4 KiB-aligned inside the zip. Patch a copy of the CLI jar so it aligns native libraries and `assets/lspatch/origin.apk` to 16 KiB (4096-byte devices are unaffected), then sign the output with the project release keystore (kept privately outside the repository, e.g. `work/keystore/romagram-release.p12`, alias `romagram`):
 
 ```bash
 python3 scripts/lspatch-align-16k.py tools/lspatch.jar tools/lspatch-16k.jar
 
 java -Xmx4g -jar tools/lspatch-16k.jar work/instagram-459-romagram.apk \
-  -m app/build/outputs/apk/debug/app-debug.apk \
-  -l 2 --injectdex -f -o out
+  -m dist/romagram-module.apk \
+  -l 2 --injectdex -f \
+  -k work/keystore/romagram-release.p12 "$ROMAGRAM_KEYSTORE_PASSWORD" romagram "$ROMAGRAM_KEYSTORE_PASSWORD" \
+  -o out
 ```
 
-The patched APK is written to `out/instagram-459-romagram-487-lspatched.apk`. Verify the zip alignment before publishing:
+The patched APK is written to `out/instagram-459-romagram-487-lspatched.apk`. Never publish the keystore or its password. Back the keystore up: every future full build must use the same key or existing installs cannot update with `adb install -r`. The 16 KiB rebuild of v0.1.0 was the first build signed with this key; earlier full builds used LSPatch's bundled test key, so switching from those requires uninstalling the old app once.
+
+Verify the zip alignment and signer before publishing:
 
 ```bash
+JAVA_HOME="/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"
 "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 out/instagram-459-romagram-487-lspatched.apk
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs out/instagram-459-romagram-487-lspatched.apk
 ```
 
-The command must end with `Verification succesful` and show every `assets/lspatch/so/.../liblspatch.so` entry as `(OK)`.
+`zipalign` must end with `Verification succesful` and show every `assets/lspatch/so/.../liblspatch.so` entry as `(OK)`. `apksigner` must report signer `CN=Romagram Release`, not `CN=xiawanli`.
 
 ## Install and verify
 
 ### What to do with the old app
 
 - **Updating an existing Romagram-patched Instagram:** do not uninstall the old app. Install the new patched APK over it with `adb install -r out/instagram-459-romagram-487-lspatched.apk`. The update keeps the Instagram login session and app data. Do not run `adb uninstall` or clear app storage.
+- **Switching from an early full build signed with LSPatch's test key:** the release-key signature differs, so Android rejects an in-place update (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Uninstall the old Romagram build once, then install the release-key build; future builds signed with the same release key update normally with `adb install -r`.
 - **First install over stock Instagram:** Android will reject the patched APK because the signature differs from the store version. Remove stock Instagram once with `adb uninstall com.instagram.android`, then install the patched APK. Uninstalling erases local Instagram data and signs you out, so back up anything you need first.
 - **Old APK files:** after a successful update you can delete the old patched APK from your computer. Do not delete the installed app through `adb uninstall` just to update it, and do not try to install a patched build over stock Instagram without removing stock first.
 - **Module APK:** `romagram.apk` is the module only. Installing it directly on Android does nothing useful because it has no launcher activity; apply it during the LSPatch step above.
@@ -98,6 +105,6 @@ Preferences are stored inside Instagram's data directory at `/data/data/com.inst
 1. Run `python3 -m unittest discover -s tests -v`.
 2. Run the golden-repo house-style check.
 3. Build the module APK and confirm it is signed with the local debug certificate, not an official signature.
-4. Patch the branded host APK with the 16 KiB-aligned LSPatch jar and confirm `zipalign -c -P 16 -v 4` passes.
+4. Patch the branded host APK with the 16 KiB-aligned LSPatch jar, sign it with the Romagram release keystore (`CN=Romagram Release`), and confirm `zipalign -c -P 16 -v 4` passes.
 5. Create a GitHub release and upload `romagram.apk`; attach the full patched build as `romagram-full.apk` and publish a `.sha256` checksum file next to each APK.
 6. Update `CHANGELOG.md` before tagging.

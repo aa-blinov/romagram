@@ -8,11 +8,11 @@ Romagram is not affiliated with, endorsed by, sponsored by, or approved by Meta 
 
 ## Self-signed package
 
-The downloadable Romagram builds, including `romagram.apk` and `romagram-full.apk`, are self-signed community builds: the module uses the Android debug certificate and the full patched build uses LSPatch's bundled test key. They are not signed by Meta, Google Play, or any recognized store authority. Android and Google Play Protect may display a warning about an unknown developer, and some devices may require enabling installation from an unknown source or disabling Play Protect scanning for the install to complete.
+The downloadable Romagram builds, including `romagram.apk` and `romagram-full.apk`, are self-signed community builds: the module uses the Android debug certificate and the full patched build uses the project's own self-signed release key (`CN=Romagram Release`). They are not signed by Meta, Google Play, or any recognized store authority. Android and Google Play Protect may display a warning about an unknown developer, and some devices may require enabling installation from an unknown source or disabling Play Protect scanning for the install to complete.
 
 `romagram.apk` is only the module. It is not a standalone app and has no launcher activity, so it cannot be installed or opened on its own. It is also not the Instagram app: it must be injected into a patched copy of Instagram on your own device. When updating an existing patched build, install over it with `adb install -r` and do not uninstall it; uninstalling removes the app and its login data. Removing stock Instagram is only for the first switch to a patched build.
 
-`romagram-full.apk` is the complete patched build for Instagram 459.1.0.56.68 (arm64-v8a). Install it with `adb install -r` over an existing patched build, or remove stock Instagram first when switching from the store version.
+`romagram-full.apk` is the complete patched build for Instagram 459.1.0.56.68 (arm64-v8a). Install it with `adb install -r` over an existing patched build, or remove stock Instagram first when switching from the store version. Builds from before the release-key switch were signed with LSPatch's bundled test key and must be uninstalled once before installing the release-key build; later updates signed with the same release key install over the top and keep data.
 
 ## Patched builds
 

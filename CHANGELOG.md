@@ -11,10 +11,11 @@ All notable changes to romagram. Versions are ordered newest first.
 ### Changed
 
 - Rewrote the landing page in plain language and removed build-level details; the FAQ now keeps one answer open at a time.
+- Switched the full patched APK to the project release signing key (`CN=Romagram Release`) instead of LSPatch's bundled public test key; builds signed with the old test key need one uninstall before installing the release-signed APK.
 
 ### Fixed
 
-- Rebuilt the full patched APK with 16 KiB page alignment so `liblspatch.so` loads on 16 KiB-page Android devices instead of crashing at launch, keeping the branded host, embedded module and update-compatible signature.
+- Rebuilt the full patched APK with 16 KiB page alignment so `liblspatch.so` loads on 16 KiB-page Android devices instead of crashing at launch, keeping the branded host and embedded module.
 
 ## 0.1.0 — 2026-12-21
 

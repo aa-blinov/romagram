@@ -124,7 +124,7 @@ Known limitation: if a Story video comes from an old on-disk cache and is missin
 
 ## Disclaimer
 
-Romagram is an independent community project. It is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc., Instagram, or Google. Romagram APKs are self-signed with local developer/test certificates (the Android debug certificate for the module, LSPatch's test key for the full build), not an official Meta or Google Play signature, and Android or Play Protect may warn about an unknown developer. You can also supply your own legally obtained APK and patch it yourself. Modifying Instagram may violate its Terms of Service and can lead to account restrictions or a permanent ban. Use a secondary account and keep backups. The software is provided as-is under the MIT License without warranty. Read the full text in [docs/disclaimer.md](docs/disclaimer.md).
+Romagram is an independent community project. It is not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc., Instagram, or Google. Romagram APKs are self-signed with local developer/test certificates (the Android debug certificate for the module, the project's `CN=Romagram Release` key for the full build), not an official Meta or Google Play signature, and Android or Play Protect may warn about an unknown developer. You can also supply your own legally obtained APK and patch it yourself. Modifying Instagram may violate its Terms of Service and can lead to account restrictions or a permanent ban. Use a secondary account and keep backups. The software is provided as-is under the MIT License without warranty. Read the full text in [docs/disclaimer.md](docs/disclaimer.md).
 
 ## License
 

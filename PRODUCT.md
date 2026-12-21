@@ -34,7 +34,7 @@ A user downloads the published full patched APK, or downloads or builds `romagra
 - Identity: Romagram label, adaptive and legacy launcher icons, hidden top wordmark, unified in-app icons, localized settings dialog describing the entry as Mod settings / Настройки мода.
 - Other hooks: external browser redirect, clickable links in text views, swipe navigation lock.
 - Supported environment: Android 15 emulator testing, arm64-v8a, Instagram 459.1.0.56.68, LSPatch with `--injectdex`. Other versions are unsupported and may fail to hook.
-- Distributed APKs, including the module and full patched build, are self-signed with local developer/test certificates.
+- Distributed APKs, including the module and full patched build, are self-signed: the module uses the Android debug certificate and the full build uses the project's own `CN=Romagram Release` key.
 - Known limitation: Story videos missing from the network media index fall back to a recent-media chooser instead of direct download.
 
 ## Brand Commitments
