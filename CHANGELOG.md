@@ -4,6 +4,10 @@ All notable changes to romagram. Versions are ordered newest first.
 
 ## [0.2.2] — 2026-12-21
 
+### Changed
+
+- Landing page offers only the full app and clone build downloads; all module links and mentions were removed from the site, dictionaries and site tests.
+
 ### Fixed
 
 - Remove Ads default: the toggle shows enabled by default and the response pipeline now also defaults to enabled, so fresh installs filter ads without visiting settings first.
