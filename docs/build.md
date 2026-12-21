@@ -36,7 +36,7 @@ java -Xmx4g -jar APKEditor.jar m -i splits -o work/instagram-459-merged.apk
 The repository's identity work changes the host APK label and icon and hides the stock top wordmark. Do not skip this before building the full APK: the module carries the in-app settings dialog and download icon, while the launcher name, launcher icon and hidden top wordmark come from the branded host.
 
 1. Decode the merged APK with APKEditor in XML mode.
-2. Set the manifest application label to `Romagram` and replace the string resource `string_0x7f130009` with `Romagram`.
+2. Point the manifest application label to `@string/string_0x7f130009` and replace that string resource with `Romagram`. Do not set a literal `Romagram` label: a literal leaves `ApplicationInfo.labelRes` at 0, and Instagram's `WaitingForStringsActivity` crashes with `Resources$NotFoundException: String resource ID #0x0` on Android 17 when it calls `getString(labelRes)`.
 3. Replace `mipmap-*/icon.png` with the Romagram app icon at 48, 72, 96, 144 and 192 px and replace `mipmap-*/ig_launcher_background.png` / `ig_launcher_foreground.png` with the adaptive background and foreground at 108, 162, 216, 324 and 432 px. Remove the old monochrome reference from `mipmap-anydpi/icon.xml`.
 4. Replace both `drawable-mdpi/instagram_wordmark_ig_wordmark_r3_finalize_v1.webp` and `drawable-night-mdpi/...` with a 1x1 transparent WebP. Replace `drawable-mdpi/ig_logo.png` with the Romagram icon at 96 px.
 5. Rebuild with `java -Xmx4g -jar APKEditor.jar b -i decoded -o work/instagram-459-romagram.apk`.

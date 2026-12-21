@@ -17,7 +17,7 @@ All notable changes to romagram. Versions are ordered newest first.
 
 ### Fixed
 
-- Rebuilt the full patched APK with 16 KiB page alignment and LSPatch core `c4a701a` so `liblspatch.so` loads on 16 KiB-page devices and no longer crashes at launch on Android 17; the branded host, embedded module and release signature are unchanged.
+- Rebuilt the full patched APK with 16 KiB page alignment, LSPatch core `c4a701a` and a resource-backed application label so it no longer crashes at launch on Android 17 or 16 KiB-page devices; the branded host, embedded module and release signature are unchanged.
 
 ## 0.1.0 — 2026-12-21
 
