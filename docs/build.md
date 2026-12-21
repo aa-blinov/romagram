@@ -31,9 +31,9 @@ Merge the base APK with the `config.mdpi` split using APKEditor:
 java -Xmx4g -jar APKEditor.jar m -i splits -o work/instagram-459-merged.apk
 ```
 
-## Brand the host APK (optional)
+## Brand the host APK
 
-The repository's identity work changes the host APK label and icon and hides the stock top wordmark:
+The repository's identity work changes the host APK label and icon and hides the stock top wordmark. Do not skip this before building the full APK: the module carries the in-app settings dialog and download icon, while the launcher name, launcher icon and hidden top wordmark come from the branded host.
 
 1. Decode the merged APK with APKEditor in XML mode.
 2. Set the manifest application label to `Romagram` and replace the string resource `string_0x7f130009` with `Romagram`.
@@ -47,13 +47,23 @@ Brand source assets live in `work/romagram_brand/` locally; committed copies use
 
 `--injectdex` is required. Without it Instagram switches to `MultiDexClassLoaderLight` and crashes with `VerifyError`.
 
+On devices with 16 KiB memory pages (Android 16/17 builds and newer flagship phones), the stock LSPatch 1.2 CLI produces an APK that crashes at launch because `liblspatch.so` is only 4 KiB-aligned inside the zip. Patch a copy of the CLI jar so it aligns native libraries and `assets/lspatch/origin.apk` to 16 KiB (4096-byte devices are unaffected):
+
 ```bash
-java -Xmx4g -jar lspatch.jar work/instagram-459-romagram.apk \
+python3 scripts/lspatch-align-16k.py tools/lspatch.jar tools/lspatch-16k.jar
+
+java -Xmx4g -jar tools/lspatch-16k.jar work/instagram-459-romagram.apk \
   -m app/build/outputs/apk/debug/app-debug.apk \
   -l 2 --injectdex -f -o out
 ```
 
-The patched APK is written to `out/instagram-459-romagram-487-lspatched.apk`.
+The patched APK is written to `out/instagram-459-romagram-487-lspatched.apk`. Verify the zip alignment before publishing:
+
+```bash
+"$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 out/instagram-459-romagram-487-lspatched.apk
+```
+
+The command must end with `Verification succesful` and show every `assets/lspatch/so/.../liblspatch.so` entry as `(OK)`.
 
 ## Install and verify
 
@@ -88,5 +98,6 @@ Preferences are stored inside Instagram's data directory at `/data/data/com.inst
 1. Run `python3 -m unittest discover -s tests -v`.
 2. Run the golden-repo house-style check.
 3. Build the module APK and confirm it is signed with the local debug certificate, not an official signature.
-4. Create a GitHub release and upload `romagram.apk`; attach the full patched build as `romagram-full.apk` and publish a `.sha256` checksum file next to each APK.
-5. Update `CHANGELOG.md` before tagging.
+4. Patch the branded host APK with the 16 KiB-aligned LSPatch jar and confirm `zipalign -c -P 16 -v 4` passes.
+5. Create a GitHub release and upload `romagram.apk`; attach the full patched build as `romagram-full.apk` and publish a `.sha256` checksum file next to each APK.
+6. Update `CHANGELOG.md` before tagging.

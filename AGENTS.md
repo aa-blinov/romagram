@@ -39,6 +39,7 @@ Patching a host APK is intentionally manual and documented in `docs/build.md`; i
 ## Traps
 
 - **`--injectdex` is mandatory for LSPatch.** Without it Instagram switches to `MultiDexClassLoaderLight` and crashes with `VerifyError`. The module was built and tested against JingMatrix LSPatch with `-l 2 --injectdex`.
+- **The full patched APK must be 16 KiB page-aligned.** Stock LSPatch 1.2 aligns `assets/lspatch/so/*/liblspatch.so` and `assets/lspatch/origin.apk` to 4 KiB only; on 16 KiB page Android builds the dynamic loader rejects `liblspatch.so` and the app crashes at launch. Patch the CLI jar with `scripts/lspatch-align-16k.py` before patching and verify with `zipalign -c -P 16 -v 4`.
 - **Do not use `adb uninstall` to update a patched build.** Use `adb install -r` to preserve the logged-in Instagram session. Fresh installations need stock Instagram removed first.
 - **Telemetry responses are length-sensitive.** `X.04ol` response chunks must be dispatched as independent 0-based `ByteBuffer` instances. Reusing a sliced buffer with a non-zero position causes `FEED_NOT_LOADING` and JSON errors near byte 4099.
 - **Module resources are not merged into the host by LSPatch.** Runtime brand bitmaps are embedded as base64 in `BrandAssets.kt`. Host resources such as the launcher icon and wordmark are changed in the decoded host APK with APKEditor.

@@ -12,6 +12,10 @@ All notable changes to romagram. Versions are ordered newest first.
 
 - Rewrote the landing page in plain language and removed build-level details; the FAQ now keeps one answer open at a time.
 
+### Fixed
+
+- Rebuilt the full patched APK with 16 KiB page alignment so `liblspatch.so` loads on 16 KiB-page Android devices instead of crashing at launch, keeping the branded host, embedded module and update-compatible signature.
+
 ## 0.1.0 — 2026-12-21
 
 ### Added
