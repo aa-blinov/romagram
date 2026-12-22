@@ -2435,20 +2435,13 @@ html:not(.js) .steps-track path {
 }
 
 .footer-tagline {
-  margin: 16px 0 12px;
+  margin: 14px 0 0;
   color: #f6efe2;
   font-family: var(--display);
   font-size: 1.3rem;
   line-height: 1.2;
 }
 
-.footer-brand small {
-  display: block;
-  max-width: 44ch;
-  color: rgba(255, 253, 248, 0.62);
-  font-size: 0.75rem;
-  line-height: 1.6;
-}
 
 .footer-col h3 {
   margin-bottom: 14px;
