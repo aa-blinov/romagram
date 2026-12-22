@@ -50,7 +50,7 @@
   <header class="site-header" data-header>
     <nav class="nav-shell wrap" aria-label="Primary navigation">
       <a class="brand" href="#top" aria-label="Romagram home">
-        <img src="assets/app-icon.png" width="32" height="32" alt="">
+        <img src="assets/app-icon.png" width="32" height="32" decoding="async" alt="">
         <span>Romagram</span>
       </a>
       <div class="nav-links" id="nav-links" data-nav-links>
@@ -175,9 +175,13 @@
                 <span class="phone-btn phone-btn-vol" aria-hidden="true"></span>
                 <span class="phone-btn phone-btn-pwr" aria-hidden="true"></span>
                 <div class="phone-screen">
-                  <img class="phone-shot" src="assets/app-settings.png" width="720" height="1600" alt="Romagram settings dialog inside Instagram" data-i18n-alt="showcaseAlt">
-                  <div class="phone-shade" aria-hidden="true"></div>
-                  <div class="phone-focus" data-phone-focus aria-hidden="true"></div>
+                  <img class="phone-shot" src="assets/app-settings.png" width="720" height="1600" loading="lazy" decoding="async" alt="Romagram settings dialog inside Instagram" data-i18n-alt="showcaseAlt">
+                  <div class="phone-focus" data-phone-focus aria-hidden="true">
+                    <span class="phone-focus-band"></span>
+                    <span class="phone-focus-accent"></span>
+                    <span class="phone-focus-line phone-focus-top"></span>
+                    <span class="phone-focus-line phone-focus-bot"></span>
+                  </div>
                   <div class="phone-glare" aria-hidden="true"></div>
                 </div>
                 <span class="phone-camera" aria-hidden="true"></span>
@@ -394,10 +398,10 @@
                 </g>
                 <g transform="translate(82, 150)">
                   <rect width="156" height="24" rx="8" fill="#f3ede1"/>
-                  <rect class="id-selector-pill" x="3" y="3" width="48" height="18" rx="6" fill="#17271f"/>
-                  <text class="id-q-label id-q-1" x="27" y="15.5" text-anchor="middle" font-family="Onest, sans-serif" font-size="8.5" font-weight="700" fill="#fffdf8">480p</text>
-                  <text class="id-q-label id-q-2" x="78" y="15.5" text-anchor="middle" font-family="Onest, sans-serif" font-size="8.5" font-weight="700" fill="#17271f">720p</text>
-                  <text class="id-q-label id-q-3" x="129" y="15.5" text-anchor="middle" font-family="Onest, sans-serif" font-size="8.5" font-weight="700" fill="#17271f">1080p</text>
+                  <rect class="id-selector-pill" x="3" y="3" width="48" height="18" rx="6" fill="#c43d63" fill-opacity="0.14" stroke="#c43d63" stroke-width="1.2"/>
+                  <text class="id-q-label" x="27" y="15.5" text-anchor="middle" font-family="Onest, sans-serif" font-size="8.5" font-weight="700" fill="#17271f">480p</text>
+                  <text class="id-q-label" x="78" y="15.5" text-anchor="middle" font-family="Onest, sans-serif" font-size="8.5" font-weight="700" fill="#17271f">720p</text>
+                  <text class="id-q-label" x="129" y="15.5" text-anchor="middle" font-family="Onest, sans-serif" font-size="8.5" font-weight="700" fill="#17271f">1080p</text>
                 </g>
               </svg>
             </div>
@@ -410,7 +414,6 @@
     </section>
 
     <section class="love" id="love" aria-labelledby="love-title">
-      <div class="love-atmosphere" aria-hidden="true"></div>
       <div class="love-backdrop" aria-hidden="true">
         <svg class="backdrop-heart backdrop-heart-1" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
         <svg class="backdrop-heart backdrop-heart-2" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
@@ -568,7 +571,6 @@
     </section>
 
     <section class="closing" id="start">
-      <div class="closing-atmosphere" aria-hidden="true"></div>
       <div class="closing-hearts" aria-hidden="true">
         <svg class="closing-heart closing-heart-1" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
         <svg class="closing-heart closing-heart-2" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
@@ -604,7 +606,7 @@
     <div class="wrap footer-grid">
       <div class="footer-brand">
         <a class="brand" href="#top">
-          <img src="assets/app-icon.png" width="30" height="30" alt="">
+          <img src="assets/app-icon.png" width="30" height="30" loading="lazy" decoding="async" alt="">
           <span>Romagram</span>
         </a>
         <p class="footer-tagline" data-i18n="footerTagline">A quieter Instagram for Android.</p>

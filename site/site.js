@@ -382,58 +382,14 @@
     });
   }
 
-  function setUpNavSpy() {
-    var container = document.querySelector("[data-nav-links]");
-    var indicator = document.querySelector("[data-nav-indicator]");
-    var links = Array.prototype.slice.call(document.querySelectorAll("[data-nav-link]"));
-    if (!container || !indicator || !links.length) {
-      return;
-    }
-
-    var sections = links.map(function (link) {
-      var id = link.getAttribute("href").slice(1);
-      return { link: link, section: document.getElementById(id) };
-    }).filter(function (item) {
-      return Boolean(item.section);
-    });
-
-    function moveIndicator(activeLink) {
-      if (!activeLink || window.innerWidth <= 1040) {
-        indicator.style.opacity = "0";
-        return;
-      }
-      var cRect = container.getBoundingClientRect();
-      var lRect = activeLink.getBoundingClientRect();
-      indicator.style.width = lRect.width.toFixed(1) + "px";
-      indicator.style.transform = "translate3d(" + (lRect.left - cRect.left).toFixed(1) + "px, 0, 0)";
-      indicator.style.opacity = "1";
-    }
-
-    function updateActive() {
-      var scrollMid = (window.pageYOffset || document.documentElement.scrollTop || 0) + window.innerHeight * 0.34;
-      var active = null;
-      for (var i = 0; i < sections.length; i += 1) {
-        var el = sections[i].section;
-        if (el.offsetTop <= scrollMid) {
-          active = sections[i].link;
-        }
-      }
-      links.forEach(function (link) {
-        link.classList.toggle("is-active", link === active);
-      });
-      moveIndicator(active);
-    }
-
-    window.addEventListener("scroll", updateActive, { passive: true });
-    window.addEventListener("resize", updateActive, { passive: true });
-    setTimeout(updateActive, 120);
-  }
+  var scheduleLayoutMeasure = function () {};
 
   function setUpFaq() {
     var items = document.querySelectorAll(".faq-list details");
     Array.prototype.forEach.call(items, function (item) {
       item.addEventListener("toggle", function () {
         if (!item.open) {
+          scheduleLayoutMeasure();
           return;
         }
         Array.prototype.forEach.call(items, function (other) {
@@ -441,6 +397,7 @@
             other.open = false;
           }
         });
+        scheduleLayoutMeasure();
       });
     });
   }
@@ -468,18 +425,55 @@
     });
   }
 
-  function setUpMotion() {
+  function setUpViewportPlayState() {
+    var targets = document.querySelectorAll(".hero, .showcase-stage, .feature-card, .love, .closing");
+    if (!targets.length) {
+      return;
+    }
+    if (!("IntersectionObserver" in window) || prefersReduced.matches) {
+      Array.prototype.forEach.call(targets, function (el) {
+        el.classList.add("is-inview");
+      });
+      return;
+    }
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        entry.target.classList.toggle("is-inview", entry.isIntersecting);
+      });
+    }, { threshold: 0.01, rootMargin: "80px 0px 80px 0px" });
+    Array.prototype.forEach.call(targets, function (el) {
+      observer.observe(el);
+    });
+  }
+
+  function setUpScrollEngine() {
     var root = document.documentElement;
     var header = document.querySelector("[data-header]");
     var hero = document.querySelector("[data-hero]");
     var progress = document.querySelector(".page-progress span");
-    var ticking = false;
+    var navContainer = document.querySelector("[data-nav-links]");
+    var indicator = document.querySelector("[data-nav-indicator]");
+    var navLinks = Array.prototype.slice.call(document.querySelectorAll("[data-nav-link]"));
 
-    var targetPx = 0;
-    var targetPy = 0;
-    var currentPx = 0;
-    var currentPy = 0;
-    var lerpFrame = 0;
+    var sections = navLinks.map(function (link) {
+      var id = link.getAttribute("href").slice(1);
+      return { link: link, section: document.getElementById(id), top: 0, left: 0, width: 0 };
+    }).filter(function (item) {
+      return Boolean(item.section);
+    });
+
+    // Cached layout geometry to avoid forced reflows during scroll
+    var docRange = 1;
+    var heroRange = 720;
+    var winH = window.innerHeight || 800;
+    var isDesktopHero = true;
+    var isDesktopNav = true;
+
+    var lastScrolled = null;
+    var lastHeroProgress = null;
+    var lastActiveNav = -2;
+    var ticking = false;
+    var measureTimer = 0;
 
     function clamp(value, min, max) {
       return Math.min(max === undefined ? 1 : max, Math.max(min === undefined ? 0 : min, value));
@@ -494,19 +488,93 @@
       }, 1700);
     }
 
+    function measureLayout() {
+      winH = window.innerHeight || 800;
+      var winW = window.innerWidth || 1280;
+      isDesktopHero = winW > 680;
+      isDesktopNav = winW > 1040;
+      docRange = Math.max(1, root.scrollHeight - winH);
+      heroRange = Math.min(720, winH * 0.9) || 720;
+
+      if (!isDesktopHero && hero && lastHeroProgress !== 0) {
+        hero.style.removeProperty("--hero-progress");
+        hero.style.removeProperty("--hero-px");
+        hero.style.removeProperty("--hero-py");
+        lastHeroProgress = 0;
+      }
+
+      if (isDesktopNav && navContainer && indicator) {
+        var cRect = navContainer.getBoundingClientRect();
+        var currentY = window.pageYOffset || root.scrollTop || 0;
+        sections.forEach(function (item) {
+          var lRect = item.link.getBoundingClientRect();
+          item.top = item.section.getBoundingClientRect().top + currentY;
+          item.left = lRect.left - cRect.left;
+          item.width = lRect.width;
+        });
+      } else if (indicator) {
+        indicator.style.opacity = "0";
+      }
+
+      lastActiveNav = -2;
+      renderScroll();
+    }
+
+    scheduleLayoutMeasure = function () {
+      if (measureTimer) {
+        window.clearTimeout(measureTimer);
+      }
+      measureTimer = window.setTimeout(function () {
+        measureTimer = 0;
+        measureLayout();
+      }, 80);
+    };
+
     function renderScroll() {
       var y = window.pageYOffset || root.scrollTop || 0;
-      var docRange = Math.max(1, root.scrollHeight - window.innerHeight);
-      var heroRange = Math.min(720, window.innerHeight * 0.9) || 720;
-      var heroProgress = prefersReduced.matches ? 0 : clamp(y / heroRange);
 
-      root.style.setProperty("--hero-progress", heroProgress.toFixed(4));
       if (progress) {
         progress.style.transform = "scaleX(" + clamp(y / docRange).toFixed(4) + ")";
       }
-      if (header) {
-        header.classList.toggle("is-scrolled", y > 24);
+
+      var scrolled = y > 24;
+      if (header && scrolled !== lastScrolled) {
+        header.classList.toggle("is-scrolled", scrolled);
+        lastScrolled = scrolled;
       }
+
+      if (hero && isDesktopHero && !prefersReduced.matches) {
+        var hp = clamp(y / heroRange).toFixed(4);
+        if (hp !== lastHeroProgress) {
+          hero.style.setProperty("--hero-progress", hp);
+          lastHeroProgress = hp;
+        }
+      }
+
+      if (isDesktopNav && indicator && sections.length) {
+        var scrollMid = y + winH * 0.34;
+        var activeIdx = -1;
+        for (var i = 0; i < sections.length; i += 1) {
+          if (sections[i].top <= scrollMid) {
+            activeIdx = i;
+          }
+        }
+        if (activeIdx !== lastActiveNav) {
+          sections.forEach(function (item, idx) {
+            item.link.classList.toggle("is-active", idx === activeIdx);
+          });
+          if (activeIdx >= 0) {
+            var activeItem = sections[activeIdx];
+            indicator.style.width = activeItem.width.toFixed(1) + "px";
+            indicator.style.transform = "translate3d(" + activeItem.left.toFixed(1) + "px, 0, 0)";
+            indicator.style.opacity = "1";
+          } else {
+            indicator.style.opacity = "0";
+          }
+          lastActiveNav = activeIdx;
+        }
+      }
+
       ticking = false;
     }
 
@@ -517,11 +585,18 @@
       }
     }
 
+    // Pointer parallax scoped strictly to .hero on fine-pointer desktops
+    var targetPx = 0;
+    var targetPy = 0;
+    var currentPx = 0;
+    var currentPy = 0;
+    var lerpFrame = 0;
+
     function animatePointer() {
       currentPx += (targetPx - currentPx) * 0.08;
       currentPy += (targetPy - currentPy) * 0.08;
-      root.style.setProperty("--hero-px", currentPx.toFixed(4));
-      root.style.setProperty("--hero-py", currentPy.toFixed(4));
+      hero.style.setProperty("--hero-px", currentPx.toFixed(4));
+      hero.style.setProperty("--hero-py", currentPy.toFixed(4));
       if (Math.abs(targetPx - currentPx) > 0.002 || Math.abs(targetPy - currentPy) > 0.002) {
         lerpFrame = window.requestAnimationFrame(animatePointer);
       } else {
@@ -530,16 +605,27 @@
     }
 
     if (hero && finePointer.matches && !prefersReduced.matches) {
+      var heroRect = null;
+      hero.addEventListener("pointerenter", function () {
+        heroRect = hero.getBoundingClientRect();
+      }, { passive: true });
+
       hero.addEventListener("pointermove", function (event) {
-        var rect = hero.getBoundingClientRect();
-        targetPx = clamp(((event.clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
-        targetPy = clamp(((event.clientY - rect.top) / rect.height - 0.5) * 2, -1, 1);
+        if (!isDesktopHero) {
+          return;
+        }
+        if (!heroRect) {
+          heroRect = hero.getBoundingClientRect();
+        }
+        targetPx = clamp(((event.clientX - heroRect.left) / heroRect.width - 0.5) * 2, -1, 1);
+        targetPy = clamp(((event.clientY - heroRect.top) / heroRect.height - 0.5) * 2, -1, 1);
         if (!lerpFrame) {
           lerpFrame = window.requestAnimationFrame(animatePointer);
         }
       }, { passive: true });
 
       hero.addEventListener("pointerleave", function () {
+        heroRect = null;
         targetPx = 0;
         targetPy = 0;
         if (!lerpFrame) {
@@ -549,11 +635,12 @@
     }
 
     window.addEventListener("scroll", requestRender, { passive: true });
-    window.addEventListener("resize", requestRender, { passive: true });
+    window.addEventListener("resize", scheduleLayoutMeasure, { passive: true });
+    window.addEventListener("load", measureLayout);
     if (prefersReduced.addEventListener) {
-      prefersReduced.addEventListener("change", requestRender);
+      prefersReduced.addEventListener("change", measureLayout);
     }
-    renderScroll();
+    measureLayout();
   }
 
   function setUpShowcase() {
@@ -584,8 +671,11 @@
         tab.setAttribute("aria-selected", String(active));
       });
       var selected = tabs[activeIndex];
-      focusBox.style.top = selected.getAttribute("data-focus-top") || "23.4%";
-      focusBox.style.height = selected.getAttribute("data-focus-height") || "22.8%";
+      var topPct = parseFloat(selected.getAttribute("data-focus-top") || "23.4");
+      var heightPct = parseFloat(selected.getAttribute("data-focus-height") || "22.8");
+      focusBox.style.setProperty("--focus-y", topPct.toFixed(1) + "%");
+      focusBox.style.setProperty("--focus-scale", (heightPct / 100).toFixed(4));
+      focusBox.style.setProperty("--focus-end", (topPct + heightPct).toFixed(2) + "%");
     }
 
     tabs.forEach(function (tab, i) {
@@ -626,12 +716,19 @@
       }
     }
 
-    // Cursor-tracked 3D tilt and specular glare on fine-pointer desktops
+    // Cursor-tracked 3D tilt and specular glare on fine-pointer desktops only
     if (stage && phone && finePointer.matches && !prefersReduced.matches) {
+      var stageRect = null;
+      stage.addEventListener("pointerenter", function () {
+        stageRect = stage.getBoundingClientRect();
+      }, { passive: true });
+
       stage.addEventListener("pointermove", function (event) {
-        var rect = stage.getBoundingClientRect();
-        var nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
-        var ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+        if (!stageRect) {
+          stageRect = stage.getBoundingClientRect();
+        }
+        var nx = ((event.clientX - stageRect.left) / stageRect.width - 0.5) * 2;
+        var ny = ((event.clientY - stageRect.top) / stageRect.height - 0.5) * 2;
         phone.style.setProperty("--tilt-x", (nx * 7.5).toFixed(2));
         phone.style.setProperty("--tilt-y", (ny * -6.5).toFixed(2));
         phone.style.setProperty("--glare-x", ((nx * 0.5 + 0.5) * 100).toFixed(1) + "%");
@@ -639,6 +736,7 @@
       }, { passive: true });
 
       stage.addEventListener("pointerleave", function () {
+        stageRect = null;
         phone.style.setProperty("--tilt-x", "0");
         phone.style.setProperty("--tilt-y", "0");
       });
@@ -721,10 +819,10 @@
   function init() {
     setUpLanguage();
     setUpNav();
-    setUpNavSpy();
     setUpFaq();
     setUpReveal();
-    setUpMotion();
+    setUpViewportPlayState();
+    setUpScrollEngine();
     setUpShowcase();
     setUpMagnetic();
     setUpWaxSeal();

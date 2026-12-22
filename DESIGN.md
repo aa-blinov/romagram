@@ -307,7 +307,7 @@ The landing page is an editorial product story built on the MIT-licensed Aster l
 
 Key characteristics:
 
-- Warm paper surfaces (`#f6efe2`, `#efe7d8`, `#fffdf8`) with subtle inline SVG grain, forest ink, rose-coral actions and a wine-dark love-letter interlude.
+- Warm paper surfaces (`#f6efe2`, `#efe7d8`, `#fffdf8`) forest ink, rose-coral actions and a wine-dark love-letter interlude.
 - Iowan Old Style / Palatino / Georgia editorial serif for display headings with italic coral emphasis; Onest variable sans for UI and body copy.
 - A real settings screenshot sits inside a 3D-tilting phone bezel on a blush Control Room stage with interactive tabs gliding a spotlight frame to each toggle group; feature cards use pastel tinted panels with bespoke animated inline SVG UI vignettes.
 - Choreographed motion: hero masked line reveals, multiplane scroll and pointer parallax, scroll-spy nav indicator, magnetic button sheen, interactive wax-seal pulse burst, SVG vignette cycles and FAQ transitions, all disabled under `prefers-reduced-motion`.
@@ -360,7 +360,7 @@ The page uses a 1180px maximum wrapper with 24px inline gutters (30px total widt
 
 ## Elevation & Depth
 
-Depth comes from paper cards and offset shadows (`--shadow-sm`, `--shadow-md`, `--shadow-lg`): the phone showcase carries a deep rose-tinted drop shadow with cursor-tracked 3D tilt and glare, the spotlight frame dims surrounding toggles cleanly, and the love letter floats over a warm wine candlelight radial atmosphere with an inset double frame and subtle inline SVG paper grain. The closing horizon image sits at low opacity behind the call to action. No blurred glass panels or dot grids are used.
+Depth comes from paper cards and offset shadows (`--shadow-sm`, `--shadow-md`, `--shadow-lg`): the phone showcase carries a deep rose-tinted drop shadow with cursor-tracked 3D tilt and glare, a GPU-composited coral spotlight band glides smoothly over the toggles, and the love letter floats over a warm wine candlelight radial atmosphere with an inset double frame. The closing horizon image sits at low opacity behind the call to action. No blurred glass panels or dot grids are used.
 
 ## Shapes
 
@@ -379,7 +379,7 @@ Buttons use 13px corners (11px for small, hairline dividers for the editorial ey
 
 - **Showcase:** rounded paper shell split into a blush 3D-tilting phone stage with a gliding row spotlight, and an editorial Control Room panel with four interactive tab selectors and a path breadcrumb.
 - **Feature cards:** tinted 226px panel with bespoke animated inline SVG UI vignettes over a small bold sans title, serif headline and soft body copy.
-- **Love letter:** wine-dark candlelight backdrop with grain texture, whisper-soft backdrop hearts, cream stationery card with interactive wax-seal pulse button, postal stamp, hairline dedication ribbon, P.S. and italic signature.
+- **Love letter:** wine-dark candlelight backdrop, whisper-soft backdrop hearts, cream stationery card with interactive wax-seal pulse button, postal stamp, hairline dedication ribbon, P.S. and italic signature.
 - **Steps:** paper cards linked on desktop by an animated SVG dashed connector line, with large italic serif numerals, tinted icon tiles, display titles and text download links.
 - **Disclaimer:** paper card with amber warning tile and a two-column heading/body layout; required English phrases remain verbatim in the HTML.
 - **FAQ:** serif summaries with a CSS-drawn plus/minus control and slide transition; native `<details name="faq">` plus JS keeps one item open at a time.
