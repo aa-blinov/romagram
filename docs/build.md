@@ -2,7 +2,7 @@
 
 Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has three artifacts: the Romagram module APK produced from this repository, a full patched Instagram APK with package `com.instagram.android` (`romagram-full.apk`), and a clone patched APK with package `com.romagram.clone` and label `Romagram Clone` (`romagram-clone.apk`). All three can be published as release assets alongside `romagram.apk` and per-file `.sha256` checksums.
 
-`romagram.apk` is only the Romagram module (package `dev.romagram.mod`, version 0.2.4, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. It becomes usable only after LSPatch injects it into your own Instagram APK or a clone host.
+`romagram.apk` is only the Romagram module (package `dev.romagram.mod`, version 0.2.5, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. It becomes usable only after LSPatch injects it into your own Instagram APK or a clone host.
 
 ## Requirements
 

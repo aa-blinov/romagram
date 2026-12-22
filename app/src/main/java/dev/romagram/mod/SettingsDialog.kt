@@ -151,6 +151,16 @@ object SettingsDialog {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ))
+            addView(TextView(activity).apply {
+                text = "v" + BuildConfig.VERSION_NAME
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextColor(if (night) Color.rgb(196, 196, 196) else Color.rgb(110, 110, 110))
+                setPadding(dp(activity, 4), 0, dp(activity, 4), dp(activity, 4))
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
         }
         val titleBox = FrameLayout(activity).apply {
             addView(titleColumn, FrameLayout.LayoutParams(
@@ -174,6 +184,8 @@ object SettingsDialog {
 
     private fun showDiagnostics(activity: Activity, onRescan: () -> Unit) {
         val sb = StringBuilder()
+        sb.append("Romagram ").append(BuildConfig.VERSION_NAME)
+            .append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
         sb.append("Package: ").append(activity.packageName).append('\n')
         sb.append("Feed quality: ")
             .append(FeedQuality.fromKey(RomagramPrefs.getFeedQuality()).title).append('\n')

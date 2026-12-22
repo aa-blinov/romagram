@@ -2,6 +2,16 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.2.5] — 2026-12-22
+
+### Added
+
+- Romagram version is now visible in the custom settings dialog header (`v0.2.5`) and in Diagnostics (`Romagram 0.2.5 (7)`), read from the module's generated `BuildConfig`, so users can confirm which embedded module version is active without inspecting the APK.
+
+### Verified
+
+- 19 module JVM tests, 22 site/repository tests and house-style check pass. Android 15 emulator upgrades of both full and clone builds show `v0.2.5` in the settings dialog header and `Romagram 0.2.5 (7)` in Diagnostics; telemetry blocking, ad filtering and settings persistence remain intact.
+
 ## [0.2.4] — 2026-12-22
 
 ### Changed — UI smoothness and reactive overhead removal
