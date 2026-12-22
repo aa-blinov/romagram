@@ -364,7 +364,7 @@ Depth comes from paper cards and offset shadows (`--shadow-sm`, `--shadow-md`, `
 
 ## Shapes
 
-Buttons use 13px corners (11px for small, hairline dividers for the editorial eyebrow and spec strip); cards and steps use 22-32px corners; the phone bezel uses a 38px outer radius and 30px screen radius. The love note uses a 26px rounded stationery card with an inner 17px double frame and a hairline ribbon for the dedication phrases. Hearts are filled SVG shapes from a single inline sprite, and the stamp uses a dashed postal border.
+Buttons use 13px corners (11px for small, hairline dividers for the editorial eyebrow); cards and steps use 22-32px corners; the phone bezel uses a 38px outer radius and 30px screen radius. The love note uses a 26px rounded stationery card with an inner 17px double frame and a hairline ribbon for the dedication phrases. Hearts are filled SVG shapes from a single inline sprite, and the stamp uses a dashed postal border.
 
 ## Components
 

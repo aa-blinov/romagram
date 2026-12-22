@@ -118,12 +118,8 @@
         <img class="hero-layer hero-layer-horizon" fetchpriority="high" decoding="async" src="assets/hero-horizon.webp" width="2172" height="724" alt="">
         <img class="hero-layer hero-layer-midground" fetchpriority="high" decoding="async" src="assets/hero-midground.webp" width="2172" height="724" alt="">
         <img class="hero-layer hero-layer-foreground" fetchpriority="high" decoding="async" src="assets/hero-foreground.webp" width="2172" height="724" alt="">
-        <div class="hero-proof-scrim"></div>
       </div>
 
-      <div class="hero-proof wrap">
-        <p class="hero-facts" data-i18n="heroFacts">Open source under MIT · No root required · Made for Roma</p>
-      </div>
     </section>
 
     <section class="promise">
@@ -135,26 +131,6 @@
           <span class="line-mask"><em class="line-inner" data-i18n="promiseLine2">And a letter tucked inside.</em></span>
         </h2>
         <p class="promise-sub" data-i18n="promiseNote">Built by hand for one person, kept open for anyone who prefers a calmer phone.</p>
-      </div>
-      <div class="wrap" data-reveal>
-        <dl class="spec-strip">
-          <div class="spec-item">
-            <dt data-i18n="specTargetLabel">Base build</dt>
-            <dd data-i18n="specTargetVal">Instagram 459.1</dd>
-          </div>
-          <div class="spec-item">
-            <dt data-i18n="specInstallLabel">Setup</dt>
-            <dd data-i18n="specInstallVal">No root required</dd>
-          </div>
-          <div class="spec-item">
-            <dt data-i18n="specQualityLabel">Feed quality</dt>
-            <dd data-i18n="specQualityVal">480p to 1080p</dd>
-          </div>
-          <div class="spec-item">
-            <dt data-i18n="specSourceLabel">License</dt>
-            <dd data-i18n="specSourceVal">MIT open source</dd>
-          </div>
-        </dl>
       </div>
     </section>
 
@@ -207,7 +183,7 @@
                 <span class="tab-index" aria-hidden="true">02</span>
                 <span class="tab-body">
                   <strong data-i18n="tabAnalyticsTitle">Disable analytics</strong>
-                  <span data-i18n="tabAnalyticsDesc">Telemetry, logging and crash pings on by default</span>
+                  <span data-i18n="tabAnalyticsDesc">Analytics and crash reports off by default</span>
                 </span>
                 <svg class="tab-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-right"/></svg>
               </button>
@@ -349,7 +325,7 @@
             </div>
             <h3 data-i18n="featTelemetryTitle">Less tracking</h3>
             <p class="feature-head" data-i18n="featTelemetryHead">Analytics stopped before leaving the device.</p>
-            <p data-i18n="featTelemetryText">Telemetry endpoints, MQTT logging and early crash pings are redirected locally or skipped right from cold start.</p>
+            <p data-i18n="featTelemetryText">Analytics, background trackers and crash reports are blocked before they leave your phone.</p>
           </article>
 
           <article class="feature-card" data-reveal style="--stagger: 4">
@@ -495,7 +471,7 @@
                 <span class="step-icon step-icon-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="15.5" r="4"/><path d="m11.5 12.5 7-7M15.5 8.5l2 2M18.5 5.5l2 2"/></svg></span>
               </div>
               <h3 data-i18n="step3Title">Sign in</h3>
-              <p data-i18n="step3Text">Open the app, sign in, and find Romagram under Settings and activity. Any changed setting restarts the task cleanly when you close the dialog.</p>
+              <p data-i18n="step3Text">Open the app, sign in, and find Romagram under Settings and activity. Any changed setting restarts the app automatically when you close the dialog.</p>
             </article>
           </div>
         </div>
@@ -556,11 +532,11 @@
           </details>
           <details name="faq">
             <summary><span data-i18n="faq7Q">Do settings apply right away?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq7A">No. Closing the Romagram dialog after changing a toggle or feed quality restarts the Instagram task automatically so hooks reload with the new values. Leaving values unchanged keeps the app open.</p></div>
+            <div class="faq-body"><p data-i18n="faq7A">No. Closing the Romagram dialog after changing a toggle or feed quality restarts Instagram automatically so the new options take effect. Leaving values unchanged keeps the app open.</p></div>
           </details>
           <details name="faq">
             <summary><span data-i18n="faq8Q">What is the clone build?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq8A">romagram-clone.apk is the same patched app under package com.romagram.clone with label Romagram Clone. Separate provider authorities and permissions allow side-by-side installation; the same account-risk warnings apply.</p></div>
+            <div class="faq-body"><p data-i18n="faq8A">romagram-clone.apk is the same patched app under package com.romagram.clone with the name Romagram Clone, so it can live alongside stock Instagram. The same account-risk warnings apply.</p></div>
           </details>
           <details name="faq">
             <summary><span data-i18n="faq9Q">Who is Roma?</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -596,7 +572,6 @@
             <svg class="btn-icon btn-icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg>
           </a>
         </div>
-        <small class="closing-note" data-i18n="bandNote">Tested on Android 15 and 17 · Open source under MIT</small>
       </div>
       <img class="closing-horizon" src="assets/hero-horizon.webp" loading="lazy" decoding="async" width="2172" height="724" alt="" aria-hidden="true">
     </section>

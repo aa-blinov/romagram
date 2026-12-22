@@ -836,33 +836,6 @@ p {
     scale(1.02);
 }
 
-.hero-proof-scrim {
-  position: absolute;
-  z-index: 9;
-  inset: auto 0 0;
-  height: 150px;
-  background: linear-gradient(180deg, transparent, rgba(10, 21, 14, 0.84));
-}
-
-.hero-proof {
-  position: absolute;
-  z-index: 15;
-  left: 0;
-  right: 0;
-  bottom: 18px;
-  display: flex;
-  justify-content: center;
-}
-
-.hero-facts {
-  color: rgba(255, 253, 248, 0.94);
-  font-size: 0.78rem;
-  font-weight: 560;
-  line-height: 1.4;
-  letter-spacing: 0.04em;
-  text-align: center;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.36);
-}
 
 /* Choreographed initial hero entrance (gated under .js so no-JS always sees content) */
 .js .hero-eyebrow .eyebrow-rule {
@@ -962,7 +935,7 @@ p {
 
 /* Promise / Manifesto & Spec Strip */
 .promise {
-  padding-block: clamp(78px, 8vw, 112px) clamp(56px, 6vw, 84px);
+  padding-block: clamp(78px, 8vw, 112px);
   border-bottom: 1px solid rgba(23, 39, 31, 0.08);
   background: var(--canvas);
 }
@@ -1018,40 +991,6 @@ html:not(.js) .ornament-rule span {
   line-height: 1.6;
 }
 
-.spec-strip {
-  margin: clamp(44px, 5vw, 62px) auto 0;
-  padding: 26px 0 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-}
-
-.spec-item {
-  padding: 6px 22px;
-  text-align: center;
-}
-
-.spec-item + .spec-item {
-  border-left: 1px solid var(--line);
-}
-
-.spec-item dt {
-  color: var(--ink-soft);
-  font-size: 0.72rem;
-  font-weight: 680;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-
-.spec-item dd {
-  margin-top: 6px;
-  color: var(--forest);
-  font-family: var(--display);
-  font-size: 1.38rem;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
 
 /* Features & Interactive Control Room Showcase */
 .features {
@@ -2458,13 +2397,6 @@ html:not(.js) .steps-track path {
   gap: 12px;
 }
 
-.closing-note {
-  display: block;
-  margin-top: 20px;
-  color: rgba(255, 253, 248, 0.64);
-  font-size: 0.76rem;
-  line-height: 1.5;
-}
 
 .closing-horizon {
   position: absolute;
@@ -2870,14 +2802,6 @@ html:not(.js) .steps-track path {
     padding: 38px 34px 44px;
   }
 
-  .spec-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 0;
-  }
-
-  .spec-item:nth-child(3) {
-    border-left: 0;
-  }
 
   .feature-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3167,26 +3091,6 @@ html:not(.js) .steps-track path {
     display: none;
   }
 
-  .hero-proof {
-    bottom: 12px;
-  }
-
-  .hero-facts {
-    font-size: 0.68rem;
-    letter-spacing: 0.02em;
-  }
-
-  .spec-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .spec-item {
-    padding: 4px 12px;
-  }
-
-  .spec-item dd {
-    font-size: 1.18rem;
-  }
 
   .showcase-shell {
     margin-top: 36px;
