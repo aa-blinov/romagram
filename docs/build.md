@@ -2,7 +2,7 @@
 
 Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has three artifacts: the Romagram module APK produced from this repository, a full patched Instagram APK with package `com.instagram.android` (`romagram-full.apk`), and a clone patched APK with package `com.romagram.clone` and label `Romagram Clone` (`romagram-clone.apk`). All three can be published as release assets alongside `romagram.apk` and per-file `.sha256` checksums.
 
-`romagram.apk` is only the Romagram module (package `dev.romagram.mod`, version 0.2.0, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. It becomes usable only after LSPatch injects it into your own Instagram APK or a clone host.
+`romagram.apk` is only the Romagram module (package `dev.romagram.mod`, version 0.2.3, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. It becomes usable only after LSPatch injects it into your own Instagram APK or a clone host.
 
 ## Requirements
 
@@ -114,7 +114,7 @@ Open Instagram, sign in, then go to Settings and activity and tap Romagram. The 
 adb shell am broadcast -a dev.romagram.mod.OPEN_SETTINGS -p com.instagram.android
 ```
 
-Preferences are stored inside Instagram's data directory at `/data/data/com.instagram.android/shared_prefs/romagram_prefs.xml` (or `/data/data/com.romagram.clone/shared_prefs/romagram_prefs.xml` for the clone build) and are readable on an emulator or with root. Closing the Romagram settings dialog after changing a toggle or feed quality clears and recreates the Instagram task so the UI reloads; hooks read the new values from SharedPreferences on launch. Killing the process and relaunching through an alarm is blocked by Android 15/17 background activity launch rules, so the restart happens in place.
+Preferences are stored inside Instagram's data directory at `/data/data/com.instagram.android/shared_prefs/romagram_prefs.xml` (or `/data/data/com.romagram.clone/shared_prefs/romagram_prefs.xml` for the clone build) and are readable on an emulator or with root. Closing the Romagram settings dialog after changing a toggle or feed quality updates the in-memory snapshot and clears and recreates the Instagram task so the UI reloads; hooks read the new snapshot values on launch without per-call SharedPreferences IO. Killing the process and relaunching through an alarm is blocked by Android 15/17 background activity launch rules, so the restart happens in place.
 
 ## Release checklist
 

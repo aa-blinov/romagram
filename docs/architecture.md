@@ -9,7 +9,8 @@ Romagram is one Xposed module injected into the Instagram process, plus a static
 | `app/.../RomagramHook.kt` | Entry point for every Xposed hook: activity lifecycle, Instagram feature hooks, bounded Tigon response pipeline and telemetry blocking, media indexing/downloads, native menu injection, upload quality, settings restart and host branding |
 | `app/.../FeedQuality.kt` | Feed post quality levels and pure JSON rewriter for `image_versions2.candidates` and `video_versions` |
 | `app/.../Bounds.kt` | `BoundedIdentitySet` identity-keyed guard set with a hard size cap |
-| `app/.../RomagramPrefs.kt` | Toggle keys, defaults, metadata and SharedPreferences access inside Instagram's data directory |
+| `app/.../RomagramPrefs.kt` | Toggle keys, defaults, metadata, hot-path in-memory preference snapshot and SharedPreferences access inside Instagram's data directory |
+| `app/.../HotPathRules.kt` | Pure unit-tested prefilters for telemetry URLs and response JSON markers used on hot hook paths |
 | `app/.../SettingsDialog.kt` | Native Android AlertDialog with the Romagram wordmark header, toggles, feed quality selector, diagnostics and MobileConfig viewer; restarts the app when values changed |
 | `app/.../BrandAssets.kt` | Base64-embedded PNG bitmaps for in-app logos and download icons because LSPatch `--injectdex` does not merge module resources into the host |
 | `app/.../DexTargets.kt` | DexKit diagnostics helpers used to locate obfuscated classes and report scan results |
@@ -48,7 +49,7 @@ runtime inside Instagram process:
 
    Settings dialog (on dismiss, if any toggle or quality changed):
      └─ clear and recreate the Instagram task (same process)
-          └─ UI reloads; every hook re-reads romagram_prefs.xml on each call
+          └─ UI reloads; settings writes refresh the in-memory preferences snapshot before the task restarts
 
    Instagram upload pipeline:
      X.0BW4.A00 → forced true
@@ -71,7 +72,11 @@ A sliced buffer whose `position` is non-zero breaks listeners that read `ByteBuf
 
 ### Feed quality and response buffering are bounded
 
-`FeedQualityPatcher` walks content JSON and keeps the largest image/video candidate whose short edge fits the selected tier (`saver` 480, `balanced` 720, `high` 1080), falling back to the smallest candidate if all are larger; `auto` skips the walk. Rewritten bodies keep their original byte length through `ResponsePadding`, which inserts padding spaces before trailing newlines so no blank JSON line is created. `responseBuffers` is capped by count, total bytes, per-body bytes and stale age. Expiry uses the last chunk time (`lastActivityAt`) so an active slow response is not evicted mid-body; stale evictions are marked pass-through so a resumed dispatcher cannot start a partial rewrite. `indexMediaAsync` runs on its own `ThreadPoolExecutor` with a 4-item queue and `DiscardOldestPolicy`, and deduplicates the two dispatcher copies of one response by request object (`X.04fl`). SharedPreferences are loaded in the before-hook of `InstagramAppShell.onCreate`, ahead of startup telemetry.
+`FeedQualityPatcher` walks content JSON and keeps the largest image/video candidate whose short edge fits the selected tier (`saver` 480, `balanced` 720, `high` 1080), falling back to the smallest candidate if all are larger; `auto` skips the walk. Rewritten bodies keep their original byte length through `ResponsePadding`, which inserts padding spaces before trailing newlines so no blank JSON line is created. `responseBuffers` is capped by count, total bytes, per-body bytes and stale age. Expiry uses the last chunk time (`lastActivityAt`) so an active slow response is not evicted mid-body; stale evictions are marked pass-through so a resumed dispatcher cannot start a partial rewrite. `indexMediaAsync` runs on its own `ThreadPoolExecutor` with a 4-item queue and `DiscardOldestPolicy`, and deduplicates the two dispatcher copies of one response by request object (`X.04fl`). SharedPreferences are loaded in the before-hook of `InstagramAppShell.onCreate`, ahead of startup telemetry, and cached in an immutable in-memory snapshot refreshed on every settings write.
+
+### Hot paths avoid per-chunk reflection and parsing
+
+`X.04ol.A09` receives many 4 KiB chunks per response; resolving the `X.04fl` URL, endpoint kind and preferences on every chunk was wasted CPU. `responsePlans` caches a resolved plan per dispatcher owner, so no-op responses leave after a map lookup and chunk bytes are copied straight from the ByteBuffer backing array into the response buffer. For ads/feed-quality rewrites, `ResponseRewriteRules` checks for relevant JSON markers first: timeline/clips/explore bodies without ad markers and bodies without `image_versions*`/`video_versions` skip `JSONObject` parsing and serialization entirely, while tray/reels streams keep the full parse because they also drop userless or filtered reel entries. Twin dispatchers sharing one `X.04fl` reuse the transformed bytes through a bounded identity cache (4 entries / 8 MB / 20 s), and re-dispatched chunks invoke a cached `Method` instead of looking up the overload for every chunk. `TelemetryUrlMatcher` rejects normal API/media URLs with case-insensitive hints before parsing; `syncSwipePager` caches the `ViewPager2` and applied state per container; indexing, DexKit and download executors run at background thread priority.
 
 ### Download indexing is deliberately bounded
 

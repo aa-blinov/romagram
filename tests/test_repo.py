@@ -82,9 +82,9 @@ class RepositoryTests(unittest.TestCase):
     def test_module_version_is_consistent(self):
         gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
         html = (ROOT / "site/index.html").read_text(encoding="utf-8")
-        self.assertIn('versionName = "0.2.2"', gradle)
-        self.assertIn('"softwareVersion": "0.2.2"', html)
-        self.assertIn("## [0.2.2]", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn('versionName = "0.2.3"', gradle)
+        self.assertIn('"softwareVersion": "0.2.3"', html)
+        self.assertIn("## [0.2.3]", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

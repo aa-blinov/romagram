@@ -18,6 +18,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.text.Spanned
@@ -44,15 +45,19 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.ref.WeakReference
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.nio.ByteBuffer
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.IdentityHashMap
 import java.util.Locale
 import java.util.WeakHashMap
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
@@ -95,6 +100,15 @@ class RomagramHook : IXposedHookLoadPackage {
         // for downloads. The map and its byte budget are bounded so a stalled
         // dispatcher cannot grow memory forever or slow down feed loading.
         private val responseBuffers = LinkedHashMap<Any, ResponseBuffer>()
+        // Per-dispatcher request plan (URL, endpoint kind, prefs snapshot) is
+        // resolved once on the first response chunk instead of reflecting the
+        // request URL and scanning it on every chunk.
+        private val responsePlans = LinkedHashMap<Any, ResponsePlan>()
+        // The same request body reaches two X.04ol dispatchers sharing one
+        // X.04fl; cache the rewritten body by request identity so ads/quality
+        // JSON is parsed and serialized only once.
+        private val transformCache = IdentityHashMap<Any, TransformEntry>()
+        private var transformCacheBytes = 0L
         // Dispatcher owners whose body is already passing through unfiltered because
         // we ran out of response buffer budget. Bounded + timestamped by cleanup.
         private val responsePassthroughOwners = LinkedHashMap<Any, Long>()
@@ -103,11 +117,19 @@ class RomagramHook : IXposedHookLoadPackage {
         private val indexedResponseOwners = BoundedIdentitySet(128)
         private val responseLock = Any()
         private var responseBufferBytes = 0L
+        private var lastResponseCleanupAt = 0L
         private val adDispatchOwner = ThreadLocal<Any?>()
+        private val dispatchMethods = ConcurrentHashMap<Class<*>, Method>()
         private const val MAX_BUFFERED_BODY = 8_000_000
         private const val MAX_RESPONSE_BUFFERS = 8
+        private const val MAX_RESPONSE_PLANS = 32
         private const val MAX_RESPONSE_TOTAL_BYTES = 24_000_000L
         private const val STALE_RESPONSE_BUFFER_MS = 20_000L
+        private const val MAX_TRANSFORM_CACHE_ENTRIES = 4
+        private const val MAX_TRANSFORM_CACHE_BYTES = 8_000_000L
+        // Touch pager sync is cached per container so ACTION_DOWN events do not
+        // walk the view tree and call back into ViewPager2 on every gesture.
+        private val swipeStates = WeakHashMap<View, SwipeState>()
 
         // Media cache for the download feature (in-memory, process lifetime).
         private val mediaCache = LinkedHashMap<String, MediaEntry>()
@@ -116,6 +138,7 @@ class RomagramHook : IXposedHookLoadPackage {
         private const val MAX_CACHED_MEDIA = 300
         private val userDirectory = HashMap<String, String>()
         private const val MAX_USER_DIRECTORY = 4000
+        private val USER_ID_KEYS = arrayOf("pk", "id", "strong_id__", "pk_id")
 
         @Volatile
         private var appContextRef: Context? = null
@@ -139,8 +162,19 @@ class RomagramHook : IXposedHookLoadPackage {
         private val mainHandler = Handler(Looper.getMainLooper())
 
         private fun namedThreadFactory(name: String): ThreadFactory = ThreadFactory { runnable ->
-            Thread(runnable, name).apply { isDaemon = true }
+            Thread({
+                // Indexing, DexKit scans and downloads must never compete with
+                // the UI or network threads for CPU; background priority keeps
+                // frame pacing and lowers wakeup energy.
+                try {
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                } catch (_: Throwable) {
+                }
+                runnable.run()
+            }, name).apply { isDaemon = true }
         }
+
+        private class SwipeState(var pager: WeakReference<View>?, var inputEnabled: Boolean?)
 
         fun runtimeStats(): String {
             val bufferCount: Int
@@ -615,14 +649,36 @@ class RomagramHook : IXposedHookLoadPackage {
         else -> null
     }
 
+    private class ResponsePlan(
+        val request: Any?,
+        val url: String,
+        val rewriteKind: String?,
+        val indexable: Boolean,
+        val stripAds: Boolean,
+        val quality: FeedQuality,
+        val suppress: Boolean
+    ) {
+        val active: Boolean get() = suppress || indexable
+    }
+
+    private class TransformEntry(
+        val kind: String?,
+        val stripAds: Boolean,
+        val quality: FeedQuality,
+        val sourceSize: Int,
+        val bytes: ByteArray,
+        val createdAt: Long
+    )
+
     private class ResponseBuffer(
         val suppress: Boolean,
         val stripAds: Boolean,
         val rewriteKind: String?,
         val quality: FeedQuality,
-        val createdAt: Long
+        val createdAt: Long,
+        initialCapacity: Int = 4096
     ) {
-        val out = ByteArrayOutputStream()
+        val out = ByteArrayOutputStream(initialCapacity)
         var accounted = 0L
         var passthrough = false
         var lastActivityAt: Long = createdAt
@@ -674,6 +730,7 @@ class RomagramHook : IXposedHookLoadPackage {
                             responseBufferBytes = (responseBufferBytes - removed.accounted).coerceAtLeast(0L)
                         }
                         responsePassthroughOwners.remove(owner)
+                        responsePlans.remove(owner)
                     }
                 }
             })
@@ -682,20 +739,35 @@ class RomagramHook : IXposedHookLoadPackage {
                     val owner = param.thisObject ?: return
                     if (adDispatchOwner.get() === owner) return
                     val fl = param.args.getOrNull(0) ?: return
-                    val url = requestUrl(fl)
-                    val rewriteKind = adEndpointKind(url)
-                    val indexable = isIndexableEndpoint(url)
-                    val stripAds = rewriteKind != null &&
-                        RomagramPrefs.isEnabled(RomagramPrefs.KEY_REMOVE_ADS, true)
-                    val quality = FeedQuality.fromKey(RomagramPrefs.getFeedQuality())
-                    val rewriteRequested = stripAds || (indexable && quality != FeedQuality.AUTO)
-                    if (!rewriteRequested && !indexable) return
+                    // Resolve the URL/kind/preferences once per response instead of
+                    // reflecting and scanning the URL on every 4 KiB chunk.
+                    var plan = synchronized(responseLock) {
+                        val cached = responsePlans[owner]
+                        if (cached != null && cached.request === fl) cached else null
+                    }
+                    if (plan == null) {
+                        val built = buildResponsePlan(fl)
+                        plan = synchronized(responseLock) {
+                            val cached = responsePlans[owner]
+                            if (cached != null && cached.request === fl) {
+                                cached
+                            } else {
+                                responsePlans[owner] = built
+                                while (responsePlans.size > MAX_RESPONSE_PLANS) {
+                                    val it = responsePlans.entries.iterator()
+                                    if (!it.hasNext()) break
+                                    it.next()
+                                    it.remove()
+                                }
+                                built
+                            }
+                        }
+                    }
+                    val activePlan = plan ?: return
+                    if (!activePlan.active) return
                     val bb = param.args.getOrNull(1) as? ByteBuffer ?: return
-                    val dup = bb.duplicate()
-                    val remaining = dup.remaining()
+                    val remaining = bb.remaining()
                     if (remaining <= 0) return
-                    val arr = ByteArray(remaining)
-                    dup.get(arr)
                     val now = SystemClock.elapsedRealtime()
                     var state: ResponseBuffer? = null
                     synchronized(responseLock) {
@@ -717,11 +789,12 @@ class RomagramHook : IXposedHookLoadPackage {
                                 return
                             }
                             state = ResponseBuffer(
-                                suppress = rewriteRequested,
-                                stripAds = stripAds,
-                                rewriteKind = rewriteKind,
-                                quality = quality,
-                                createdAt = now
+                                suppress = activePlan.suppress,
+                                stripAds = activePlan.stripAds,
+                                rewriteKind = activePlan.rewriteKind,
+                                quality = activePlan.quality,
+                                createdAt = now,
+                                initialCapacity = maxOf(4096, minOf(remaining, 65_536))
                             )
                             responseBuffers[owner] = state
                         }
@@ -738,7 +811,23 @@ class RomagramHook : IXposedHookLoadPackage {
                         Log.w(TAG, "Response buffer cap reached; flushing and passing through")
                         return
                     }
-                    buf.out.write(arr)
+                    // Write the chunk directly from the backing array when
+                    // possible, avoiding a temporary ByteArray copy per chunk.
+                    if (bb.hasArray()) {
+                        try {
+                            buf.out.write(bb.array(), bb.arrayOffset() + bb.position(), remaining)
+                        } catch (t: Throwable) {
+                            val dup = bb.duplicate()
+                            val arr = ByteArray(remaining)
+                            dup.get(arr)
+                            buf.out.write(arr)
+                        }
+                    } else {
+                        val dup = bb.duplicate()
+                        val arr = ByteArray(remaining)
+                        dup.get(arr)
+                        buf.out.write(arr)
+                    }
                     buf.accounted += remaining
                     buf.lastActivityAt = now
                     synchronized(responseLock) { responseBufferBytes += remaining }
@@ -751,22 +840,19 @@ class RomagramHook : IXposedHookLoadPackage {
                     if (adDispatchOwner.get() === owner) return
                     val state: ResponseBuffer
                     val original: ByteArray
+                    var plan: ResponsePlan? = null
                     synchronized(responseLock) {
                         responsePassthroughOwners.remove(owner)
+                        plan = responsePlans.remove(owner)
                         state = responseBuffers.remove(owner) ?: return
                         responseBufferBytes = (responseBufferBytes - state.accounted).coerceAtLeast(0L)
                         if (state.passthrough) return
                         original = state.out.toByteArray()
                     }
                     val fl = param.args.getOrNull(0)
-                    val url = requestUrl(fl)
+                    val url = plan?.url?.takeIf { it.isNotEmpty() } ?: requestUrl(fl)
                     val transformed = if (state.suppress) {
-                        try {
-                            transformResponse(state.rewriteKind, state.stripAds, state.quality, original)
-                        } catch (t: Throwable) {
-                            Log.w(TAG, "Response rewrite error [${state.rewriteKind ?: "quality"}]: ${t.javaClass.simpleName}: ${t.message}")
-                            original
-                        }
+                        cachedTransform(fl, state, original)
                     } else {
                         original
                     }
@@ -783,7 +869,97 @@ class RomagramHook : IXposedHookLoadPackage {
         }
     }
 
+    private fun buildResponsePlan(fl: Any?): ResponsePlan {
+        val url = requestUrl(fl)
+        val rewriteKind = adEndpointKind(url)
+        val indexable = isIndexableEndpoint(url)
+        val stripAds = rewriteKind != null &&
+            RomagramPrefs.isEnabled(RomagramPrefs.KEY_REMOVE_ADS, true)
+        val quality = FeedQuality.fromKey(RomagramPrefs.getFeedQuality())
+        val suppress = stripAds || (indexable && quality != FeedQuality.AUTO)
+        return ResponsePlan(
+            request = fl,
+            url = url,
+            rewriteKind = rewriteKind,
+            indexable = indexable,
+            stripAds = stripAds,
+            quality = quality,
+            suppress = suppress
+        )
+    }
+
+    private fun cachedTransform(fl: Any?, state: ResponseBuffer, original: ByteArray): ByteArray {
+        val now = SystemClock.elapsedRealtime()
+        if (fl != null) {
+            val hit = synchronized(responseLock) {
+                val entry = transformCache[fl]
+                if (entry != null && entry.kind == state.rewriteKind &&
+                    entry.stripAds == state.stripAds &&
+                    entry.quality == state.quality &&
+                    entry.sourceSize == original.size
+                ) entry else null
+            }
+            if (hit != null) return hit.bytes
+        }
+        val transformed = try {
+            transformResponse(state.rewriteKind, state.stripAds, state.quality, original)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Response rewrite error [${state.rewriteKind ?: "quality"}]: ${t.javaClass.simpleName}: ${t.message}")
+            original
+        }
+        if (fl != null && transformed.size <= MAX_TRANSFORM_CACHE_BYTES) {
+            synchronized(responseLock) {
+                val previous = transformCache.put(fl, TransformEntry(
+                    kind = state.rewriteKind,
+                    stripAds = state.stripAds,
+                    quality = state.quality,
+                    sourceSize = original.size,
+                    bytes = transformed,
+                    createdAt = now
+                ))
+                if (previous != null) {
+                    transformCacheBytes = (transformCacheBytes - previous.bytes.size).coerceAtLeast(0L)
+                }
+                transformCacheBytes += transformed.size
+                pruneTransformCacheLocked(now)
+            }
+        }
+        return transformed
+    }
+
+    private fun pruneTransformCacheLocked(now: Long) {
+        val it = transformCache.entries.iterator()
+        while (it.hasNext()) {
+            val entry = it.next()
+            if (now - entry.value.createdAt > STALE_RESPONSE_BUFFER_MS) {
+                transformCacheBytes = (transformCacheBytes - entry.value.bytes.size).coerceAtLeast(0L)
+                it.remove()
+            }
+        }
+        while (transformCache.size > MAX_TRANSFORM_CACHE_ENTRIES ||
+            transformCacheBytes > MAX_TRANSFORM_CACHE_BYTES
+        ) {
+            var oldestKey: Any? = null
+            var oldestAt = Long.MAX_VALUE
+            for ((key, value) in transformCache) {
+                if (value.createdAt < oldestAt) {
+                    oldestAt = value.createdAt
+                    oldestKey = key
+                }
+            }
+            if (oldestKey == null) break
+            val removed = transformCache.remove(oldestKey)
+            if (removed != null) {
+                transformCacheBytes = (transformCacheBytes - removed.bytes.size).coerceAtLeast(0L)
+            }
+        }
+    }
+
     private fun cleanupStaleResponseBuffersLocked(now: Long) {
+        // Cleanup only needs second-level precision; skip the map scans for
+        // every 4 KiB chunk inside a fast response.
+        if (now - lastResponseCleanupAt < 1000L) return
+        lastResponseCleanupAt = now
         val it = responseBuffers.entries.iterator()
         while (it.hasNext()) {
             val entry = it.next()
@@ -800,6 +976,7 @@ class RomagramHook : IXposedHookLoadPackage {
             val entry = pit.next()
             if (now - entry.value > STALE_RESPONSE_BUFFER_MS) pit.remove()
         }
+        pruneTransformCacheLocked(now)
     }
 
     private fun flushResponseBuffer(owner: Any, fl: Any?, buf: ResponseBuffer) {
@@ -830,7 +1007,7 @@ class RomagramHook : IXposedHookLoadPackage {
                 val chunk = ByteBuffer.allocate(len)
                 chunk.put(data, offset, len)
                 chunk.flip()
-                XposedHelpers.callMethod(owner, "A09", fl, chunk)
+                invokeDispatch(owner, fl, chunk)
                 offset += len
             }
         } catch (t: Throwable) {
@@ -838,6 +1015,47 @@ class RomagramHook : IXposedHookLoadPackage {
         } finally {
             adDispatchOwner.set(previousOwner)
         }
+    }
+
+    private fun invokeDispatch(owner: Any, fl: Any?, chunk: ByteBuffer) {
+        val cls = owner.javaClass
+        var method = dispatchMethods[cls]
+        if (method == null) {
+            method = resolveDispatchMethod(cls, fl)
+            if (method == null) {
+                XposedHelpers.callMethod(owner, "A09", fl, chunk)
+                return
+            }
+            dispatchMethods[cls] = method
+        }
+        try {
+            method.invoke(owner, fl, chunk)
+        } catch (t: InvocationTargetException) {
+            throw t.targetException ?: t
+        } catch (t: IllegalAccessException) {
+            dispatchMethods.remove(cls)
+            XposedHelpers.callMethod(owner, "A09", fl, chunk)
+        } catch (t: IllegalArgumentException) {
+            dispatchMethods.remove(cls)
+            XposedHelpers.callMethod(owner, "A09", fl, chunk)
+        }
+    }
+
+    private fun resolveDispatchMethod(cls: Class<*>, fl: Any?): Method? {
+        val flCls = fl?.javaClass
+        for (method in cls.methods) {
+            if (method.name != "A09") continue
+            val types = method.parameterTypes
+            if (types.size != 2) continue
+            if (!types[1].isAssignableFrom(ByteBuffer::class.java)) continue
+            if (flCls != null && !types[0].isAssignableFrom(flCls)) continue
+            try {
+                method.isAccessible = true
+            } catch (_: Throwable) {
+            }
+            return method
+        }
+        return null
     }
 
     private data class FilterResult(val removed: Int)
@@ -861,6 +1079,9 @@ class RomagramHook : IXposedHookLoadPackage {
     ): ByteArray {
         if (bytes.isEmpty()) return bytes
         val text = String(bytes, Charsets.UTF_8)
+        val adsPossible = stripAds && ResponseRewriteRules.adsMayChange(kind, text)
+        val qualityPossible = quality != FeedQuality.AUTO && ResponseRewriteRules.qualityMayChange(text)
+        if (!adsPossible && !qualityPossible) return bytes
         val lines = text.split('\n')
         val outLines = ArrayList<String>(lines.size)
         var changed = false
@@ -871,6 +1092,12 @@ class RomagramHook : IXposedHookLoadPackage {
                 outLines.add(line)
                 continue
             }
+            val lineAds = adsPossible && ResponseRewriteRules.adsMayChange(kind, line)
+            val lineQuality = qualityPossible && ResponseRewriteRules.qualityMayChange(line)
+            if (!lineAds && !lineQuality) {
+                outLines.add(line)
+                continue
+            }
             val obj = try {
                 JSONObject(line)
             } catch (t: Throwable) {
@@ -878,14 +1105,14 @@ class RomagramHook : IXposedHookLoadPackage {
                 continue
             }
             var lineChanged = false
-            if (stripAds && kind != null) {
+            if (lineAds && kind != null) {
                 val removed = filterResponseDoc(kind, obj)
                 if (removed > 0) {
                     removedTotal += removed
                     lineChanged = true
                 }
             }
-            if (quality != FeedQuality.AUTO) {
+            if (lineQuality) {
                 val q = FeedQualityPatcher.rewriteInPlace(obj, quality)
                 if (q > 0) {
                     qualityChanged += q
@@ -1430,13 +1657,32 @@ class RomagramHook : IXposedHookLoadPackage {
         val event = param.args.getOrNull(0) as? MotionEvent ?: return
         if (event.actionMasked != MotionEvent.ACTION_DOWN) return
         val container = param.thisObject as? View ?: return
-        val pager = findViewPager2(container) ?: return
         val disabled = RomagramPrefs.isEnabled(RomagramPrefs.KEY_DISABLE_SWIPE)
+        val desired = !disabled
+        // The ViewPager2 child is enabled by default. When swipe lock is off
+        // and we have not touched this container yet, skip the tree walk and
+        // the reflective call entirely.
+        val existing = swipeStates[container]
+        if (existing == null && desired) return
+        var pager = existing?.pager?.get()
+        if (pager == null) {
+            pager = findViewPager2(container) ?: return
+            if (existing != null) {
+                existing.pager = WeakReference(pager)
+                // A new pager starts enabled; force a sync below.
+                existing.inputEnabled = null
+            }
+        }
+        val state = existing ?: SwipeState(WeakReference(pager), null).also {
+            swipeStates[container] = it
+        }
+        if (state.inputEnabled == desired) return
         try {
-            XposedHelpers.callMethod(pager, "setUserInputEnabled", !disabled)
+            XposedHelpers.callMethod(pager, "setUserInputEnabled", desired)
+            state.inputEnabled = desired
             if (lastPagerLockLogged != disabled) {
                 lastPagerLockLogged = disabled
-                Log.i(TAG, "Swipe tab pager userInputEnabled=${!disabled}")
+                Log.i(TAG, "Swipe tab pager userInputEnabled=$desired")
             }
         } catch (t: Throwable) {
             Log.w(TAG, "Swipe pager sync failed: ${t.javaClass.simpleName}: ${t.message}")
@@ -1672,38 +1918,6 @@ class RomagramHook : IXposedHookLoadPackage {
         }
     }
 
-    private fun isTelemetryUrl(raw: String): Boolean {
-        if (raw.isEmpty()) return false
-        val lower = raw.lowercase(Locale.US)
-        val schemeIdx = lower.indexOf("://")
-        val rest = if (schemeIdx >= 0) lower.substring(schemeIdx + 3) else lower
-        val hostPort = rest.substringBefore('/').substringBefore('?').substringBefore('#').substringAfter('@')
-        val host = hostPort.substringBefore(':')
-        val rawPath = if (rest.contains('/')) "/" + rest.substringAfter('/') else "/"
-        val path = rawPath.substringBefore('?').substringBefore('#')
-        if (host.endsWith("google-analytics.com") || host == "app-measurement.com" ||
-            host.endsWith(".app-measurement.com") || host == "firebaselogging.googleapis.com" ||
-            host == "sentry.io" || host.endsWith(".sentry.io") || host.contains("fbpigeon")
-        ) return true
-        if (path == "/logging_client_events" || path == "/pigeon_nest" ||
-            path == "/api/v1/logging_client_events" || path == "/api/v1/pigeon_nest" ||
-            path == "/sonar_prober" || path == "/mobile/extra_data_collector" ||
-            path == "/mobile/extra_data_collector/" || path.startsWith("/mobile/extra_data_collector/")
-        ) return true
-        if (host == "graph.instagram.com" && (path == "/rmd" || path.startsWith("/rmd/"))) return true
-        if (host.endsWith("facebook.com") &&
-            (path == "/logging_client_events" || path == "/pigeon_nest" ||
-                path == "/sonar_prober" || path.contains("extra_data_collector"))
-        ) return true
-        if (host.endsWith("instagram.com") &&
-            (path == "/logging_client_events" || path == "/pigeon_nest" ||
-                path.startsWith("/api/v1/logging_client_events") ||
-                path.startsWith("/api/v1/pigeon_nest") || path.contains("extra_data_collector") ||
-                path == "/sonar_prober")
-        ) return true
-        return false
-    }
-
     private fun logTelemetryBlocked(kind: String, endpoint: String) {
         val safe = endpoint.substringBefore('?').take(140)
         val key = "$kind:$safe"
@@ -1730,7 +1944,7 @@ class RomagramHook : IXposedHookLoadPackage {
                     } ?: return
                     val raw = uri.toString()
                     if (raw.startsWith(ANALYTICS_SINK_HOST)) return
-                    if (!isTelemetryUrl(raw)) return
+                    if (!TelemetryUrlMatcher.isTelemetryUrl(raw)) return
                     try {
                         val sink = URI.create("$ANALYTICS_SINK_HOST/blocked")
                         XposedHelpers.setObjectField(fl, "A08", sink)
@@ -1755,7 +1969,7 @@ class RomagramHook : IXposedHookLoadPackage {
                     } catch (t: Throwable) {
                         null
                     } ?: return
-                    if (url.contains("logging_client_events") || isTelemetryUrl(url)) {
+                    if (url.contains("logging_client_events") || TelemetryUrlMatcher.isTelemetryUrl(url)) {
                         try {
                             XposedHelpers.setObjectField(cfg, "A0S", "$ANALYTICS_SINK_HOST/logging_client_events")
                             logTelemetryBlocked("mqtt-config", url)
@@ -1841,31 +2055,43 @@ class RomagramHook : IXposedHookLoadPackage {
             indexExecutor.execute {
                 try {
                     val text = String(bytes, Charsets.UTF_8)
+                    val directoryEndpoint = url.contains("/api/v1/feed/") ||
+                        url.contains("/api/v1/clips/") || url.contains("/api/v1/users/") ||
+                        url.contains("/api/v1/discover/")
                     var added = 0
-                    for (line in text.split(('\n'))) {
-                        if (line.isBlank()) continue
-                        val hasMediaHints = line.contains("\"image_versions2\"") ||
-                            line.contains("\"video_versions\"") ||
-                            line.contains("\"carousel_media\"")
-                        val directorySource = line.contains("\"username\"") && (
-                            url.contains("/api/v1/feed/") || url.contains("/api/v1/clips/") ||
-                                url.contains("/api/v1/users/") || url.contains("/api/v1/discover/")
-                            )
-                        if (!hasMediaHints && !directorySource) continue
-                        val root = try {
-                            JSONObject(line)
-                        } catch (t: Throwable) {
-                            continue
-                        }
-                        collectUsers(root)
-                        if (hasMediaHints) {
-                            val found = ArrayList<MediaEntry>()
-                            walkMedia(root, "", "", found)
-                            for (entry in found) {
-                                putMediaEntry(entry)
-                                added++
+                    var start = 0
+                    val length = text.length
+                    while (start < length) {
+                        var end = text.indexOf('\n', start)
+                        if (end < 0) end = length
+                        if (end > start) {
+                            val line = text.substring(start, end)
+                            if (line.isNotBlank()) {
+                                val hasMediaHints = line.contains("\"image_versions2\"") ||
+                                    line.contains("\"video_versions\"") ||
+                                    line.contains("\"carousel_media\"")
+                                val directorySource = directoryEndpoint && line.contains("\"username\"")
+                                if (hasMediaHints || directorySource) {
+                                    val root = try {
+                                        JSONObject(line)
+                                    } catch (t: Throwable) {
+                                        null
+                                    }
+                                    if (root != null) {
+                                        collectUsers(root)
+                                        if (hasMediaHints) {
+                                            val found = ArrayList<MediaEntry>()
+                                            walkMedia(root, "", "", found)
+                                            for (entry in found) {
+                                                putMediaEntry(entry)
+                                                added++
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
+                        start = end + 1
                     }
                     if (added > 0) {
                         val path = url.substringAfter("i.instagram.com", "").substringBefore('?')
@@ -1897,7 +2123,7 @@ class RomagramHook : IXposedHookLoadPackage {
             is JSONObject -> {
                 val un = node.optString("username", "")
                 if (un.isNotEmpty() && !un.startsWith("http")) {
-                    for (k in arrayOf("pk", "id", "strong_id__", "pk_id")) {
+                    for (k in USER_ID_KEYS) {
                         val v = node.optString(k, "")
                         if (v.isNotEmpty() && v != "0") putUser(v, un)
                     }
@@ -1915,7 +2141,7 @@ class RomagramHook : IXposedHookLoadPackage {
         if (u == null) return ""
         val direct = u.optString("username", "")
         if (direct.isNotEmpty()) return direct
-        for (k in arrayOf("pk", "id", "strong_id__", "pk_id")) {
+        for (k in USER_ID_KEYS) {
             val v = u.optString(k, "")
             if (v.isEmpty() || v == "0") continue
             lookupUser(v)?.let { return it }
@@ -1961,14 +2187,14 @@ class RomagramHook : IXposedHookLoadPackage {
     }
 
     private fun tryBuildMediaEntry(node: JSONObject, user: String, full: String): MediaEntry? {
+        // Only real media entries carry media_type; this skips client_hints
+        // resource descriptors before doing any candidate URL scanning.
+        if (!node.has("media_type")) return null
         val image = bestImageUrl(node.optJSONObject("image_versions2"))
         val video = bestVideoUrl(node.optJSONArray("video_versions"))
         val carousel = node.optJSONArray("carousel_media")
         val hasCarousel = carousel != null && carousel.length() > 0
         if (image == null && video == null && !hasCarousel) return null
-        // Only real media entries carry media_type; this skips client_hints
-        // resource descriptors that have video_versions but no media metadata.
-        if (!node.has("media_type")) return null
         val pk = node.optString("pk", "").ifEmpty {
             node.optString("strong_id__", "")
         }.ifEmpty {

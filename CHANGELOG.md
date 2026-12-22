@@ -2,6 +2,27 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.2.3] — 2026-12-22
+
+### Changed — performance and battery
+
+- Hot-path preferences snapshot: `isEnabled()` and `getFeedQuality()` read an immutable in-memory snapshot updated by `RomagramPrefs.init` and settings writes instead of querying `SharedPreferences` on every request chunk, touch event and hooked method call.
+- Response pipeline plan cache: the request URL, endpoint kind and preference decisions are resolved once per response on the first `X.04ol.A09` chunk instead of reflecting the URL and scanning it again on every 4 KiB chunk; non-rewritten/non-indexable responses now exit after one cached map lookup.
+- Response buffering no longer allocates and copies each chunk through a temporary `ByteArray`/duplicate when the `ByteBuffer` has a backing array; `ResponseBuffer` seeds its stream with a bounded chunk-sized capacity.
+- Response rewrites prefilter ad and media markers before JSON parsing. Timeline, clips and explore responses without ad markers, and quality rewrites without `image_versions*`/`video_versions`, skip `JSONObject` parsing and serialization entirely; tray/reels streams keep the full parse because they also drop entries with missing users or filtered reel types.
+- Twin `X.04ol` dispatchers sharing one `X.04fl` request reuse the transformed response through a bounded identity cache (4 entries / 8 MB, 20-second expiry), so ads and feed-quality JSON is parsed and serialized once per request instead of twice.
+- Re-dispatched 4 KiB chunks invoke a cached `Method` for `X.04ol.A09` rather than resolving the overload through `XposedHelpers.callMethod` on every chunk; falls back to `XposedHelpers.callMethod` if reflection is unavailable.
+- Telemetry URL matching fast-path: normal API/media/CDN URLs are rejected by case-insensitive marker hints before lowercasing, URI parsing and host/path checks; the complete telemetry match table is preserved in `TelemetryUrlMatcher` and unit tested.
+- Swipe navigation sync caches the `ViewPager2` child and applied input state per container, skipping tree walks and reflective `setUserInputEnabled` calls on default gestures and calling it only when the lock state changes.
+- Media indexing scans lines without `String.split`, precomputes the directory endpoint, reuses ID-key arrays and checks `media_type` before scanning image/video candidates.
+- Romagram indexing, DexKit scan and download threads run at `Process.THREAD_PRIORITY_BACKGROUND`, keeping CPU-heavy work out of the UI/network priority band.
+
+### Verified
+
+- Module JVM tests: 19 tests pass (`BoundedIdentitySetTest`, `FeedQualityPatcherTest`, `ResponsePaddingTest`, `HotPathRulesTest`).
+- Android 15 emulator upgrade over v0.2.2 (same release key, login preserved): hooks load, ads filtered, media indexed, Balanced feed quality applied to timeline and Explore, Disable Swipe persisted and logged once across repeated swipes, defaults restored to Auto/off, native Download menu injected and matched the visible post from media cache, MQTT telemetry blocked, zero feed/rewrite/dispatch errors.
+- Scripted 25-second Home/Reels scroll stress on the emulator: all runs completed with zero feed/rewrite/dispatch errors. Early network-active runs spent 17.3–20.8 s process CPU vs 23.3–28.6 s before the change (janky frames 35.8–41.4% vs 41.7–61.6%, p99 81–97 ms vs 101–150 ms). The shared emulator is noisy and later loaded runs overlapped, so these are directional observations rather than a controlled power benchmark.
+
 ## [0.2.2] — 2026-12-21
 
 ### Changed

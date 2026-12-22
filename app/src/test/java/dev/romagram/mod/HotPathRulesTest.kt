@@ -1,0 +1,78 @@
+package dev.romagram.mod
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HotPathRulesTest {
+    @Test
+    fun telemetryMatcherAcceptsKnownTelemetryUrls() {
+        val telemetry = listOf(
+            "https://graph.instagram.com/logging_client_events",
+            "https://graph.instagram.com/pigeon_nest?x=1",
+            "https://i.instagram.com/api/v1/logging_client_events",
+            "https://i.instagram.com/api/v1/pigeon_nest",
+            "https://www.facebook.com/mobile/extra_data_collector",
+            "https://www.facebook.com/sonar_prober",
+            "https://graph.instagram.com/rmd/?fields=id",
+            "https://www.google-analytics.com/collect",
+            "https://app-measurement.com/a",
+            "https://sub.app-measurement.com/a",
+            "https://firebaselogging.googleapis.com/v1/log",
+            "https://o123.ingest.sentry.io/api/1/envelope/",
+            "https://fbpigeon.instagram.com/anything",
+            "https://GRAPH.INSTAGRAM.COM/LOGGING_CLIENT_EVENTS"
+        )
+        for (url in telemetry) {
+            assertTrue("expected telemetry: $url", TelemetryUrlMatcher.isTelemetryUrl(url))
+        }
+    }
+
+    @Test
+    fun telemetryMatcherIgnoresNormalApiAndMediaUrls() {
+        val normal = listOf(
+            "",
+            "https://i.instagram.com/api/v1/feed/timeline/",
+            "https://i.instagram.com/api/v1/clips/discover/",
+            "https://scontent.cdninstagram.com/v/t51/video.mp4",
+            "https://graph.instagram.com/me?fields=id,username",
+            "https://www.instagram.com/p/abc123/",
+            "https://example.com/rmd"
+        )
+        for (url in normal) {
+            assertFalse("expected normal: $url", TelemetryUrlMatcher.isTelemetryUrl(url))
+        }
+    }
+
+    @Test
+    fun responseRewriteRulesSkipTimelineWithoutAdMarkers() {
+        val plain = """{"feed_items":[{"media_or_ad":{"pk":"1","image_versions2":{"candidates":[]}}}]}"""
+        assertFalse(ResponseRewriteRules.adsMayChange("timeline", plain))
+        assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"ad_id":"123"}]}"""))
+        assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"stories_netego":{}}]}"""))
+        assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"product_type":"ad"}]}"""))
+        assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"ad":{"campaign":"x"}}]}"""))
+        assertTrue(ResponseRewriteRules.adsMayChange("clips", """{"items":[{"is_sponsored":true}]}"""))
+        assertTrue(ResponseRewriteRules.adsMayChange("explore", """{"sectional_items":[{"injected":{}}]}"""))
+    }
+
+    @Test
+    fun responseRewriteRulesKeepFullParseForTrayAndReelsStreams() {
+        val plain = """{"tray":[{"media_or_ad":{"pk":"1"}}]}"""
+        assertTrue(ResponseRewriteRules.adsMayChange("tray", plain))
+        assertTrue(ResponseRewriteRules.adsMayChange("reels_media_stream", plain))
+        assertFalse(ResponseRewriteRules.adsMayChange("injected_reels", plain))
+        assertTrue(ResponseRewriteRules.adsMayChange("injected_reels", """{"reels":{"a":{}}}"""))
+        assertFalse(ResponseRewriteRules.adsMayChange("async_ads", plain))
+        assertTrue(ResponseRewriteRules.adsMayChange("async_ads", """{"ad_media_items":[]}"""))
+        assertTrue(ResponseRewriteRules.adsMayChange("async_ads", """{"netego_media_items":[]}"""))
+    }
+
+    @Test
+    fun qualityRuleOnlyRunsWhenCandidateKeysExist() {
+        assertFalse(ResponseRewriteRules.qualityMayChange("""{"feed_items":[]}"""))
+        assertTrue(ResponseRewriteRules.qualityMayChange("""{"image_versions2":{"candidates":[]}}"""))
+        assertTrue(ResponseRewriteRules.qualityMayChange("""{"video_versions":[]}"""))
+        assertTrue(ResponseRewriteRules.qualityMayChange("""{"image_versions":{}}"""))
+    }
+}

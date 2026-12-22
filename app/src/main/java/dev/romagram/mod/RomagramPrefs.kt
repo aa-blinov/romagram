@@ -46,24 +46,60 @@ object RomagramPrefs {
     @Volatile
     private var prefs: SharedPreferences? = null
 
-    @Synchronized
+    // Hot-path snapshot: hooks call isEnabled()/getFeedQuality() on every
+    // request, touch and response chunk. Reading SharedPreferences directly on
+    // each call takes a lock and map lookup in the framework; this immutable
+    // snapshot is updated on init and on every write from the settings dialog.
+    @Volatile
+    private var enabledCache: Map<String, Boolean> = emptyMap()
+
+    @Volatile
+    private var feedQualityCache: String = FeedQuality.AUTO.key
+
     fun init(context: Context) {
-        if (prefs == null) {
-            prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs != null) return
+        initLocked(context)
+    }
+
+    @Synchronized
+    private fun initLocked(context: Context) {
+        if (prefs != null) return
+        val loaded = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val map = HashMap<String, Boolean>(toggles.size)
+        for (spec in toggles) {
+            map[spec.key] = loaded.getBoolean(spec.key, spec.defaultValue)
         }
+        enabledCache = map
+        feedQualityCache = loaded.getString(KEY_FEED_QUALITY, FeedQuality.AUTO.key) ?: FeedQuality.AUTO.key
+        // Publish prefs last so another thread that sees prefs != null also
+        // sees the matching snapshot.
+        prefs = loaded
     }
 
     fun isEnabled(key: String, default: Boolean = false): Boolean =
-        prefs?.getBoolean(key, default) ?: default
+        enabledCache[key] ?: default
 
     fun setEnabled(key: String, value: Boolean) {
-        prefs?.edit()?.putBoolean(key, value)?.apply()
+        val p = prefs ?: return
+        synchronized(this) {
+            p.edit().putBoolean(key, value).apply()
+            val current = enabledCache
+            if (current[key] != value) {
+                val next = HashMap(current)
+                next[key] = value
+                enabledCache = next
+            }
+        }
     }
 
-    fun getFeedQuality(): String = prefs?.getString(KEY_FEED_QUALITY, FeedQuality.AUTO.key) ?: FeedQuality.AUTO.key
+    fun getFeedQuality(): String = feedQualityCache
 
     fun setFeedQuality(value: String) {
-        prefs?.edit()?.putString(KEY_FEED_QUALITY, value)?.apply()
+        val p = prefs ?: return
+        synchronized(this) {
+            p.edit().putString(KEY_FEED_QUALITY, value).apply()
+            feedQualityCache = value
+        }
     }
 
     fun getCachedVersion(): Long = prefs?.getLong(KEY_CACHE_VERSION, -1L) ?: -1L
