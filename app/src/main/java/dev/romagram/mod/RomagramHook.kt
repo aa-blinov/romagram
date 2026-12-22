@@ -94,6 +94,20 @@ class RomagramHook : IXposedHookLoadPackage {
         @Volatile
         private var linkifyLogged = false
 
+        // Optional UI hooks are installed on demand from the persisted toggles
+        // instead of hooking TextView/Activity/ViewPager hot paths for every user.
+        private val optionalHookLock = Any()
+        @Volatile
+        private var mainProcess = false
+        @Volatile
+        private var mainProcessClassLoader: ClassLoader? = null
+        @Volatile
+        private var swipeHooksInstalled = false
+        @Volatile
+        private var externalBrowserHooksInstalled = false
+        @Volatile
+        private var linkifyHookInstalled = false
+
         // Response pipeline: buffers Tigon response chunks per X.04ol dispatcher
         // instance (there are two dispatcher objects per request sharing one C04fl).
         // Used both for response rewriting (ads/feed quality) and media-indexing
@@ -196,16 +210,30 @@ class RomagramHook : IXposedHookLoadPackage {
         Log.i(TAG, "Loaded in ${lpparam.packageName} (process=${lpparam.processName})")
         XposedBridge.log("[$TAG] Loaded in ${lpparam.packageName} (${lpparam.processName})")
 
+        val isMainProcess = lpparam.processName == null || lpparam.processName == lpparam.packageName
+        mainProcess = isMainProcess
+        if (isMainProcess) {
+            mainProcessClassLoader = lpparam.classLoader
+            RomagramPrefs.setChangeListener { _, enabled ->
+                if (enabled) {
+                    val cl = mainProcessClassLoader
+                    if (cl != null) syncOptionalUiHooks(cl)
+                }
+            }
+        }
+
         hookAppShell(lpparam)
-        hookActivityLifecycle()
-        hookActionBarLongPress(lpparam.classLoader)
-        hookSettingsEntry(lpparam.classLoader)
-        hookBrandDownloadIcon()
-        hookSwipeNavigation(lpparam.classLoader)
-        hookExternalBrowser()
-        hookCommentLinkify()
+        if (isMainProcess) {
+            hookActivityLifecycle()
+            hookActionBarLongPress(lpparam.classLoader)
+            hookSettingsEntry(lpparam.classLoader)
+            hookBrandDownloadIcon()
+            hookNativeMenus(lpparam.classLoader)
+        }
 
         // Verified against Instagram 459.1.0.56.68 (versionCode 386514807)
+        // Network/response hooks stay active in every process that can send
+        // requests; optional UI hooks are installed after prefs are loaded.
         hookGhostStories(lpparam.classLoader)
         hookGhostTyping(lpparam.classLoader)
         hookGhostDirect(lpparam.classLoader)
@@ -214,7 +242,24 @@ class RomagramHook : IXposedHookLoadPackage {
         hookTelemetryBlocking(lpparam.classLoader)
         hookUploadQuality(lpparam.classLoader)
         hookAdResponseFilter(lpparam.classLoader)
-        hookNativeMenus(lpparam.classLoader)
+    }
+
+    private fun syncOptionalUiHooks(cl: ClassLoader) {
+        if (!mainProcess) return
+        synchronized(optionalHookLock) {
+            if (RomagramPrefs.isEnabled(RomagramPrefs.KEY_DISABLE_SWIPE) && !swipeHooksInstalled) {
+                swipeHooksInstalled = true
+                hookSwipeNavigation(cl)
+            }
+            if (RomagramPrefs.isEnabled(RomagramPrefs.KEY_EXTERNAL_BROWSER) && !externalBrowserHooksInstalled) {
+                externalBrowserHooksInstalled = true
+                hookExternalBrowser()
+            }
+            if (RomagramPrefs.isEnabled(RomagramPrefs.KEY_LINKIFY_COMMENTS) && !linkifyHookInstalled) {
+                linkifyHookInstalled = true
+                hookCommentLinkify()
+            }
+        }
     }
 
     private fun newFunction0(cl: ClassLoader): Any {
@@ -1078,10 +1123,25 @@ class RomagramHook : IXposedHookLoadPackage {
         bytes: ByteArray
     ): ByteArray {
         if (bytes.isEmpty()) return bytes
-        val text = String(bytes, Charsets.UTF_8)
-        val adsPossible = stripAds && ResponseRewriteRules.adsMayChange(kind, text)
-        val qualityPossible = quality != FeedQuality.AUTO && ResponseRewriteRules.qualityMayChange(text)
+        // Check ASCII markers directly on bytes so clean responses skip both
+        // UTF-8 decoding and JSON parsing/allocations.
+        val adsPossible = stripAds && ResponseRewriteRules.adsMayChange(kind, bytes)
+        val qualityPossible = quality != FeedQuality.AUTO && ResponseRewriteRules.qualityMayChange(bytes)
         if (!adsPossible && !qualityPossible) return bytes
+        val text = String(bytes, Charsets.UTF_8)
+        if (text.indexOf('\n') < 0) {
+            val obj = try {
+                JSONObject(text)
+            } catch (t: Throwable) {
+                return bytes
+            }
+            val removed = if (adsPossible && kind != null) filterResponseDoc(kind, obj) else 0
+            val qualityChanged = if (qualityPossible) FeedQualityPatcher.rewriteInPlace(obj, quality) else 0
+            if (removed <= 0 && qualityChanged <= 0) return bytes
+            return finalizeResponseRewrite(
+                kind, bytes, obj.toString().toByteArray(Charsets.UTF_8), removed, qualityChanged, quality
+            )
+        }
         val lines = text.split('\n')
         val outLines = ArrayList<String>(lines.size)
         var changed = false
@@ -1128,22 +1188,33 @@ class RomagramHook : IXposedHookLoadPackage {
         }
         if (!changed) return bytes
         val modified = outLines.joinToString("\n").toByteArray(Charsets.UTF_8)
+        return finalizeResponseRewrite(kind, bytes, modified, removedTotal, qualityChanged, quality)
+    }
+
+    private fun finalizeResponseRewrite(
+        kind: String?,
+        original: ByteArray,
+        modified: ByteArray,
+        removedTotal: Int,
+        qualityChanged: Int,
+        quality: FeedQuality
+    ): ByteArray {
         // Downstream listeners size their buffers from the original Content-Length
         // header, so the rewritten body must keep the exact original byte length.
         // JSON ignores trailing whitespace, but padding must be inserted before
         // trailing newlines: spaces appended after a final newline would become a
         // separate blank line and fail with "Empty response body with status 200".
-        if (modified.size > bytes.size) {
-            Log.w(TAG, "Response rewrite skipped [${kind ?: "quality"}]: rewritten body larger (${modified.size} > ${bytes.size})")
-            return bytes
+        if (modified.size > original.size) {
+            Log.w(TAG, "Response rewrite skipped [${kind ?: "quality"}]: rewritten body larger (${modified.size} > ${original.size})")
+            return original
         }
-        val result = ResponsePadding.padToOriginalLength(modified, bytes.size)
-            ?: return bytes
+        val result = ResponsePadding.padToOriginalLength(modified, original.size)
+            ?: return original
         if (removedTotal > 0) {
-            Log.i(TAG, "Ads filtered [$kind]: removed $removedTotal item(s), size ${bytes.size} -> ${result.size}")
+            Log.i(TAG, "Ads filtered [$kind]: removed $removedTotal item(s), size ${original.size} -> ${result.size}")
         }
         if (qualityChanged > 0) {
-            Log.i(TAG, "Feed quality [${quality.key}] applied to ${kind ?: "response"} (${bytes.size} bytes)")
+            Log.i(TAG, "Feed quality [${quality.key}] applied to ${kind ?: "response"} (${original.size} bytes)")
         }
         return result
     }
@@ -1346,8 +1417,11 @@ class RomagramHook : IXposedHookLoadPackage {
                     val app = param.thisObject as? Context ?: return
                     RomagramPrefs.init(app)
                     appContextRef = app.applicationContext
-                    Log.i(TAG, "InstagramAppShell initialized; starting DexKit scan")
-                    scheduleDexScan(app, lpparam.appInfo.sourceDir, lpparam.classLoader, force = false)
+                    if (mainProcess) {
+                        mainProcessClassLoader?.let { syncOptionalUiHooks(it) }
+                        Log.i(TAG, "InstagramAppShell initialized; starting DexKit scan")
+                        scheduleDexScan(app, lpparam.appInfo.sourceDir, lpparam.classLoader, force = false)
+                    }
                 }
             })
         }
@@ -1627,8 +1701,7 @@ class RomagramHook : IXposedHookLoadPackage {
                 MotionEvent::class.java,
                 object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
-                        syncSwipePager(param)
-                        if (RomagramPrefs.isEnabled(RomagramPrefs.KEY_DISABLE_SWIPE)) {
+                        if (swipeLocked(param)) {
                             param.result = false
                         }
                     }
@@ -1643,8 +1716,7 @@ class RomagramHook : IXposedHookLoadPackage {
                 MotionEvent::class.java,
                 object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
-                        syncSwipePager(param)
-                        if (RomagramPrefs.isEnabled(RomagramPrefs.KEY_DISABLE_SWIPE)) {
+                        if (swipeLocked(param)) {
                             param.result = false
                         }
                     }
@@ -1653,17 +1725,24 @@ class RomagramHook : IXposedHookLoadPackage {
         }
     }
 
-    private fun syncSwipePager(param: XC_MethodHook.MethodHookParam) {
-        val event = param.args.getOrNull(0) as? MotionEvent ?: return
-        if (event.actionMasked != MotionEvent.ACTION_DOWN) return
-        val container = param.thisObject as? View ?: return
+    private fun swipeLocked(param: XC_MethodHook.MethodHookParam): Boolean {
         val disabled = RomagramPrefs.isEnabled(RomagramPrefs.KEY_DISABLE_SWIPE)
-        val desired = !disabled
+        val event = param.args.getOrNull(0) as? MotionEvent ?: return disabled
+        if (event.actionMasked != MotionEvent.ACTION_DOWN) return disabled
+        val container = param.thisObject as? View ?: return disabled
         // The ViewPager2 child is enabled by default. When swipe lock is off
-        // and we have not touched this container yet, skip the tree walk and
-        // the reflective call entirely.
+        // and this container was never touched, skip the tree walk and the
+        // reflective call entirely. Only react to state changes otherwise.
         val existing = swipeStates[container]
-        if (existing == null && desired) return
+        if (disabled || existing != null) {
+            syncSwipePager(container, disabled)
+        }
+        return disabled
+    }
+
+    private fun syncSwipePager(container: View, disabled: Boolean) {
+        val desired = !disabled
+        val existing = swipeStates[container]
         var pager = existing?.pager?.get()
         if (pager == null) {
             pager = findViewPager2(container) ?: return
@@ -2078,7 +2157,6 @@ class RomagramHook : IXposedHookLoadPackage {
                                         null
                                     }
                                     if (root != null) {
-                                        collectUsers(root)
                                         if (hasMediaHints) {
                                             val found = ArrayList<MediaEntry>()
                                             walkMedia(root, "", "", found)
@@ -2086,6 +2164,8 @@ class RomagramHook : IXposedHookLoadPackage {
                                                 putMediaEntry(entry)
                                                 added++
                                             }
+                                        } else {
+                                            collectUsers(root)
                                         }
                                     }
                                 }
@@ -2121,18 +2201,22 @@ class RomagramHook : IXposedHookLoadPackage {
     private fun collectUsers(node: Any?) {
         when (node) {
             is JSONObject -> {
-                val un = node.optString("username", "")
-                if (un.isNotEmpty() && !un.startsWith("http")) {
-                    for (k in USER_ID_KEYS) {
-                        val v = node.optString(k, "")
-                        if (v.isNotEmpty() && v != "0") putUser(v, un)
-                    }
-                }
+                collectUserNode(node)
                 val keys = node.keys()
                 while (keys.hasNext()) collectUsers(node.opt(keys.next()))
             }
             is JSONArray -> {
                 for (i in 0 until node.length()) collectUsers(node.opt(i))
+            }
+        }
+    }
+
+    private fun collectUserNode(node: JSONObject) {
+        val un = node.optString("username", "")
+        if (un.isNotEmpty() && !un.startsWith("http")) {
+            for (k in USER_ID_KEYS) {
+                val v = node.optString(k, "")
+                if (v.isNotEmpty() && v != "0") putUser(v, un)
             }
         }
     }
@@ -2160,6 +2244,7 @@ class RomagramHook : IXposedHookLoadPackage {
                 }
             }
             is JSONObject -> {
+                collectUserNode(node)
                 var user = inheritedUser
                 var full = inheritedFull
                 val u = node.optJSONObject("user")
@@ -2174,6 +2259,14 @@ class RomagramHook : IXposedHookLoadPackage {
                 val entry = tryBuildMediaEntry(node, user, full)
                 if (entry != null) {
                     out.add(entry)
+                    // This traversal also feeds the user directory; collect users
+                    // from descendants without building nested media duplicates.
+                    val childKeys = node.keys()
+                    while (childKeys.hasNext()) {
+                        val k = childKeys.next()
+                        if (k == "client_hints") continue
+                        collectUsers(node.opt(k))
+                    }
                     return
                 }
                 val keys = node.keys()
@@ -2370,62 +2463,66 @@ class RomagramHook : IXposedHookLoadPackage {
 
     private data class ScoredMedia(val entry: MediaEntry, val score: Int, val order: Long)
 
-    private fun collectVisibleImageUrls(
-        view: View,
-        screenW: Int,
-        screenH: Int,
-        out: MutableList<Pair<Long, String>>
-    ) {
+    private class VisibleScan {
+        val texts = LinkedHashSet<String>()
+        val imageUrls = ArrayList<Pair<Long, String>>()
+        var hasVideoSurface = false
+    }
+
+    /**
+     * Collects visible texts, rendered image URLs and video surface presence in
+     * one depth-first pass. The old code walked the whole decor view three times
+     * and allocated a Rect per visible node, which could stall a tap frame.
+     */
+    private fun scanVisibleViews(view: View, screenW: Int, screenH: Int, scan: VisibleScan, rect: Rect) {
         if (view.visibility != View.VISIBLE) return
         if (view.tag == "romagram_dl_fab") return
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
-                collectVisibleImageUrls(view.getChildAt(i), screenW, screenH, out)
+                scanVisibleViews(view.getChildAt(i), screenW, screenH, scan, rect)
             }
         }
         if (!view.isShown) return
         val cls = view.javaClass.name
-        if (!cls.contains("IgImageView")) return
-        val rect = Rect()
+        val isText = view is TextView
+        val isImage = cls.contains("IgImageView")
+        val isTexture = cls.contains("TextureView") || cls.contains("SurfaceView")
+        val cdSeq = view.contentDescription
+        if (!isText && !isImage && !isTexture && cdSeq.isNullOrBlank()) return
         if (!view.getGlobalVisibleRect(rect)) return
+        if (isTexture && !scan.hasVideoSurface &&
+            rect.width() > screenW / 4 && rect.height() > screenH / 4
+        ) {
+            scan.hasVideoSurface = true
+        }
         if (rect.width() <= 0 || rect.height() <= 0) return
         if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= screenW || rect.top >= screenH) return
-        val area = rect.width().toLong() * rect.height().toLong()
-        if (area < (screenW.toLong() * screenH.toLong()) / 12) return
-        for (field in arrayOf("A0F", "A0E", "A0D")) {
-            val imgUrl = try {
-                XposedHelpers.getObjectField(view, field)
-            } catch (t: Throwable) {
-                null
-            } ?: continue
-            val url = try {
-                XposedHelpers.callMethod(imgUrl, "getUrl") as? String
-            } catch (t: Throwable) {
-                null
-            }
-            if (!url.isNullOrEmpty()) {
-                out.add(area to url)
-                break
-            }
+        if (isText) {
+            val text = (view as TextView).text?.toString()
+            if (!text.isNullOrBlank()) scan.texts.add(text)
         }
-    }
-
-    private fun hasVisibleTextureView(view: View, screenW: Int, screenH: Int): Boolean {
-        if (view.visibility != View.VISIBLE) return false
-        if (view.javaClass.name.contains("TextureView") || view.javaClass.name.contains("SurfaceView")) {
-            if (view.isShown) {
-                val rect = Rect()
-                if (view.getGlobalVisibleRect(rect) && rect.width() > screenW / 4 && rect.height() > screenH / 4) {
-                    return true
+        val cd = if (cdSeq != null) cdSeq.toString() else null
+        if (!cd.isNullOrBlank() && cd != "Romagram download media") scan.texts.add(cd)
+        if (isImage) {
+            val area = rect.width().toLong() * rect.height().toLong()
+            if (area < (screenW.toLong() * screenH.toLong()) / 12) return
+            for (field in arrayOf("A0F", "A0E", "A0D")) {
+                val imgUrl = try {
+                    XposedHelpers.getObjectField(view, field)
+                } catch (t: Throwable) {
+                    null
+                } ?: continue
+                val url = try {
+                    XposedHelpers.callMethod(imgUrl, "getUrl") as? String
+                } catch (t: Throwable) {
+                    null
+                }
+                if (!url.isNullOrEmpty()) {
+                    scan.imageUrls.add(area to url)
+                    break
                 }
             }
         }
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) {
-                if (hasVisibleTextureView(view.getChildAt(i), screenW, screenH)) return true
-            }
-        }
-        return false
     }
 
     private fun urlPathKey(url: String): String = url.substringBefore('?').substringBefore('#')
@@ -2453,14 +2550,14 @@ class RomagramHook : IXposedHookLoadPackage {
         val dm = activity.resources.displayMetrics
         val screenW = if (decor.width > 0) decor.width else dm.widthPixels
         val screenH = if (decor.height > 0) decor.height else dm.heightPixels
-        val visible = LinkedHashSet<String>()
-        collectVisibleTexts(decor, screenW, screenH, visible)
-        val imageUrLs = ArrayList<Pair<Long, String>>()
+        val scan = VisibleScan()
         try {
-            collectVisibleImageUrls(decor, screenW, screenH, imageUrLs)
+            scanVisibleViews(decor, screenW, screenH, scan, Rect())
         } catch (t: Throwable) {
-            Log.w(TAG, "Visible image URL scan failed: ${t.message}")
+            Log.w(TAG, "Visible view scan failed: ${t.message}")
         }
+        val visible = scan.texts
+        val imageUrLs = scan.imageUrls
         imageUrLs.sortByDescending { it.first }
         val visiblePaths = imageUrLs.map { urlPathKey(it.second) }.toSet()
         val snapshot = synchronized(mediaCacheLock) {
@@ -2487,7 +2584,7 @@ class RomagramHook : IXposedHookLoadPackage {
             }
         }
         val topScreenUrl = imageUrLs.firstOrNull()?.second
-        val hasVideoSurface = hasVisibleTextureView(decor, screenW, screenH)
+        val hasVideoSurface = scan.hasVideoSurface
         if (snapshot.isEmpty()) {
             if (!topScreenUrl.isNullOrEmpty() && !hasVideoSurface) {
                 startDirectImageDownload(activity, topScreenUrl)
@@ -2521,25 +2618,6 @@ class RomagramHook : IXposedHookLoadPackage {
         } else {
             showMediaChooser(activity, scored.take(15).map { it.entry }, "Choose media")
         }
-    }
-
-    private fun collectVisibleTexts(view: View, screenW: Int, screenH: Int, out: MutableSet<String>) {
-        if (view.visibility != View.VISIBLE) return
-        if (view.tag == "romagram_dl_fab") return
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) {
-                collectVisibleTexts(view.getChildAt(i), screenW, screenH, out)
-            }
-        }
-        if (!view.isShown) return
-        val rect = Rect()
-        if (!view.getGlobalVisibleRect(rect)) return
-        if (rect.width() <= 0 || rect.height() <= 0) return
-        if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= screenW || rect.top >= screenH) return
-        val text = (view as? TextView)?.text?.toString()
-        if (!text.isNullOrBlank()) out.add(text)
-        val cd = view.contentDescription?.toString()
-        if (!cd.isNullOrBlank() && cd != "Romagram download media") out.add(cd)
     }
 
     private fun scoreCandidates(entries: List<MediaEntry>, visible: List<String>): List<ScoredMedia> {
@@ -2738,6 +2816,11 @@ class RomagramHook : IXposedHookLoadPackage {
 
     private fun scheduleDexScan(context: Context, apkPath: String, cl: ClassLoader, force: Boolean) {
         bgExecutor.execute {
+            try {
+                BrandAssets.preload()
+            } catch (t: Throwable) {
+                Log.w(TAG, "Brand asset preload failed: ${t.javaClass.simpleName}: ${t.message}")
+            }
             val report = DexTargets.resolve(context, apkPath, forceRescan = force)
             Log.i(TAG, "DexKit diagnostics ready: ${report.sumOf { it.descriptors.size }} cached match(es)")
         }

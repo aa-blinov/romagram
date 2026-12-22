@@ -211,6 +211,14 @@ class LandingPageTests(unittest.TestCase):
         self.assertNotIn("unpkg.com", HTML.lower())
         self.assertNotIn("cdnjs", HTML.lower())
 
+    def test_motion_stays_compositor_friendly(self):
+        for removed in ["setUpMagnetic", "data-magnetic", "--mag-x", "--tilt-x", "--glare-x", "--hero-px"]:
+            self.assertNotIn(removed, HTML + CSS + JS)
+        self.assertNotIn("pointermove", JS)
+        self.assertIn("animation-timeline: scroll(root block)", CSS)
+        self.assertIn("hasScrollTimeline", JS)
+        self.assertIn("(hover: none), (max-width: 760px)", CSS)
+
 
 if __name__ == "__main__":
     unittest.main()

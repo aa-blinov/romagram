@@ -275,7 +275,7 @@ p {
   text-align: center;
   cursor: pointer;
   touch-action: manipulation;
-  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+  transform: translate3d(0, 0, 0);
   transition:
     transform 240ms var(--ease-out-expo),
     background-color 180ms ease,
@@ -305,11 +305,11 @@ p {
 }
 
 .btn:hover {
-  transform: translate3d(var(--mag-x, 0px), calc(var(--mag-y, 0px) - 2px), 0);
+  transform: translate3d(0, -2px, 0);
 }
 
 .btn:active {
-  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(0.98);
+  transform: translate3d(0, 0, 0) scale(0.98);
 }
 
 .btn-icon {
@@ -444,6 +444,19 @@ p {
   transform: scaleX(0);
   transform-origin: left;
   will-change: transform;
+}
+
+/* Let the compositor drive the progress bar when scroll timelines exist. */
+@supports (animation-timeline: scroll()) {
+  .page-progress span {
+    animation: page-progress-fill linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+
+@keyframes page-progress-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 .site-header {
@@ -584,8 +597,6 @@ p {
 /* Hero */
 .hero {
   --hero-progress: 0;
-  --hero-px: 0;
-  --hero-py: 0;
   position: relative;
   min-height: var(--hero-h);
   height: var(--hero-h);
@@ -807,8 +818,8 @@ p {
   z-index: 1;
   transform:
     translate3d(
-      calc(var(--hero-px) * -10px),
-      calc(14% + var(--hero-progress) * 86px + var(--hero-py) * -5px),
+      0,
+      calc(14% + var(--hero-progress) * 86px),
       0
     )
     scale(1.03);
@@ -818,8 +829,8 @@ p {
   z-index: 3;
   transform:
     translate3d(
-      calc(var(--hero-px) * -22px),
-      calc(222px + var(--hero-progress) * 48px + var(--hero-py) * -9px),
+      0,
+      calc(222px + var(--hero-progress) * 48px),
       0
     )
     scale(0.75);
@@ -829,8 +840,8 @@ p {
   z-index: 5;
   transform:
     translate3d(
-      calc(var(--hero-px) * -36px),
-      calc(48px + var(--hero-progress) * 18px + var(--hero-py) * -14px),
+      0,
+      calc(48px + var(--hero-progress) * 18px),
       0
     )
     scale(1.02);
@@ -1048,7 +1059,6 @@ html:not(.js) .ornament-rule span {
 .phone-perspective {
   position: relative;
   z-index: 2;
-  perspective: 1100px;
 }
 
 .phone {
@@ -1061,20 +1071,12 @@ html:not(.js) .ornament-rule span {
     0 42px 84px rgba(58, 24, 34, 0.36),
     0 12px 26px rgba(58, 24, 34, 0.2),
     inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  transform:
-    rotateX(calc(var(--tilt-y, 0) * 1deg))
-    rotateY(calc(var(--tilt-x, 0) * 1deg))
-    rotate(-1.8deg);
-  transition: transform 280ms var(--ease-out-expo), box-shadow 340ms ease;
-  will-change: transform;
+  transform: rotate(-1.8deg);
+  transition: transform 280ms var(--ease-out-expo);
 }
 
 .showcase-stage:hover .phone {
-  transform:
-    rotateX(calc(var(--tilt-y, 0) * 1deg))
-    rotateY(calc(var(--tilt-x, 0) * 1deg))
-    rotate(0deg)
-    translateY(-4px);
+  transform: rotate(0deg) translateY(-4px);
   box-shadow:
     0 52px 96px rgba(58, 24, 34, 0.4),
     0 14px 28px rgba(58, 24, 34, 0.22),
@@ -1189,7 +1191,7 @@ html:not(.js) .ornament-rule span {
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    circle at var(--glare-x, 30%) var(--glare-y, 20%),
+    circle at 30% 20%,
     rgba(255, 255, 255, 0.22) 0%,
     rgba(255, 255, 255, 0) 56%
   );
@@ -2501,8 +2503,8 @@ html:not(.js) .steps-track path {
   to {
     opacity: 0.96;
     transform: translate3d(
-      calc(var(--hero-px) * -10px),
-      calc(14% + var(--hero-progress) * 86px + var(--hero-py) * -5px),
+      0,
+      calc(14% + var(--hero-progress) * 86px),
       0
     ) scale(1.03);
   }
@@ -2516,8 +2518,8 @@ html:not(.js) .steps-track path {
   to {
     opacity: 1;
     transform: translate3d(
-      calc(var(--hero-px) * -22px),
-      calc(222px + var(--hero-progress) * 48px + var(--hero-py) * -9px),
+      0,
+      calc(222px + var(--hero-progress) * 48px),
       0
     ) scale(0.75);
   }
@@ -2531,8 +2533,8 @@ html:not(.js) .steps-track path {
   to {
     opacity: 1;
     transform: translate3d(
-      calc(var(--hero-px) * -36px),
-      calc(48px + var(--hero-progress) * 18px + var(--hero-py) * -14px),
+      0,
+      calc(48px + var(--hero-progress) * 18px),
       0
     ) scale(1.02);
   }
@@ -2870,7 +2872,7 @@ html:not(.js) .steps-track path {
 
   .hero-layer-horizon {
     transform: translate3d(
-      calc(var(--hero-px) * -10px),
+      0,
       calc(22% + var(--hero-progress) * 86px),
       0
     ) scale(1.02);
@@ -2878,7 +2880,7 @@ html:not(.js) .steps-track path {
 
   .hero-layer-midground {
     transform: translate3d(
-      calc(var(--hero-px) * -22px),
+      0,
       calc(168px + var(--hero-progress) * 48px),
       0
     ) scale(0.58);
@@ -2886,7 +2888,7 @@ html:not(.js) .steps-track path {
 
   .hero-layer-foreground {
     transform: translate3d(
-      calc(var(--hero-px) * -36px),
+      0,
       calc(48px + var(--hero-progress) * 18px),
       0
     ) scale(1.0);
@@ -2930,6 +2932,67 @@ html:not(.js) .steps-track path {
   .hero-layer,
   .phone {
     will-change: auto;
+  }
+}
+
+/* Touch and small screens keep the illustrations intact but stop continuous
+   SVG paint loops, so scroll frames stay compositor-only. */
+@media (hover: none), (max-width: 760px) {
+  .hero-sun-glow,
+  .hero-heart,
+  .stage-ring-outer,
+  .backdrop-heart,
+  .love-heart,
+  .feature-card.is-visible .ghost-veil,
+  .feature-card.is-visible .ghost-dash,
+  .feature-card.is-visible .ghost-ring-1,
+  .feature-card.is-visible .ghost-ring-2,
+  .feature-card.is-visible .ghost-status-dot,
+  .feature-card.is-visible .ads-card-mid,
+  .feature-card.is-visible .ads-card-top,
+  .feature-card.is-visible .ads-card-bot,
+  .feature-card.is-visible .dl-arrow-wrap,
+  .feature-card.is-visible .dl-tray,
+  .feature-card.is-visible .tel-stream-clean,
+  .feature-card.is-visible .tel-stream-blocked,
+  .feature-card.is-visible .tel-pulse,
+  .feature-card.is-visible .up-arrow-chip,
+  .feature-card.is-visible .id-knob-1,
+  .feature-card.is-visible .id-knob-2,
+  .feature-card.is-visible .id-selector-pill {
+    animation: none;
+  }
+
+  .feature-card.is-visible .ghost-veil,
+  .feature-card.is-visible .ghost-dash {
+    opacity: 0;
+  }
+
+  .feature-card.is-visible .dl-ring {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .feature-card.is-visible .dl-arrow-wrap {
+    opacity: 0;
+  }
+
+  .feature-card.is-visible .dl-check {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .feature-card.is-visible .up-progress {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .feature-card.is-visible .up-bar-1,
+  .feature-card.is-visible .up-bar-2,
+  .feature-card.is-visible .up-bar-3,
+  .feature-card.is-visible .up-bar-4 {
+    animation: none;
   }
 }
 

@@ -75,4 +75,19 @@ class HotPathRulesTest {
         assertTrue(ResponseRewriteRules.qualityMayChange("""{"video_versions":[]}"""))
         assertTrue(ResponseRewriteRules.qualityMayChange("""{"image_versions":{}}"""))
     }
+
+    @Test
+    fun bytePrefilterMatchesStringRules() {
+        assertFalse(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[]}""".toByteArray()))
+        assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"ad_id":"1"}]}""".toByteArray()))
+        assertTrue(ResponseRewriteRules.adsMayChange("clips", """{"items":[{"ad":{"x":1}}]}""".toByteArray()))
+        assertTrue(ResponseRewriteRules.adsMayChange("tray", """{"tray":[]}""".toByteArray()))
+        assertFalse(ResponseRewriteRules.adsMayChange("injected_reels", """{"items":[]}""".toByteArray()))
+        assertTrue(ResponseRewriteRules.adsMayChange("injected_reels", """{"reels":{}}""".toByteArray()))
+        assertTrue(ResponseRewriteRules.adsMayChange("async_ads", """{"ad_media_items":[]}""".toByteArray()))
+        assertTrue(ResponseRewriteRules.adsMayChange("async_ads", """{"netego_media_items":[]}""".toByteArray()))
+        assertFalse(ResponseRewriteRules.qualityMayChange("""{"feed_items":[]}""".toByteArray()))
+        assertTrue(ResponseRewriteRules.qualityMayChange("""{"video_versions":[]}""".toByteArray()))
+        assertTrue(ResponseRewriteRules.qualityMayChange("""{"image_versions2":{}}""".toByteArray()))
+    }
 }

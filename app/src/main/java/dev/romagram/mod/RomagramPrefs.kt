@@ -79,8 +79,19 @@ object RomagramPrefs {
     fun isEnabled(key: String, default: Boolean = false): Boolean =
         enabledCache[key] ?: default
 
+    // Installed by the main-process hook so toggles that gate global systems
+    // (TextView.setText, Activity.startActivity, ViewPager2 touch) can attach
+    // their hooks only when actually enabled.
+    @Volatile
+    private var changeListener: ((String, Boolean) -> Unit)? = null
+
+    fun setChangeListener(listener: ((String, Boolean) -> Unit)?) {
+        changeListener = listener
+    }
+
     fun setEnabled(key: String, value: Boolean) {
         val p = prefs ?: return
+        var changed = false
         synchronized(this) {
             p.edit().putBoolean(key, value).apply()
             val current = enabledCache
@@ -88,6 +99,13 @@ object RomagramPrefs {
                 val next = HashMap(current)
                 next[key] = value
                 enabledCache = next
+                changed = true
+            }
+        }
+        if (changed) {
+            try {
+                changeListener?.invoke(key, value)
+            } catch (_: Throwable) {
             }
         }
     }

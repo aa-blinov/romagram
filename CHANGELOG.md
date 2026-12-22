@@ -2,6 +2,19 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.2.4] — 2026-12-22
+
+### Changed — UI smoothness and reactive overhead removal
+
+- Optional UI hooks now attach only when their toggle is enabled: swipe navigation (`ViewPager2` touch path), external browser (`Activity.startActivity`) and clickable comment links (`TextView.setText`) are no longer hooked on default installs. Enabling a toggle in the settings dialog installs its hook immediately; already-enabled toggles attach after prefs load on app start.
+- UI-only hooks (settings row, brand download icon, action bar long press, native download menus, activity lifecycle) are installed only in the main app process, keeping worker processes limited to network/response hooks they can actually use. The diagnostic DexKit scan and brand-asset preload also run only in the main process instead of every worker process at cold start.
+- Brand bitmaps (`logoWide`, `logo`, download icon) preload once on the background executor during startup so the first Settings dialog or overflow menu no longer decodes Base64/PNG on the UI thread; decoding is double-checked and thread-safe.
+- Download tap view scan replaced three full decor-view traversals with one depth-first pass and a reused `Rect`, and skips irrelevant view class/content-description lookups.
+- Response rewriting checks ASCII ad/quality markers directly on the response bytes before UTF-8 decoding, and takes a direct JSON path for single-line bodies; media indexing collects users in the same traversal as media entries instead of walking the parsed tree twice.
+- Landing page removed pointer-driven hero parallax, magnetic buttons, phone tilt/glare tracking and their unused CSS variables/layers, so scroll and pointer frames never run JS lerp updates or 3D transforms.
+- Landing page scroll progress bar uses a CSS scroll-driven animation where supported (compositor-only, JS skips per-frame style writes), and touch/small screens keep the feature illustrations static while scrolling by disabling continuous SVG paint loops.
+- Verified: 19 module JVM tests, 22 site/repository tests and house-style check pass. Desktop/mobile Playwright smoke checks show no console errors or horizontal overflow, compositor-driven progress bar, and static touch SVG vignettes. Android 15 emulator upgrades over v0.2.3 preserve login/settings; default startup installs no swipe/external-browser/linkify hooks, enabling each toggle attaches its hook immediately, swipe lock applies and defaults restore cleanly; Download menu scans in one pass and saves a Reel MP4; the clone build boots without UI hooks or DexKit scans in `:mqtt`.
+
 ## [0.2.3] — 2026-12-22
 
 ### Changed — performance and battery

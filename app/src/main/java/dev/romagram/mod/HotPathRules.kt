@@ -86,7 +86,21 @@ object ResponseRewriteRules {
         "\"video_versions\""
     )
 
+    private val AD_MARKER_BYTES = AD_MARKERS.map { it.toByteArray(Charsets.US_ASCII) }.toTypedArray()
+    private val QUALITY_MARKER_BYTES = QUALITY_MARKERS.map { it.toByteArray(Charsets.US_ASCII) }.toTypedArray()
+
     fun qualityMayChange(text: String): Boolean = containsAny(text, QUALITY_MARKERS)
+
+    fun qualityMayChange(bytes: ByteArray): Boolean = containsAny(bytes, QUALITY_MARKER_BYTES)
+
+    fun adsMayChange(kind: String?, bytes: ByteArray): Boolean = when (kind) {
+        null -> false
+        "tray", "reels_media_stream" -> true
+        "timeline", "clips", "explore" -> containsAny(bytes, AD_MARKER_BYTES)
+        "injected_reels" -> containsAscii(bytes, REELS_KEY_BYTES)
+        "async_ads" -> containsAscii(bytes, ASYNC_AD_KEY_BYTES) || containsAscii(bytes, ASYNC_NETEGO_KEY_BYTES)
+        else -> false
+    }
 
     fun adsMayChange(kind: String?, text: String): Boolean = when (kind) {
         null -> false
@@ -105,4 +119,31 @@ object ResponseRewriteRules {
         }
         return false
     }
+
+    private fun containsAny(bytes: ByteArray, markers: Array<ByteArray>): Boolean {
+        for (marker in markers) {
+            if (containsAscii(bytes, marker)) return true
+        }
+        return false
+    }
+
+    private fun containsAscii(bytes: ByteArray, pattern: ByteArray): Boolean {
+        if (pattern.isEmpty() || bytes.size < pattern.size) return false
+        val first = pattern[0]
+        val lastStart = bytes.size - pattern.size
+        var i = 0
+        while (i <= lastStart) {
+            if (bytes[i] == first) {
+                var j = 1
+                while (j < pattern.size && bytes[i + j] == pattern[j]) j++
+                if (j == pattern.size) return true
+            }
+            i++
+        }
+        return false
+    }
+
+    private val REELS_KEY_BYTES = "\"reels\"".toByteArray(Charsets.US_ASCII)
+    private val ASYNC_AD_KEY_BYTES = "\"ad_media_items\"".toByteArray(Charsets.US_ASCII)
+    private val ASYNC_NETEGO_KEY_BYTES = "\"netego_media_items\"".toByteArray(Charsets.US_ASCII)
 }

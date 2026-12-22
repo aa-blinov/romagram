@@ -452,6 +452,10 @@
     var lastActiveNav = -2;
     var ticking = false;
     var measureTimer = 0;
+    var hasScrollTimeline = Boolean(
+      window.CSS && window.CSS.supports &&
+      window.CSS.supports("animation-timeline", "scroll()")
+    );
 
     function clamp(value, min, max) {
       return Math.min(max === undefined ? 1 : max, Math.max(min === undefined ? 0 : min, value));
@@ -476,8 +480,6 @@
 
       if (!isDesktopHero && hero && lastHeroProgress !== 0) {
         hero.style.removeProperty("--hero-progress");
-        hero.style.removeProperty("--hero-px");
-        hero.style.removeProperty("--hero-py");
         lastHeroProgress = 0;
       }
 
@@ -511,7 +513,7 @@
     function renderScroll() {
       var y = window.pageYOffset || root.scrollTop || 0;
 
-      if (progress) {
+      if (progress && !hasScrollTimeline) {
         progress.style.transform = "scaleX(" + clamp(y / docRange).toFixed(4) + ")";
       }
 
@@ -563,55 +565,6 @@
       }
     }
 
-    // Pointer parallax scoped strictly to .hero on fine-pointer desktops
-    var targetPx = 0;
-    var targetPy = 0;
-    var currentPx = 0;
-    var currentPy = 0;
-    var lerpFrame = 0;
-
-    function animatePointer() {
-      currentPx += (targetPx - currentPx) * 0.08;
-      currentPy += (targetPy - currentPy) * 0.08;
-      hero.style.setProperty("--hero-px", currentPx.toFixed(4));
-      hero.style.setProperty("--hero-py", currentPy.toFixed(4));
-      if (Math.abs(targetPx - currentPx) > 0.002 || Math.abs(targetPy - currentPy) > 0.002) {
-        lerpFrame = window.requestAnimationFrame(animatePointer);
-      } else {
-        lerpFrame = 0;
-      }
-    }
-
-    if (hero && finePointer.matches && !prefersReduced.matches) {
-      var heroRect = null;
-      hero.addEventListener("pointerenter", function () {
-        heroRect = hero.getBoundingClientRect();
-      }, { passive: true });
-
-      hero.addEventListener("pointermove", function (event) {
-        if (!isDesktopHero) {
-          return;
-        }
-        if (!heroRect) {
-          heroRect = hero.getBoundingClientRect();
-        }
-        targetPx = clamp(((event.clientX - heroRect.left) / heroRect.width - 0.5) * 2, -1, 1);
-        targetPy = clamp(((event.clientY - heroRect.top) / heroRect.height - 0.5) * 2, -1, 1);
-        if (!lerpFrame) {
-          lerpFrame = window.requestAnimationFrame(animatePointer);
-        }
-      }, { passive: true });
-
-      hero.addEventListener("pointerleave", function () {
-        heroRect = null;
-        targetPx = 0;
-        targetPy = 0;
-        if (!lerpFrame) {
-          lerpFrame = window.requestAnimationFrame(animatePointer);
-        }
-      });
-    }
-
     window.addEventListener("scroll", requestRender, { passive: true });
     window.addEventListener("resize", scheduleLayoutMeasure, { passive: true });
     window.addEventListener("load", measureLayout);
@@ -625,7 +578,6 @@
     var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-showcase-tab]"));
     var focusBox = document.querySelector("[data-phone-focus]");
     var stage = document.querySelector("[data-phone-stage]");
-    var phone = document.querySelector("[data-phone]");
     if (!tabs.length || !focusBox) {
       return;
     }
@@ -679,7 +631,7 @@
         entries.forEach(function (entry) {
           if (entry.isIntersecting && !userTouched && !cycleTimer) {
             cycleTimer = window.setInterval(function () {
-              if (!userTouched) {
+              if (!document.hidden && !userTouched) {
                 selectTab(activeIndex + 1, false);
               }
             }, 4200);
@@ -694,53 +646,7 @@
       }
     }
 
-    // Cursor-tracked 3D tilt and specular glare on fine-pointer desktops only
-    if (stage && phone && finePointer.matches && !prefersReduced.matches) {
-      var stageRect = null;
-      stage.addEventListener("pointerenter", function () {
-        stageRect = stage.getBoundingClientRect();
-      }, { passive: true });
-
-      stage.addEventListener("pointermove", function (event) {
-        if (!stageRect) {
-          stageRect = stage.getBoundingClientRect();
-        }
-        var nx = ((event.clientX - stageRect.left) / stageRect.width - 0.5) * 2;
-        var ny = ((event.clientY - stageRect.top) / stageRect.height - 0.5) * 2;
-        phone.style.setProperty("--tilt-x", (nx * 7.5).toFixed(2));
-        phone.style.setProperty("--tilt-y", (ny * -6.5).toFixed(2));
-        phone.style.setProperty("--glare-x", ((nx * 0.5 + 0.5) * 100).toFixed(1) + "%");
-        phone.style.setProperty("--glare-y", ((ny * 0.5 + 0.5) * 100).toFixed(1) + "%");
-      }, { passive: true });
-
-      stage.addEventListener("pointerleave", function () {
-        stageRect = null;
-        phone.style.setProperty("--tilt-x", "0");
-        phone.style.setProperty("--tilt-y", "0");
-      });
-    }
-
     selectTab(0, false);
-  }
-
-  function setUpMagnetic() {
-    if (!finePointer.matches || prefersReduced.matches) {
-      return;
-    }
-    Array.prototype.forEach.call(document.querySelectorAll("[data-magnetic]"), function (el) {
-      el.addEventListener("pointermove", function (event) {
-        var rect = el.getBoundingClientRect();
-        var dx = ((event.clientX - rect.left) / rect.width - 0.5) * 8;
-        var dy = ((event.clientY - rect.top) / rect.height - 0.5) * 6;
-        el.style.setProperty("--mag-x", dx.toFixed(2) + "px");
-        el.style.setProperty("--mag-y", dy.toFixed(2) + "px");
-      }, { passive: true });
-
-      el.addEventListener("pointerleave", function () {
-        el.style.setProperty("--mag-x", "0px");
-        el.style.setProperty("--mag-y", "0px");
-      });
-    });
   }
 
   function setUpWaxSeal() {
@@ -802,7 +708,6 @@
     setUpViewportPlayState();
     setUpScrollEngine();
     setUpShowcase();
-    setUpMagnetic();
     setUpWaxSeal();
   }
 
