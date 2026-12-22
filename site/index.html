@@ -16,11 +16,17 @@
   <link rel="canonical" href="https://aa-blinov.github.io/romagram/">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="preload" href="assets/hero-horizon.webp" as="image" type="image/webp" fetchpriority="high">
-  <link rel="preload" href="assets/hero-midground.webp" as="image" type="image/webp" fetchpriority="high">
-  <link rel="preload" href="assets/hero-foreground.webp" as="image" type="image/webp" fetchpriority="high">
+  <style>html,body{margin:0;background:#f6efe2;color:#0b0d10}html.i18n-boot [data-i18n]{visibility:hidden}</style>
+  <script>(function(){var r=document.documentElement,l="en";try{var q=new URLSearchParams(location.search).get("lang");if(q==="ru"||q==="en"){l=q;}else{var a=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<a.length;i++){if(String(a[i]).toLowerCase().indexOf("ru")===0){l="ru";break;}}}}catch(e){}r.lang=l;r.classList.add("js");if(l==="ru"){r.classList.add("i18n-boot");window.setTimeout(function(){r.classList.remove("i18n-boot");},1500);}})();</script>
+  <link rel="preload" href="assets/fonts/Onest-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
+  <link rel="preload" href="assets/hero-horizon.webp" as="image" type="image/webp" media="(min-width: 681px)" fetchpriority="high">
+  <link rel="preload" href="assets/hero-midground.webp" as="image" type="image/webp" media="(min-width: 681px)" fetchpriority="high">
+  <link rel="preload" href="assets/hero-foreground.webp" as="image" type="image/webp" media="(min-width: 681px)" fetchpriority="high">
+  <link rel="preload" href="assets/hero-horizon-sm.webp" as="image" type="image/webp" media="(max-width: 680px)" fetchpriority="high">
+  <link rel="preload" href="assets/hero-midground-sm.webp" as="image" type="image/webp" media="(max-width: 680px)" fetchpriority="high">
+  <link rel="preload" href="assets/hero-foreground-sm.webp" as="image" type="image/webp" media="(max-width: 680px)" fetchpriority="high">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -50,7 +56,7 @@
   <header class="site-header" data-header>
     <nav class="nav-shell wrap" aria-label="Primary navigation">
       <a class="brand" href="#top" aria-label="Romagram home">
-        <img src="assets/app-icon.png" width="32" height="32" decoding="async" alt="">
+        <img src="assets/app-icon-96.webp" width="32" height="32" decoding="async" alt="">
         <span>Romagram</span>
       </a>
       <div class="nav-links" id="nav-links" data-nav-links>
@@ -115,9 +121,18 @@
       </div>
 
       <div class="hero-scene" aria-hidden="true">
-        <img class="hero-layer hero-layer-horizon" fetchpriority="high" decoding="async" src="assets/hero-horizon.webp" width="2172" height="724" alt="">
-        <img class="hero-layer hero-layer-midground" fetchpriority="high" decoding="async" src="assets/hero-midground.webp" width="2172" height="724" alt="">
-        <img class="hero-layer hero-layer-foreground" fetchpriority="high" decoding="async" src="assets/hero-foreground.webp" width="2172" height="724" alt="">
+        <picture class="hero-pic">
+          <source media="(max-width: 680px)" srcset="assets/hero-horizon-sm.webp" type="image/webp">
+          <img class="hero-layer hero-layer-horizon" fetchpriority="high" decoding="async" src="assets/hero-horizon.webp" width="2172" height="724" alt="">
+        </picture>
+        <picture class="hero-pic">
+          <source media="(max-width: 680px)" srcset="assets/hero-midground-sm.webp" type="image/webp">
+          <img class="hero-layer hero-layer-midground" fetchpriority="high" decoding="async" src="assets/hero-midground.webp" width="2172" height="724" alt="">
+        </picture>
+        <picture class="hero-pic">
+          <source media="(max-width: 680px)" srcset="assets/hero-foreground-sm.webp" type="image/webp">
+          <img class="hero-layer hero-layer-foreground" fetchpriority="high" decoding="async" src="assets/hero-foreground.webp" width="2172" height="724" alt="">
+        </picture>
       </div>
 
     </section>
@@ -151,7 +166,7 @@
                 <span class="phone-btn phone-btn-vol" aria-hidden="true"></span>
                 <span class="phone-btn phone-btn-pwr" aria-hidden="true"></span>
                 <div class="phone-screen">
-                  <img class="phone-shot" src="assets/app-settings.png" width="720" height="1600" loading="lazy" decoding="async" alt="Romagram settings dialog inside Instagram" data-i18n-alt="showcaseAlt">
+                  <picture><source srcset="assets/app-settings.webp" type="image/webp"><img class="phone-shot" src="assets/app-settings.png" width="720" height="1600" loading="lazy" decoding="async" fetchpriority="low" alt="Romagram settings dialog inside Instagram" data-i18n-alt="showcaseAlt"></picture>
                   <div class="phone-focus" data-phone-focus aria-hidden="true">
                     <span class="phone-focus-band"></span>
                     <span class="phone-focus-accent"></span>
@@ -359,7 +374,7 @@
             <div class="feature-visual tint-dark">
               <svg class="feature-art art-identity" viewBox="0 0 320 220" fill="none" aria-hidden="true">
                 <rect x="64" y="28" width="192" height="164" rx="20" fill="#fffdf8"/>
-                <image href="assets/app-icon.png" x="82" y="44" width="32" height="32" clip-path="url(#clip-app-icon)"/>
+                <image href="assets/app-icon-96.webp" x="82" y="44" width="32" height="32" clip-path="url(#clip-app-icon)"/>
                 <rect x="124" y="51" width="76" height="8" rx="4" fill="#17271f"/>
                 <rect x="124" y="64" width="52" height="5" rx="2.5" fill="#17271f" fill-opacity="0.26"/>
                 <g transform="translate(82, 92)">
@@ -573,7 +588,7 @@
           </a>
         </div>
       </div>
-      <img class="closing-horizon" src="assets/hero-horizon.webp" loading="lazy" decoding="async" width="2172" height="724" alt="" aria-hidden="true">
+      <picture class="closing-pic"><source media="(max-width: 680px)" srcset="assets/hero-horizon-sm.webp" type="image/webp"><img class="closing-horizon" src="assets/hero-horizon.webp" loading="lazy" decoding="async" width="2172" height="724" alt="" aria-hidden="true"></picture>
     </section>
   </main>
 
@@ -581,7 +596,7 @@
     <div class="wrap footer-grid">
       <div class="footer-brand">
         <a class="brand" href="#top">
-          <img src="assets/app-icon.png" width="30" height="30" loading="lazy" decoding="async" alt="">
+          <img src="assets/app-icon-96.webp" width="30" height="30" loading="lazy" decoding="async" alt="">
           <span>Romagram</span>
         </a>
         <p class="footer-tagline" data-i18n="footerTagline">A quieter Instagram for Android.</p>

@@ -1,6 +1,7 @@
 @font-face {
   font-family: "Onest";
-  src: url("assets/fonts/Onest-Variable.ttf") format("truetype");
+  src: url("assets/fonts/Onest-Variable.woff2") format("woff2"),
+       url("assets/fonts/Onest-Variable.ttf") format("truetype");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -790,6 +791,11 @@ p {
 }
 
 /* Layered landscape scene with soft horizontal edge dissolve (no solid side bars) */
+picture.hero-pic,
+picture.closing-pic {
+  display: contents;
+}
+
 .hero-scene {
   position: absolute;
   z-index: 2;
@@ -848,61 +854,76 @@ p {
 }
 
 
-/* Choreographed initial hero entrance (gated under .js so no-JS always sees content) */
-.js .hero-eyebrow .eyebrow-rule {
+/* Snappy choreographed hero entrance (plays cleanly after synchronous lang boot) */
+.js.i18n-boot .hero-eyebrow .eyebrow-rule {
   transform: scaleX(0);
-  animation: rule-draw 800ms 120ms var(--ease-out-expo) forwards;
 }
 
-.js .hero-eyebrow > span:nth-child(2) {
+.js.i18n-boot .hero-eyebrow > span:nth-child(2),
+.js.i18n-boot .hero-lede,
+.js.i18n-boot .hero-actions,
+.js.i18n-boot .hero-note {
   opacity: 0;
-  transform: translateY(8px);
-  animation: fade-lift 700ms 160ms var(--ease-out-soft) forwards;
 }
 
-.js .hero h1 .line-inner {
+.js.i18n-boot .hero h1 .line-inner {
   transform: translateY(108%);
-  animation: line-rise 950ms var(--ease-out-expo) forwards;
 }
 
-.js .hero h1 .line-mask:nth-child(1) .line-inner {
-  animation-delay: 220ms;
+.js:not(.i18n-boot) .hero-eyebrow .eyebrow-rule {
+  transform: scaleX(0);
+  animation: rule-draw 520ms 0ms var(--ease-out-expo) forwards;
 }
 
-.js .hero h1 .line-mask:nth-child(2) .line-inner {
-  animation-delay: 340ms;
-}
-
-.js .hero-lede {
+.js:not(.i18n-boot) .hero-eyebrow > span:nth-child(2) {
   opacity: 0;
-  transform: translateY(18px);
-  animation: fade-lift 820ms 460ms var(--ease-out-soft) forwards;
+  transform: translateY(6px);
+  animation: fade-lift 480ms 30ms var(--ease-out-soft) forwards;
 }
 
-.js .hero-actions {
-  opacity: 0;
-  transform: translateY(16px);
-  animation: fade-lift 820ms 580ms var(--ease-out-soft) forwards;
+.js:not(.i18n-boot) .hero h1 .line-inner {
+  transform: translateY(108%);
+  animation: line-rise 660ms var(--ease-out-expo) forwards;
 }
 
-.js .hero-note {
+.js:not(.i18n-boot) .hero h1 .line-mask:nth-child(1) .line-inner {
+  animation-delay: 40ms;
+}
+
+.js:not(.i18n-boot) .hero h1 .line-mask:nth-child(2) .line-inner {
+  animation-delay: 110ms;
+}
+
+.js:not(.i18n-boot) .hero-lede {
   opacity: 0;
-  animation: fade-in 800ms 720ms ease forwards;
+  transform: translateY(12px);
+  animation: fade-lift 580ms 160ms var(--ease-out-soft) forwards;
+}
+
+.js:not(.i18n-boot) .hero-actions {
+  opacity: 0;
+  transform: translateY(10px);
+  animation: fade-lift 560ms 210ms var(--ease-out-soft) forwards;
+}
+
+.js:not(.i18n-boot) .hero-note {
+  opacity: 0;
+  animation: fade-in 520ms 260ms ease forwards;
 }
 
 .js:not(.hero-settled) .hero-layer-horizon {
-  opacity: 0;
-  animation: horizon-arrive 1150ms 280ms var(--ease-out-expo) forwards;
+  opacity: 0.01;
+  animation: horizon-arrive 680ms 0ms var(--ease-out-expo) forwards;
 }
 
 .js:not(.hero-settled) .hero-layer-midground {
-  opacity: 0;
-  animation: midground-arrive 1150ms 420ms var(--ease-out-expo) forwards;
+  opacity: 0.01;
+  animation: midground-arrive 700ms 60ms var(--ease-out-expo) forwards;
 }
 
 .js:not(.hero-settled) .hero-layer-foreground {
-  opacity: 0;
-  animation: foreground-arrive 1100ms 560ms var(--ease-out-expo) forwards;
+  opacity: 0.01;
+  animation: foreground-arrive 660ms 120ms var(--ease-out-expo) forwards;
 }
 
 .hero-settled .hero-layer-horizon {
@@ -2497,8 +2518,8 @@ html:not(.js) .steps-track path {
 
 @keyframes horizon-arrive {
   from {
-    opacity: 0;
-    transform: translate3d(0, 22%, 0) scale(1.03);
+    opacity: 0.01;
+    transform: translate3d(0, calc(14% + 26px), 0) scale(1.03);
   }
   to {
     opacity: 0.96;
@@ -2512,8 +2533,8 @@ html:not(.js) .steps-track path {
 
 @keyframes midground-arrive {
   from {
-    opacity: 0;
-    transform: translate3d(0, 270px, 0) scale(0.75);
+    opacity: 0.01;
+    transform: translate3d(0, 256px, 0) scale(0.75);
   }
   to {
     opacity: 1;
@@ -2527,8 +2548,8 @@ html:not(.js) .steps-track path {
 
 @keyframes foreground-arrive {
   from {
-    opacity: 0;
-    transform: translate3d(0, 92px, 0) scale(1.02);
+    opacity: 0.01;
+    transform: translate3d(0, 72px, 0) scale(1.02);
   }
   to {
     opacity: 1;
@@ -2718,6 +2739,16 @@ html:not(.js) .steps-track path {
 
 /* Responsive */
 @media (max-width: 1040px) {
+  .love,
+  .install,
+  .disclaimer-section,
+  .faq,
+  .closing,
+  .footer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 640px;
+  }
+
   .nav-toggle {
     display: inline-flex;
   }

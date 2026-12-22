@@ -310,6 +310,7 @@
     document.title = currentLang === "ru"
       ? "Romagram — Instagram поспокойнее"
       : "Romagram — a calmer Instagram for Android";
+    root.classList.remove("i18n-boot");
 
     var meta = document.querySelector('meta[name="description"]');
     if (meta) {
@@ -467,7 +468,7 @@
     } else {
       window.setTimeout(function () {
         root.classList.add("hero-settled");
-      }, 1700);
+      }, 850);
     }
 
     function measureLayout() {
