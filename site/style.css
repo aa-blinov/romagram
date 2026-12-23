@@ -184,7 +184,7 @@ p {
 }
 
 .section-pad {
-  padding-block: clamp(88px, 9.5vw, 136px);
+  padding-block: clamp(68px, 7.5vw, 108px);
 }
 
 .section-kicker {
@@ -202,7 +202,6 @@ p {
 }
 
 .section-heading h2,
-.promise h2,
 .faq-intro h2 {
   font-family: var(--display);
   font-weight: 400;
@@ -215,19 +214,11 @@ p {
   line-height: 0.98;
 }
 
-.section-heading .section-lede {
-  max-width: 58ch;
-  margin: 18px auto 0;
-  color: var(--ink-soft);
-  font-size: 1.02rem;
-  line-height: 1.58;
-}
-
 /* Cyrillic editorial typography balance */
 :lang(ru) .hero h1,
-:lang(ru) .promise h2,
 :lang(ru) .section-heading h2,
 :lang(ru) .showcase-copy h3,
+:lang(ru) .feature-card h3,
 :lang(ru) .love-note h2,
 :lang(ru) .closing h2,
 :lang(ru) .faq-intro h2,
@@ -965,72 +956,13 @@ picture.closing-pic {
   transition-delay: 190ms;
 }
 
-/* Promise / Manifesto & Spec Strip */
-.promise {
-  padding-block: clamp(78px, 8vw, 112px);
-  border-bottom: 1px solid rgba(23, 39, 31, 0.08);
-  background: var(--canvas);
-}
-
-.ornament-rule {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  width: 140px;
-  margin: 0 auto 24px;
-  color: var(--coral-display);
-}
-
-.ornament-rule span {
-  flex: 1;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.4;
-  transform: scaleX(0);
-  transform-origin: center;
-  transition: transform 800ms 160ms var(--ease-out-expo);
-}
-
-.ornament-rule i {
-  width: 5px;
-  height: 5px;
-  transform: rotate(45deg);
-  background: currentColor;
-  opacity: 0.85;
-}
-
-.js .is-visible .ornament-rule span,
-html:not(.js) .ornament-rule span {
-  transform: scaleX(1);
-}
-
-.promise h2 {
-  margin-inline: auto;
-  font-size: clamp(2.55rem, 4.7vw, 4.55rem);
-  line-height: 1.02;
-}
-
-.promise h2 em {
-  font-weight: 400;
-  color: var(--coral-display);
-}
-
-.promise-sub {
-  max-width: 52ch;
-  margin: 22px auto 0;
-  color: var(--ink-soft);
-  font-size: 0.98rem;
-  line-height: 1.6;
-}
-
-
 /* Features & Interactive Control Room Showcase */
 .features {
   background: var(--canvas-soft);
 }
 
 .showcase-shell {
-  margin-top: 52px;
+  margin-top: 40px;
   display: grid;
   grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.02fr);
   overflow: hidden;
@@ -1042,8 +974,8 @@ html:not(.js) .ornament-rule span {
 
 .showcase-stage {
   position: relative;
-  min-height: 610px;
-  padding: 36px 24px;
+  min-height: 540px;
+  padding: 30px 24px;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -1228,7 +1160,7 @@ html:not(.js) .ornament-rule span {
 
 /* Showcase interactive tab panel */
 .showcase-copy {
-  padding: clamp(34px, 4.5vw, 60px);
+  padding: clamp(28px, 4vw, 52px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1254,14 +1186,14 @@ html:not(.js) .ornament-rule span {
 
 .showcase-tabs {
   width: 100%;
-  margin-top: 26px;
+  margin-top: 20px;
   border-top: 1px solid var(--line);
 }
 
 .showcase-tab {
   position: relative;
   width: 100%;
-  padding: 15px 12px 15px 16px;
+  padding: 13px 12px 13px 16px;
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) 18px;
   align-items: center;
@@ -1345,7 +1277,7 @@ html:not(.js) .ornament-rule span {
 }
 
 .path-note {
-  margin-top: 22px;
+  margin-top: 18px;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -1364,10 +1296,10 @@ html:not(.js) .ornament-rule span {
 
 /* Feature grid & animated bespoke SVG vignettes */
 .feature-grid {
-  margin-top: 64px;
+  margin-top: 48px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 44px 28px;
+  gap: 36px 26px;
 }
 
 .feature-card {
@@ -1377,7 +1309,7 @@ html:not(.js) .ornament-rule span {
 
 .feature-visual {
   position: relative;
-  height: 226px;
+  height: 196px;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -1434,7 +1366,6 @@ html:not(.js) .ornament-rule span {
 }
 
 /* Section containment to limit layout/style recalculation blast radius */
-.promise,
 .features,
 .love,
 .install,
@@ -1568,36 +1499,26 @@ html:not(.js) .ornament-rule span {
 }
 
 .feature-card h3 {
-  margin-top: 20px;
+  margin-top: 18px;
   color: var(--forest);
-  font-family: var(--sans);
-  font-size: 0.98rem;
-  font-weight: 720;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-}
-
-.feature-head {
-  margin-top: 5px;
   font-family: var(--display);
-  font-size: 1.36rem;
+  font-size: 1.4rem;
   font-weight: 400;
-  line-height: 1.2;
+  line-height: 1.16;
   letter-spacing: -0.02em;
-  color: var(--ink);
 }
 
 .feature-card > p:last-child {
-  margin-top: 9px;
+  margin-top: 7px;
   color: var(--ink-soft);
-  font-size: 0.92rem;
-  line-height: 1.56;
+  font-size: 0.91rem;
+  line-height: 1.54;
 }
 
 /* Love letter (wine-velvet twilight, organic atmosphere, no dot grid) */
 .love {
   position: relative;
-  padding: clamp(92px, 10vw, 140px) 0;
+  padding: clamp(72px, 8vw, 112px) 0;
   overflow: hidden;
   isolation: isolate;
   background:
@@ -1683,7 +1604,7 @@ html:not(.js) .ornament-rule span {
   position: relative;
   max-width: 820px;
   margin: 0 auto;
-  padding: clamp(46px, 6vw, 72px) clamp(24px, 6.2vw, 78px) clamp(42px, 5vw, 58px);
+  padding: clamp(40px, 5vw, 60px) clamp(24px, 5.8vw, 72px) clamp(36px, 4.5vw, 50px);
   text-align: center;
   color: var(--ink);
   border-radius: 26px;
@@ -1929,7 +1850,7 @@ html:not(.js) .ornament-rule span {
 /* Editorial hairline ribbon instead of plastic white pills */
 .love-chips {
   max-width: 62ch;
-  margin: 0 auto 22px;
+  margin: 0 auto 6px;
   padding: 12px 0;
   display: flex;
   flex-wrap: wrap;
@@ -1956,22 +1877,6 @@ html:not(.js) .ornament-rule span {
   background: rgba(168, 39, 74, 0.42);
 }
 
-.love-sub {
-  max-width: 52ch;
-  margin: 0 auto 10px;
-  color: var(--ink-soft);
-  font-size: 0.94rem;
-  line-height: 1.6;
-}
-
-.love-ps {
-  max-width: 52ch;
-  margin: 0 auto;
-  color: #464f49;
-  font-size: 0.88rem;
-  line-height: 1.56;
-}
-
 .love-signature {
   margin-top: 18px;
   color: var(--coral-deep);
@@ -1989,7 +1894,7 @@ html:not(.js) .ornament-rule span {
 
 .steps-wrap {
   position: relative;
-  margin-top: 56px;
+  margin-top: 42px;
 }
 
 .steps-track {
@@ -2025,7 +1930,7 @@ html:not(.js) .steps-track path {
 .step {
   display: flex;
   flex-direction: column;
-  padding: 28px 26px 30px;
+  padding: 24px 24px 26px;
   border: 1px solid rgba(23, 39, 31, 0.1);
   border-radius: 24px;
   background: var(--paper);
@@ -2039,7 +1944,7 @@ html:not(.js) .steps-track path {
 }
 
 .step-top {
-  margin-bottom: 24px;
+  margin-bottom: 18px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -2123,14 +2028,14 @@ html:not(.js) .steps-track path {
 
 /* Disclaimer */
 .disclaimer-section {
-  padding-block: clamp(72px, 7.5vw, 98px);
+  padding-block: clamp(56px, 6vw, 82px);
   background: var(--canvas-soft);
 }
 
 .disclaimer-card {
   max-width: 1060px;
   margin: 0 auto;
-  padding: clamp(28px, 4.8vw, 50px);
+  padding: clamp(26px, 4vw, 44px);
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
   gap: clamp(28px, 5vw, 56px);
@@ -2200,14 +2105,6 @@ html:not(.js) .steps-track path {
   line-height: 0.96;
 }
 
-.faq-intro > p:last-child {
-  max-width: 34ch;
-  margin-top: 20px;
-  color: var(--ink-soft);
-  font-size: 0.98rem;
-  line-height: 1.58;
-}
-
 .faq-list {
   border-top: 1px solid var(--line-strong);
 }
@@ -2217,8 +2114,8 @@ html:not(.js) .steps-track path {
 }
 
 .faq summary {
-  min-height: 74px;
-  padding: 18px 0;
+  min-height: 62px;
+  padding: 15px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2286,7 +2183,7 @@ html:not(.js) .steps-track path {
 
 .faq details p {
   max-width: 60ch;
-  padding: 0 44px 24px 0;
+  padding: 0 36px 20px 0;
   color: var(--ink-soft);
   font-size: 0.94rem;
   line-height: 1.62;
@@ -2295,7 +2192,7 @@ html:not(.js) .steps-track path {
 /* Closing twilight section */
 .closing {
   position: relative;
-  padding: clamp(104px, 11vw, 144px) 0 clamp(92px, 9.5vw, 120px);
+  padding: clamp(80px, 9vw, 116px) 0 clamp(74px, 8vw, 100px);
   overflow: hidden;
   isolation: isolate;
   background:
@@ -2370,7 +2267,7 @@ html:not(.js) .steps-track path {
 .closing-mark {
   width: 52px;
   height: 52px;
-  margin: 0 auto 24px;
+  margin: 0 auto 20px;
   display: grid;
   place-items: center;
   border: 1px solid rgba(255, 253, 248, 0.34);
@@ -2384,10 +2281,6 @@ html:not(.js) .steps-track path {
   width: 20px;
   height: 20px;
   fill: currentColor;
-}
-
-.closing .section-kicker {
-  color: var(--gold-light);
 }
 
 .closing h2 {
@@ -2406,7 +2299,7 @@ html:not(.js) .steps-track path {
 
 .closing-text {
   max-width: 56ch;
-  margin: 24px auto 28px;
+  margin: 18px auto 24px;
   color: rgba(255, 253, 248, 0.8);
   font-size: 1.02rem;
   line-height: 1.58;
@@ -2435,7 +2328,7 @@ html:not(.js) .steps-track path {
 
 /* Footer */
 .footer {
-  padding: 64px 0 56px;
+  padding: 52px 0 46px;
   background: #0a130e;
   color: rgba(255, 253, 248, 0.74);
 }
@@ -2819,13 +2712,13 @@ html:not(.js) .steps-track path {
   }
 
   .showcase-stage {
-    min-height: 560px;
+    min-height: 490px;
     border-right: 0;
     border-bottom: 1px solid rgba(23, 39, 31, 0.08);
   }
 
   .showcase-copy {
-    padding: 38px 34px 44px;
+    padding: 32px 30px 36px;
   }
 
 
@@ -3064,7 +2957,7 @@ html:not(.js) .steps-track path {
   }
 
   .section-pad {
-    padding-block: 78px;
+    padding-block: 60px;
   }
 
   .site-header {
@@ -3180,13 +3073,13 @@ html:not(.js) .steps-track path {
 
 
   .showcase-shell {
-    margin-top: 36px;
+    margin-top: 30px;
     border-radius: 22px;
   }
 
   .showcase-stage {
-    min-height: 460px;
-    padding: 28px 16px;
+    min-height: 410px;
+    padding: 24px 16px;
   }
 
   .stage-ring-outer {
@@ -3210,24 +3103,24 @@ html:not(.js) .steps-track path {
   }
 
   .showcase-copy {
-    padding: 28px 20px 32px;
+    padding: 24px 18px 28px;
   }
 
   .feature-grid {
-    margin-top: 44px;
-    gap: 32px;
+    margin-top: 34px;
+    gap: 28px;
   }
 
   .feature-visual {
-    height: 204px;
+    height: 180px;
   }
 
   .love {
-    padding: 76px 0;
+    padding: 58px 0;
   }
 
   .love-note {
-    padding: 44px 20px 36px;
+    padding: 38px 20px 32px;
     border-radius: 20px;
   }
 

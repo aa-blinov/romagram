@@ -349,7 +349,7 @@ Key characteristics:
 - **Hero display**: `clamp(4rem, 8.4vw, 7.7rem)`, weight 400, line-height 0.85, tracking -0.05em, with the second line in italic Display Coral.
 - **Section display**: `clamp(2.9rem, 5vw, 4.8rem)`, weight 400, line-height 0.98, tracking -0.045em.
 - **Love letter title**: `clamp(2rem, 4vw, 3.55rem)`, line-height 1.05.
-- **Feature heads**: 1.38rem italic-ready serif above 0.92rem soft-ink descriptions.
+- **Feature titles**: 1.4rem serif above 0.91rem soft-ink single-line descriptions.
 - **Kickers and labels**: 0.74rem uppercase, weight 750, letter-spacing 0.15em in Deep Coral.
 - **Body**: 16px Onest, line-height 1.55-1.62; ledes stay near 56-64ch.
 - **Russian**: the same sizes apply; serif fallbacks with Cyrillic coverage (Palatino Linotype, Georgia) render the display lines, and display tracking stays relaxed.
@@ -378,8 +378,8 @@ Buttons use 13px corners (11px for small, hairline dividers for the editorial ey
 ### Cards and Sections
 
 - **Showcase:** rounded paper shell split into a blush 3D-tilting phone stage with a gliding row spotlight, and an editorial Control Room panel with four interactive tab selectors and a path breadcrumb.
-- **Feature cards:** tinted 226px panel with bespoke animated inline SVG UI vignettes over a small bold sans title, serif headline and soft body copy.
-- **Love letter:** wine-dark candlelight backdrop, whisper-soft backdrop hearts, cream stationery card with interactive wax-seal pulse button, postal stamp, hairline dedication ribbon, P.S. and italic signature.
+- **Feature cards:** tinted 196px panel with bespoke animated inline SVG UI vignettes over a serif title and concise soft body copy.
+- **Love letter:** wine-dark candlelight backdrop, whisper-soft backdrop hearts, cream stationery card with interactive wax-seal pulse button, postal stamp, hairline dedication ribbon and italic signature.
 - **Steps:** paper cards linked on desktop by an animated SVG dashed connector line, with large italic serif numerals, tinted icon tiles, display titles and text download links.
 - **Disclaimer:** paper card with amber warning tile and a two-column heading/body layout; required English phrases remain verbatim in the HTML.
 - **FAQ:** serif summaries with a CSS-drawn plus/minus control and slide transition; native `<details name="faq">` plus JS keeps one item open at a time.
