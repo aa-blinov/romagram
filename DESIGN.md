@@ -378,12 +378,12 @@ Buttons use 13px corners (11px for small, hairline dividers for the editorial ey
 ### Cards and Sections
 
 - **Showcase:** rounded paper shell split into a blush 3D-tilting phone stage with a gliding row spotlight, and an editorial Control Room panel with four interactive tab selectors and a path breadcrumb.
-- **Feature cards:** tinted 196px panel with bespoke animated inline SVG UI vignettes over a serif title and concise soft body copy.
+- **Feature cards:** three complementary cards (blue, lilac and dark forest 196px panels with bespoke animated inline SVG vignettes) over a serif title and concise soft body copy; no cards repeat Showcase toggles.
 - **Love letter:** wine-dark candlelight backdrop, whisper-soft backdrop hearts, cream stationery card with interactive wax-seal pulse button, postal stamp, hairline dedication ribbon and italic signature.
 - **Steps:** paper cards linked on desktop by an animated SVG dashed connector line, with large italic serif numerals, tinted icon tiles, display titles and text download links.
-- **Disclaimer:** paper card with amber warning tile and a two-column heading/body layout; required English phrases remain verbatim in the HTML.
+- **Disclaimer:** compact paper card with amber warning tile and a two-column heading/body layout; required English phrases remain verbatim in the HTML.
 - **FAQ:** serif summaries with a CSS-drawn plus/minus control and slide transition; native `<details name="faq">` plus JS keeps one item open at a time.
-- **Closing and footer:** dark forest closing with gold italic emphasis, paper and ghost CTA buttons, horizon silhouette, then a compact three-column footer.
+- **Closing and footer:** dark forest closing with gold italic emphasis, paper and ghost CTA buttons, horizon silhouette, then a compact single-row footer bar.
 
 ### Controls and Motion
 

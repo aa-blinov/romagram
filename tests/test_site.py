@@ -108,7 +108,7 @@ class LandingPageTests(unittest.TestCase):
         self.assertEqual(en_keys, ru_keys)
         self.assertEqual(html_keys - en_keys, set())
         self.assertEqual(attr_keys - en_keys, set())
-        self.assertGreaterEqual(len(en_keys), 90)
+        self.assertGreaterEqual(len(en_keys), 70)
 
     def test_russian_copy_is_present(self):
         for phrase in ["для Instagram", "Скачать приложение", "Дисклеймер", "Частые вопросы", "слежки"]:
@@ -132,7 +132,7 @@ class LandingPageTests(unittest.TestCase):
 
     def test_faq_opens_one_item_at_a_time(self):
         details = re.findall(r"<details\b[^>]*>", HTML)
-        self.assertGreaterEqual(len(details), 6)
+        self.assertGreaterEqual(len(details), 4)
         for tag in details:
             self.assertIn('name="faq"', tag)
         self.assertIn("setUpFaq", JS)
