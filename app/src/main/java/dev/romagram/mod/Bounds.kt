@@ -17,13 +17,38 @@ class BoundedIdentitySet(private val maxSize: Int) {
 
     @Synchronized
     fun add(key: Any) {
-        if (map.containsKey(key)) return
+        addIfAbsent(key)
+    }
+
+    @Synchronized
+    fun addIfAbsent(key: Any): Boolean {
+        if (map.containsKey(key)) return false
         map[key] = true
         order.addLast(key)
         while (map.size > maxSize && order.isNotEmpty()) {
             val oldest = order.removeFirst()
             map.remove(oldest)
         }
+        return true
+    }
+
+    @Synchronized
+    fun remove(key: Any): Boolean {
+        if (map.remove(key) == null) return false
+        val it = order.iterator()
+        while (it.hasNext()) {
+            if (it.next() === key) {
+                it.remove()
+                break
+            }
+        }
+        return true
+    }
+
+    @Synchronized
+    fun clear() {
+        map.clear()
+        order.clear()
     }
 
     @Synchronized

@@ -91,14 +91,15 @@ object ResponseRewriteRules {
 
     fun qualityMayChange(text: String): Boolean = containsAny(text, QUALITY_MARKERS)
 
-    fun qualityMayChange(bytes: ByteArray): Boolean = containsAny(bytes, QUALITY_MARKER_BYTES)
+    fun qualityMayChange(bytes: ByteArray, length: Int = bytes.size): Boolean =
+        containsAny(bytes, length, QUALITY_MARKER_BYTES)
 
-    fun adsMayChange(kind: String?, bytes: ByteArray): Boolean = when (kind) {
+    fun adsMayChange(kind: String?, bytes: ByteArray, length: Int = bytes.size): Boolean = when (kind) {
         null -> false
         "tray", "reels_media_stream" -> true
-        "timeline", "clips", "explore" -> containsAny(bytes, AD_MARKER_BYTES)
-        "injected_reels" -> containsAscii(bytes, REELS_KEY_BYTES)
-        "async_ads" -> containsAscii(bytes, ASYNC_AD_KEY_BYTES) || containsAscii(bytes, ASYNC_NETEGO_KEY_BYTES)
+        "timeline", "clips", "explore" -> containsAny(bytes, length, AD_MARKER_BYTES)
+        "injected_reels" -> containsAscii(bytes, length, REELS_KEY_BYTES)
+        "async_ads" -> containsAscii(bytes, length, ASYNC_AD_KEY_BYTES) || containsAscii(bytes, length, ASYNC_NETEGO_KEY_BYTES)
         else -> false
     }
 
@@ -120,17 +121,18 @@ object ResponseRewriteRules {
         return false
     }
 
-    private fun containsAny(bytes: ByteArray, markers: Array<ByteArray>): Boolean {
+    private fun containsAny(bytes: ByteArray, length: Int, markers: Array<ByteArray>): Boolean {
         for (marker in markers) {
-            if (containsAscii(bytes, marker)) return true
+            if (containsAscii(bytes, length, marker)) return true
         }
         return false
     }
 
-    private fun containsAscii(bytes: ByteArray, pattern: ByteArray): Boolean {
-        if (pattern.isEmpty() || bytes.size < pattern.size) return false
+    private fun containsAscii(bytes: ByteArray, length: Int, pattern: ByteArray): Boolean {
+        val len = minOf(length, bytes.size)
+        if (pattern.isEmpty() || len < pattern.size) return false
         val first = pattern[0]
-        val lastStart = bytes.size - pattern.size
+        val lastStart = len - pattern.size
         var i = 0
         while (i <= lastStart) {
             if (bytes[i] == first) {

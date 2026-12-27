@@ -58,6 +58,9 @@ object SettingsDialog {
                 setOnCheckedChangeListener { _, checked ->
                     if (RomagramPrefs.isEnabled(spec.key, spec.defaultValue) != checked) {
                         RomagramPrefs.setEnabled(spec.key, checked)
+                        if (checked) {
+                            RomagramHook.syncFeatureHooks(activity.classLoader)
+                        }
                     }
                 }
             }
@@ -82,14 +85,15 @@ object SettingsDialog {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setTypeface(typeface, Typeface.BOLD)
         })
+        val currentQuality = RomagramPrefs.feedQuality()
         val qualitySummary = TextView(activity).apply {
-            text = FeedQuality.fromKey(RomagramPrefs.getFeedQuality()).summary
+            text = currentQuality.summary
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             alpha = 0.72f
         }
         qualityLabels.addView(qualitySummary)
         val qualityValue = TextView(activity).apply {
-            text = FeedQuality.fromKey(RomagramPrefs.getFeedQuality()).title
+            text = currentQuality.title
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.END
@@ -98,8 +102,8 @@ object SettingsDialog {
         qualityRow.addView(qualityLabels)
         qualityRow.addView(qualityValue)
         qualityRow.setOnClickListener {
-            val current = FeedQuality.fromKey(RomagramPrefs.getFeedQuality())
-            val options = FeedQuality.values()
+            val current = RomagramPrefs.feedQuality()
+            val options = FeedQuality.entries
             val titles = options.map { "${it.title} — ${it.summary}" }.toTypedArray()
             AlertDialog.Builder(activity)
                 .setTitle("Feed post quality")
@@ -177,22 +181,28 @@ object SettingsDialog {
             .setPositiveButton("Close", null)
             .create()
         dialog.setOnDismissListener {
-            if (hasChanges()) onRestart()
+            if (hasChanges()) {
+                RomagramHook.syncFeatureHooks(activity.classLoader)
+                onRestart()
+            }
         }
         dialog.show()
     }
 
     private fun showDiagnostics(activity: Activity, onRescan: () -> Unit) {
+        if (DexTargets.lastReport.isEmpty()) {
+            DexTargets.loadCachedIfAvailable(activity)
+        }
         val sb = StringBuilder()
         sb.append("Romagram ").append(BuildConfig.VERSION_NAME)
             .append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
         sb.append("Package: ").append(activity.packageName).append('\n')
-        sb.append("Feed quality: ")
-            .append(FeedQuality.fromKey(RomagramPrefs.getFeedQuality()).title).append('\n')
+        sb.append("Feed quality: ").append(RomagramPrefs.feedQuality().title).append('\n')
         sb.append(RomagramHook.runtimeStats()).append('\n')
         val report = DexTargets.lastReport
         if (report.isEmpty()) {
-            sb.append("No DexKit results yet.\n")
+            sb.append("DexKit scan is on-demand (saves startup CPU and battery).\n")
+            sb.append("Tap Rescan to run diagnostics.\n")
         } else {
             for (entry in report) {
                 sb.append('\n').append("[").append(entry.name).append("] ")
@@ -234,7 +244,7 @@ object SettingsDialog {
 
     private fun settingsHeader(activity: Activity): String {
         val locales = activity.resources.configuration.locales
-        val lang = if (locales != null && !locales.isEmpty) locales.get(0).language
+        val lang = if (!locales.isEmpty) locales.get(0).language
         else java.util.Locale.getDefault().language
         return when (lang.lowercase(java.util.Locale.US)) {
             "ru" -> "Настройки Romagram"

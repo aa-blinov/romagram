@@ -34,24 +34,36 @@ object DexTargets {
     var lastReport: List<DexTargetResult> = emptyList()
         private set
 
+    /** Load cached DexKit descriptors for this APK version without loading libdexkit.so. */
+    fun loadCachedIfAvailable(context: Context): List<DexTargetResult> {
+        val versionCode = getVersionCode(context)
+        if (RomagramPrefs.getCachedVersion() != versionCode) return emptyList()
+        val cached = queries.keys.mapNotNull { name ->
+            val set = RomagramPrefs.getCachedTarget(name) ?: return@mapNotNull null
+            DexTargetResult(name, set.toList().sorted())
+        }
+        if (cached.size == queries.size) {
+            lastReport = cached
+            Log.i(TAG, "Loaded DexKit cache for versionCode=$versionCode")
+            return cached
+        }
+        return emptyList()
+    }
+
     fun resolve(context: Context, apkPath: String, forceRescan: Boolean = false): List<DexTargetResult> {
         val versionCode = getVersionCode(context)
-        if (!forceRescan && RomagramPrefs.getCachedVersion() == versionCode) {
-            val cached = queries.keys.mapNotNull { name ->
-                val set = RomagramPrefs.getCachedTarget(name) ?: return@mapNotNull null
-                DexTargetResult(name, set.toList().sorted())
-            }
-            if (cached.size == queries.size) {
-                lastReport = cached
-                Log.i(TAG, "Loaded DexKit cache for versionCode=$versionCode")
-                return cached
-            }
+        if (!forceRescan) {
+            val cached = loadCachedIfAvailable(context)
+            if (cached.isNotEmpty()) return cached
         }
 
         val results = mutableListOf<DexTargetResult>()
         try {
             System.loadLibrary("dexkit")
             DexKitBridge.create(apkPath).use { bridge ->
+                // Cap native worker threads to avoid thermal/battery spikes during manual rescans.
+                val threads = minOf(2, Runtime.getRuntime().availableProcessors()).coerceAtLeast(1)
+                bridge.setThreadNum(threads)
                 for ((name, needles) in queries) {
                     val found: List<MethodData> = bridge.findMethod {
                         matcher {

@@ -42,4 +42,34 @@ class BoundedIdentitySetTest {
         assertTrue(set.contains(first))
         assertFalse(set.contains(second))
     }
+
+    @Test
+    fun addIfAbsentReturnsTrueOnlyOnce() {
+        val set = BoundedIdentitySet(2)
+        val a = Any()
+        val b = Any()
+        val c = Any()
+        assertTrue(set.addIfAbsent(a))
+        assertFalse(set.addIfAbsent(a))
+        assertTrue(set.addIfAbsent(b))
+        assertTrue(set.addIfAbsent(c))
+        assertFalse(set.contains(a))
+        assertTrue(set.size() == 2)
+    }
+
+    @Test
+    fun removeAndClearWork() {
+        val set = BoundedIdentitySet(4)
+        val a = Any()
+        val b = Any()
+        set.add(a)
+        set.add(b)
+        assertTrue(set.remove(a))
+        assertFalse(set.remove(a))
+        assertFalse(set.contains(a))
+        assertTrue(set.contains(b))
+        set.clear()
+        assertTrue(set.size() == 0)
+        assertFalse(set.contains(b))
+    }
 }

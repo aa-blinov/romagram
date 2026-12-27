@@ -114,4 +114,52 @@ class FeedQualityPatcherTest {
         assertEquals(1, c.length())
         assertEquals("mid", c.getJSONObject(0).getString("url"))
     }
+
+    @Test
+    fun fromKeyResolvesKnownValuesAndFallsBackToAuto() {
+        assertEquals(FeedQuality.AUTO, FeedQuality.fromKey(null))
+        assertEquals(FeedQuality.AUTO, FeedQuality.fromKey("unknown"))
+        assertEquals(FeedQuality.SAVER, FeedQuality.fromKey("saver"))
+        assertEquals(FeedQuality.BALANCED, FeedQuality.fromKey("balanced"))
+        assertEquals(FeedQuality.HIGH, FeedQuality.fromKey("high"))
+    }
+
+    @Test
+    fun rewritesNestedAdditionalCandidatesAndHandlesLargeTree() {
+        val root = JSONObject(
+            """
+            {
+              "image_versions2": {
+                "candidates": [
+                  {"width": 320, "height": 320, "url": "main320"},
+                  {"width": 1080, "height": 1080, "url": "main1080"}
+                ],
+                "additional_candidates": {
+                  "first_frame": {
+                    "image_versions2": {
+                      "candidates": [
+                        {"width": 240, "height": 240, "url": "ff240"},
+                        {"width": 960, "height": 960, "url": "ff960"}
+                      ]
+                    }
+                  }
+                }
+              },
+              "video_versions": [
+                {"width": 360, "height": 640, "url": "v360"},
+                {"width": 1080, "height": 1920, "url": "v1080"}
+              ]
+            }
+            """.trimIndent()
+        )
+        val changed = FeedQualityPatcher.rewriteInPlace(root, FeedQuality.SAVER)
+        assertEquals(3, changed)
+        val ff = root.getJSONObject("image_versions2")
+            .getJSONObject("additional_candidates")
+            .getJSONObject("first_frame")
+            .getJSONObject("image_versions2")
+            .getJSONArray("candidates")
+        assertEquals(1, ff.length())
+        assertEquals("ff240", ff.getJSONObject(0).getString("url"))
+    }
 }

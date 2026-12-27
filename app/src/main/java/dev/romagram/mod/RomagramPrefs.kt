@@ -56,6 +56,21 @@ object RomagramPrefs {
     @Volatile
     private var feedQualityCache: String = FeedQuality.AUTO.key
 
+    @Volatile
+    private var feedQualityEnumCache: FeedQuality = FeedQuality.AUTO
+
+    // Lock-free typed fields for hot hook paths.
+    @Volatile private var cachedGhostLive = false
+    @Volatile private var cachedGhostStories = false
+    @Volatile private var cachedGhostTyping = false
+    @Volatile private var cachedGhostDirect = false
+    @Volatile private var cachedDisableAnalytics = true
+    @Volatile private var cachedRemoveAds = true
+    @Volatile private var cachedHighQualityUpload = true
+    @Volatile private var cachedDisableSwipe = false
+    @Volatile private var cachedExternalBrowser = false
+    @Volatile private var cachedLinkifyComments = false
+
     fun init(context: Context) {
         if (prefs != null) return
         initLocked(context)
@@ -67,14 +82,46 @@ object RomagramPrefs {
         val loaded = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val map = HashMap<String, Boolean>(toggles.size)
         for (spec in toggles) {
-            map[spec.key] = loaded.getBoolean(spec.key, spec.defaultValue)
+            val value = loaded.getBoolean(spec.key, spec.defaultValue)
+            map[spec.key] = value
+            updateTypedFlag(spec.key, value)
         }
         enabledCache = map
-        feedQualityCache = loaded.getString(KEY_FEED_QUALITY, FeedQuality.AUTO.key) ?: FeedQuality.AUTO.key
+        val q = loaded.getString(KEY_FEED_QUALITY, FeedQuality.AUTO.key) ?: FeedQuality.AUTO.key
+        val parsed = FeedQuality.fromKey(q)
+        feedQualityCache = parsed.key
+        feedQualityEnumCache = parsed
         // Publish prefs last so another thread that sees prefs != null also
         // sees the matching snapshot.
         prefs = loaded
     }
+
+    private fun updateTypedFlag(key: String, value: Boolean) {
+        when (key) {
+            KEY_GHOST_LIVE -> cachedGhostLive = value
+            KEY_GHOST_STORIES -> cachedGhostStories = value
+            KEY_GHOST_TYPING -> cachedGhostTyping = value
+            KEY_GHOST_DIRECT -> cachedGhostDirect = value
+            KEY_DISABLE_ANALYTICS -> cachedDisableAnalytics = value
+            KEY_REMOVE_ADS -> cachedRemoveAds = value
+            KEY_HIGH_QUALITY_UPLOAD -> cachedHighQualityUpload = value
+            KEY_DISABLE_SWIPE -> cachedDisableSwipe = value
+            KEY_EXTERNAL_BROWSER -> cachedExternalBrowser = value
+            KEY_LINKIFY_COMMENTS -> cachedLinkifyComments = value
+        }
+    }
+
+    fun isGhostLiveEnabled(): Boolean = cachedGhostLive
+    fun isGhostStoriesEnabled(): Boolean = cachedGhostStories
+    fun isGhostTypingEnabled(): Boolean = cachedGhostTyping
+    fun isGhostDirectEnabled(): Boolean = cachedGhostDirect
+    fun isDisableAnalyticsEnabled(): Boolean = cachedDisableAnalytics
+    fun isRemoveAdsEnabled(): Boolean = cachedRemoveAds
+    fun isHighQualityUploadEnabled(): Boolean = cachedHighQualityUpload
+    fun isDisableSwipeEnabled(): Boolean = cachedDisableSwipe
+    fun isExternalBrowserEnabled(): Boolean = cachedExternalBrowser
+    fun isLinkifyCommentsEnabled(): Boolean = cachedLinkifyComments
+    fun feedQuality(): FeedQuality = feedQualityEnumCache
 
     fun isEnabled(key: String, default: Boolean = false): Boolean =
         enabledCache[key] ?: default
@@ -94,6 +141,7 @@ object RomagramPrefs {
         var changed = false
         synchronized(this) {
             p.edit().putBoolean(key, value).apply()
+            updateTypedFlag(key, value)
             val current = enabledCache
             if (current[key] != value) {
                 val next = HashMap(current)
@@ -114,9 +162,11 @@ object RomagramPrefs {
 
     fun setFeedQuality(value: String) {
         val p = prefs ?: return
+        val parsed = FeedQuality.fromKey(value)
         synchronized(this) {
-            p.edit().putString(KEY_FEED_QUALITY, value).apply()
-            feedQualityCache = value
+            p.edit().putString(KEY_FEED_QUALITY, parsed.key).apply()
+            feedQualityCache = parsed.key
+            feedQualityEnumCache = parsed
         }
     }
 

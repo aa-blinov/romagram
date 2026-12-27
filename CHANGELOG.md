@@ -2,6 +2,26 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.2.6] — 2026-12-27
+
+### Changed — runtime efficiency, memory and battery
+
+- Extracted pure-JVM hot-path modules: `TelemetryUrlFilter` (zero-allocation `regionMatches` on `URI.host` and `URI.rawPath`), `EndpointClassifier` (O(1) `/api/v1/` check with singleton results), `ResponsePipeline` (`ExposedByteArrayOutputStream` with `Adler32` for heap and direct `ByteBuffer`s, lazy `AdFilter`, `ResponseTransformer` with single-line fast path and parsed-doc reuse, `TransformDedupCache` with immediate hit eviction), and `MediaIndexer` (single-pass user/media indexing, LRU `MediaCache` and `UserDirectory`, pre-normalized download scoring).
+- Extended conditional on-demand hook installation (`syncFeatureHooks`) to all 10 optional hooks while keeping UI hooks restricted to the main process; `RomagramPrefs` adds lock-free typed volatile flags alongside the snapshot map.
+- Deferred DexKit scanning strictly to Diagnostics -> Rescan (removed cold-start scan from `InstagramAppShell.onCreate`), added cache-only `DexTargets.loadCachedIfAvailable`, and capped manual scan threads to `minOf(2, availableProcessors)`.
+- Configured `bgExecutor`, `indexExecutor` and `downloadExecutor` with `allowCoreThreadTimeOut(true)` (15 s idle spin-down) at `Process.THREAD_PRIORITY_BACKGROUND`.
+- Registered `ComponentCallbacks2` (`onTrimMemory` / `onLowMemory`) to purge stale response buffers, clear `TransformDedupCache`, trim `MediaCache` and `UserDirectory`, and release the wide Settings banner (`SoftReference` + `BrandAssets.trimMemory()`).
+- Stored `BrandAssets` base64 strings as compile-time constants with lazy double-checked decoding; `preload()` decodes `logo` and `downloadIcon` only, leaving `logoWide` lazy until Settings opens.
+- Cached reflection lookups for `X.04fl`, `X.04ol`, `X.06BQ`, `X.0fde`, menu hooks, `sun.misc.Unsafe`, `Function0` proxy, icon IDs, localized labels and `ViewPager2`; combined Download view scanning into one `collectScreenSnapshot` pass with a reused `Rect`.
+- Diagnostics now shows active optional hooks, dedup hits, passthrough skips and memory trim counts.
+- `ResponseTransformer` preserves `ResponseRewriteRules` ASCII marker prefiltering when parsed docs are not needed, exact `Content-Length` padding before trailing newlines, and 0-based 4096-byte chunk dispatch.
+- Bumped module `versionCode` to 8 and `versionName` to `0.2.6`.
+
+### Verified
+
+- 39 module JVM tests pass (`BoundedIdentitySetTest`, `EndpointClassifierTest`, `FeedQualityPatcherTest`, `HotPathRulesTest`, `MediaIndexerTest`, `ResponsePaddingTest`, `ResponsePipelineTest`, `TelemetryUrlFilterTest`) with zero Kotlin compiler warnings.
+- Site and repository tests pass.
+
 ## [0.2.5] — 2026-12-22
 
 ### Added

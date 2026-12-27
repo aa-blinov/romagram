@@ -2,6 +2,7 @@ package dev.romagram.mod
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Arrays
 
 /**
  * Keeps a rewritten response body at the exact original Content-Length while
@@ -25,7 +26,7 @@ object ResponsePadding {
         }
         val result = ByteArray(originalLength)
         System.arraycopy(modified, 0, result, 0, trailingStart)
-        for (i in 0 until pad) result[trailingStart + i] = 0x20
+        Arrays.fill(result, trailingStart, trailingStart + pad, 0x20.toByte())
         val suffixLen = modified.size - trailingStart
         if (suffixLen > 0) {
             System.arraycopy(modified, trailingStart, result, trailingStart + pad, suffixLen)
@@ -51,7 +52,15 @@ enum class FeedQuality(
     HIGH("high", "High quality", "Up to 1080p for feed posts and video", 1080);
 
     companion object {
-        fun fromKey(key: String?): FeedQuality = values().firstOrNull { it.key == key } ?: AUTO
+        private val ENTRIES: Array<FeedQuality> = values()
+
+        fun fromKey(key: String?): FeedQuality {
+            if (key == null) return AUTO
+            for (i in ENTRIES.indices) {
+                if (ENTRIES[i].key == key) return ENTRIES[i]
+            }
+            return AUTO
+        }
     }
 }
 
@@ -70,10 +79,10 @@ object FeedQualityPatcher {
         var changed = 0
         when (node) {
             is JSONObject -> {
-                val keys = ArrayList<String>()
+                var videoReplacement: JSONArray? = null
                 val it = node.keys()
-                while (it.hasNext()) keys.add(it.next())
-                for (key in keys) {
+                while (it.hasNext()) {
+                    val key = it.next()
                     when (key) {
                         "image_versions2", "image_versions" -> {
                             val iv = node.optJSONObject(key)
@@ -81,18 +90,17 @@ object FeedQualityPatcher {
                                 changed += rewriteImageVersions(iv, quality)
                                 // additional_candidates contains single preview frames;
                                 // recurse to find any nested candidate arrays.
-                                changed += walkChildren(iv, quality, skip = setOf("candidates"))
+                                changed += walkChildren(iv, quality, skipKey = "candidates")
                             }
                         }
                         "video_versions" -> {
                             val vv = node.optJSONArray(key)
-                            if (vv != null) {
+                            if (vv != null && vv.length() > 1) {
                                 val chosen = chooseCandidate(vv, quality.maxShortEdge)
-                                if (chosen != null && vv.length() > 1) {
+                                if (chosen != null) {
                                     val replacement = JSONArray()
                                     replacement.put(chosen)
-                                    node.put(key, replacement)
-                                    changed += 1
+                                    videoReplacement = replacement
                                 }
                             }
                         }
@@ -103,6 +111,10 @@ object FeedQualityPatcher {
                             }
                         }
                     }
+                }
+                if (videoReplacement != null) {
+                    node.put("video_versions", videoReplacement)
+                    changed += 1
                 }
             }
             is JSONArray -> {
@@ -117,12 +129,12 @@ object FeedQualityPatcher {
         return changed
     }
 
-    private fun walkChildren(node: JSONObject, quality: FeedQuality, skip: Set<String>): Int {
+    private fun walkChildren(node: JSONObject, quality: FeedQuality, skipKey: String): Int {
         var changed = 0
         val it = node.keys()
         while (it.hasNext()) {
             val key = it.next()
-            if (key in skip) continue
+            if (key == skipKey) continue
             val value = node.opt(key)
             if (value is JSONObject || value is JSONArray) {
                 changed += walk(value, quality)
