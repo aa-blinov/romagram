@@ -84,6 +84,8 @@ class RepositoryTests(unittest.TestCase):
         html = (ROOT / "site/index.html").read_text(encoding="utf-8")
         self.assertIn('versionName = "0.3.0"', gradle)
         self.assertIn('"softwareVersion": "0.3.0"', html)
+        self.assertIn("romagram-full-0.3.0.apk", html)
+        self.assertIn("romagram-clone-0.3.0.apk", html)
         self.assertIn("## [0.3.0]", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

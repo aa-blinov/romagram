@@ -9,9 +9,13 @@ HTML = (SITE / "index.html").read_text(encoding="utf-8")
 CSS = (SITE / "style.css").read_text(encoding="utf-8")
 JS = (SITE / "site.js").read_text(encoding="utf-8")
 
-MODULE_DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk"
-FULL_DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk"
-CLONE_DOWNLOAD_URL = "https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk"
+VERSION = re.search(
+    r'versionName\s*=\s*"([^"]+)"',
+    (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"),
+).group(1)
+MODULE_DOWNLOAD_URL = f"https://github.com/aa-blinov/romagram/releases/download/v{VERSION}/romagram-{VERSION}.apk"
+FULL_DOWNLOAD_URL = f"https://github.com/aa-blinov/romagram/releases/download/v{VERSION}/romagram-full-{VERSION}.apk"
+CLONE_DOWNLOAD_URL = f"https://github.com/aa-blinov/romagram/releases/download/v{VERSION}/romagram-clone-{VERSION}.apk"
 
 
 def html_text_keys():
@@ -80,6 +84,7 @@ class LandingPageTests(unittest.TestCase):
     def test_landing_page_offers_only_app_and_clone_not_module(self):
         self.assertNotIn(MODULE_DOWNLOAD_URL, HTML)
         self.assertNotIn("romagram.apk", HTML)
+        self.assertNotIn(f"romagram-{VERSION}.apk", HTML)
         self.assertNotIn("module", HTML.lower())
         self.assertNotIn("downloadModule", JS)
         self.assertNotIn("step1ModuleLink", JS)
@@ -92,7 +97,7 @@ class LandingPageTests(unittest.TestCase):
             "meta platforms",
             "self-signed",
             "unknown developer",
-            "romagram-full.apk",
+            f"romagram-full-{VERSION}.apk",
             "patched build",
             "terms of service",
             "permanent ban",

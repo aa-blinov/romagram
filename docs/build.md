@@ -1,8 +1,8 @@
 # Build and patch
 
-Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has three artifacts: the Romagram module APK produced from this repository, a full patched Instagram APK with package `com.instagram.android` (`romagram-full.apk`), and a clone patched APK with package `com.romagram.clone` and label `Romagram Clone` (`romagram-clone.apk`). All three can be published as release assets alongside `romagram.apk` and per-file `.sha256` checksums.
+Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has three artifacts, always published with versioned filenames: the Romagram module APK produced from this repository (`romagram-<version>.apk`), a full patched Instagram APK with package `com.instagram.android` (`romagram-full-<version>.apk`), and a clone patched APK with package `com.romagram.clone` and label `Romagram Clone` (`romagram-clone-<version>.apk`), each with a matching `.sha256` checksum file.
 
-`romagram.apk` is only the Romagram module/payload APK (package `dev.romagram.mod`, version 0.3.0, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. Starting with 0.3.0, `romagram-full.apk` and `romagram-clone.apk` are built natively with the `:patcher` Gradle subproject (no LSPatch, no `liblspatch.so`, no `assets/lspatch/origin.apk`). `romagram.apk` remains available as the patcher payload input and for optional LSPatch injection.
+`romagram-<version>.apk` is only the Romagram module/payload APK (package `dev.romagram.mod`, version 0.3.0, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. Starting with 0.3.0, `romagram-full-0.3.0.apk` and `romagram-clone-0.3.0.apk` are built natively with the `:patcher` Gradle subproject (no LSPatch, no `liblspatch.so`, no `assets/lspatch/origin.apk`). `romagram-0.3.0.apk` remains available as the patcher payload input and for optional LSPatch injection.
 
 ## Requirements
 
@@ -148,6 +148,6 @@ Preferences are stored inside Instagram's data directory at `/data/data/com.inst
 2. Run the golden-repo house-style check.
 3. Build the module APK and confirm it is signed with the local debug certificate, not an official signature.
 4. Patch the branded host APK with the 16 KiB-aligned LSPatch jar, sign it with the Romagram release keystore (`CN=Romagram Release`), and confirm `zipalign -c -P 16 -v 4` passes.
-5. Create a GitHub release and upload `romagram.apk`; attach the original-package patched build as `romagram-full.apk`, the clone build as `romagram-clone.apk`, and publish a `.sha256` checksum file next to each APK.
+5. Create a GitHub release and publish all three APKs with versioned filenames: `romagram-<version>.apk`, `romagram-full-<version>.apk`, `romagram-clone-<version>.apk`, and a matching `.sha256` checksum file next to each APK. Keep `site/index.html` and `site/site.js` download URLs pinned to `releases/download/v<version>/...`.
 6. Update `CHANGELOG.md` before tagging.
 7. On the emulator, install both variants, open Romagram settings through the broadcast opener, change a toggle and feed quality, then confirm dismissing the dialog recreates the Instagram task and the values persist and apply.

@@ -60,6 +60,7 @@ Patching a host APK is intentionally manual and documented in `docs/build.md`; i
 
 ## Style / safety rails
 
+- **Always include the version in release asset filenames.** Publish `romagram-<version>.apk`, `romagram-full-<version>.apk`, `romagram-clone-<version>.apk` and matching `.sha256` checksum files, and update `site/index.html` / `site/site.js` download links to `releases/download/v<version>/...` on each release.
 - **No emojis** in any tracked file; the house-style checker rejects them.
 - **English repository docs, bilingual landing.** README, docs, PRODUCT, DESIGN and AGENTS are English. The landing page keeps every visible string in both `en` and `ru` dictionaries in `site/site.js`.
 - **Keep disclaimer visible.** Any public-facing copy that mentions the download must say the APK is self-signed, not affiliated with Meta/Instagram, and carries account-risk warnings.
