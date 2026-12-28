@@ -1,12 +1,16 @@
 # Architecture
 
-Romagram is one Xposed module injected into the Instagram process, plus a static landing page and host-APK branding templates. Everything that ships in the module lives under `app/src/main/java/dev/romagram/mod/`; the host APK is a build input produced locally and never committed.
+Romagram ships as a native embedded bytecode-patched Instagram build (via the `:patcher` Gradle subproject and `RomagramRuntime.kt`) plus an Xposed/LSPatch-compatible module APK (`RomagramHook.kt`), a static landing page and host-APK branding templates. Everything that ships in the module lives under `app/src/main/java/dev/romagram/mod/`; the patcher lives under `patcher/src/main/kotlin/dev/romagram/patcher/`; the host APK is a build input produced locally and never committed.
 
 ## The shape
 
 | Module | Responsibility |
 | --- | --- |
-| `app/.../RomagramHook.kt` | Entry point for every Xposed hook: conditional hook activation, main-process gating, activity lifecycle, bounded Tigon response pipeline, telemetry blocking, single-pass download snapshots, native menu injection, upload quality, settings restart and `ComponentCallbacks2` memory trimming |
+| `app/.../RomagramRuntime.kt` | Xposed-free, DexKit-free native embedded runtime invoked directly by bytecode patches in `romagram-full.apk` and `romagram-clone.apk`: `Application.registerActivityLifecycleCallbacks`, `ComponentCallbacks2` trimming, cached reflection, ghost/carousel/UI/menu/network handlers and low-power executors |
+| `app/.../RomagramHook.kt` | Entry point for the Xposed/LSPatch fallback module (`romagram.apk`): conditional hook activation, main-process gating, activity lifecycle, bounded Tigon response pipeline, telemetry blocking, single-pass download snapshots, native menu injection, upload quality, settings restart and `ComponentCallbacks2` memory trimming |
+| `patcher/.../ApkPatcher.kt` | Direct APK/DEX patcher using `dexlib2`: patches affected host DEXs, builds reachability-pruned `classes33.dex` with `Lsecondary/dex32/Canary;`, forbids reachable Xposed/DexKit references, updates `dextricks` `metadata.txt` SHA-1s and `dex_manifest.txt`, and strips stale signatures/profiles |
+| `patcher/.../DexPatchPrimitives.kt` | Bytecode rewriting helpers: `renameAndStub`, `injectBeforeConstructorReturn`, `addOrWrapSetImageResource` and `buildCanaryClass` |
+| `patcher/.../InstagramPatches.kt` | All 36 verified bytecode patch sites across 31 classes for Instagram 459.1.0.56.68 (versionCode 386514807), including `Carousel Start First` |
 | `app/.../TelemetryUrlFilter.kt` | Pure-JVM zero-allocation telemetry host and path classifier used on `X.04fl` |
 | `app/.../EndpointClassifier.kt` | Pure-JVM zero-allocation `/api/v1/` classifier with pre-allocated singleton results for ad and indexable endpoints |
 | `app/.../ResponsePipeline.kt` | Pure-JVM `ExposedByteArrayOutputStream` (with `Adler32`), lazy `AdFilter`, `ResponseTransformer` (single-line fast path, ASCII marker prefilter and parsed-doc reuse), and `TransformDedupCache` |
@@ -31,8 +35,11 @@ The original host APK inputs (`work/`), patched APK outputs (`out/`), downloaded
 build input: stock Instagram 459.1.0.56.68 base + config.mdpi
    └─ APKEditor merge → work/instagram-459-merged.apk
         └─ APKEditor decode + brand replacements → work/instagram-459-romagram.apk
-             └─ LSPatch --injectdex with romagram.apk
-                  └─ patched APK installed on device
+             └─ :patcher (native embedded DEX rewrite, no LSPatch)
+                  └─ 16 KiB zipalign + apksigner (v2/v3, CN=Romagram Release)
+                       └─ patched APK installed on device
+
+   (optional fallback: LSPatch --injectdex with romagram.apk)
 
 runtime inside Instagram process:
    Activity.onResume / ActionBarTitleViewSwitcher
@@ -100,7 +107,8 @@ LSPatch `--injectdex` injects DEX only; module resources such as `@drawable/...`
 
 ## Boundaries
 
-- Module code may reference Xposed API and DexKit from the host classloader, but must not assume module resources or a standalone app process exist.
+- Native embedded builds must contain zero `lspatch`/`origin.apk` entries and zero reachable references to `de.robv.android.xposed.*` or `org.luckypray.dexkit.*` in `classes33.dex`.
+- `RomagramHook.kt` (LSPatch fallback) may reference Xposed API and DexKit from the host classloader, but must not assume module resources or a standalone app process exist.
 - Host APK edits belong in the decoded host workflow and must never be committed.
 - Landing page code must stay dependency-free and work from `file://` and GitHub Pages.
 - Release artifacts may include the Romagram module APK and a full patched APK; source and documentation remain in the repository.

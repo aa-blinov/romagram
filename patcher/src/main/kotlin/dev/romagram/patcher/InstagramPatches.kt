@@ -1,0 +1,675 @@
+package dev.romagram.patcher
+
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction12x
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22t
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31i
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
+import dev.romagram.patcher.DexPatchPrimitives.RUNTIME_CLASS
+import dev.romagram.patcher.DexPatchPrimitives.addOrWrapSetImageResource
+import dev.romagram.patcher.DexPatchPrimitives.injectBeforeConstructorReturn
+import dev.romagram.patcher.DexPatchPrimitives.invokeOriginalOpcode
+import dev.romagram.patcher.DexPatchPrimitives.methodKey
+import dev.romagram.patcher.DexPatchPrimitives.methodRef
+import dev.romagram.patcher.DexPatchPrimitives.renameAndStub
+import dev.romagram.patcher.DexPatchPrimitives.replaceMethods
+
+/**
+ * Applies all verified Romagram bytecode patches for Instagram 459.1.0.56.68
+ * (versionCode 386514807). Tracks every patch site and fails loudly if any
+ * expected class or method signature is missing.
+ */
+class InstagramPatches {
+    private val appliedSites = LinkedHashSet<String>()
+
+    val targetClasses: Set<String> = setOf(
+        "Lcom/instagram/app/InstagramAppShell;",
+        "Lcom/instagram/actionbar/ActionBarTitleViewSwitcher;",
+        "Lcom/instagram/ui/swipenavigation/container/SwipeNavigationContainer;",
+        "Lcom/instagram/common/ui/base/IgTextView;",
+        "Lcom/instagram/common/ui/base/IgSimpleImageView;",
+        "Lcom/instagram/common/ui/widget/imageview/IgImageView;",
+        "Lcom/instagram/inappbrowser/fragments/BrowserLiteInMainProcessIGActivity;",
+        "LX/0W5Z;",
+        "LX/01ga;",
+        "LX/03Yu;",
+        "LX/0Arh;",
+        "LX/08e6;",
+        "LX/06ju;",
+        "LX/06jv;",
+        "LX/04fl;",
+        "LX/06BQ;",
+        "LX/00Zl;",
+        "LX/0LAb;",
+        "LX/0BW4;",
+        "LX/0gNr;",
+        "LX/04ol;",
+        "LX/0nel;",
+        "LX/0nBz;",
+        "LX/0nqg;",
+        "LX/0Bly;",
+        "LX/0Bmj;",
+        "LX/0R5p;",
+        "LX/0HUf;",
+        "LX/06ym;",
+        "LX/09am;",
+        "LX/01u0;",
+    )
+
+    val expectedSites: Set<String> = setOf(
+        "InstagramAppShell.onCreate",
+        "ActionBarTitleViewSwitcher.<init>",
+        "X.0W5Z.onCreateView",
+        "SwipeNavigationContainer.onTouchEvent",
+        "SwipeNavigationContainer.onInterceptTouchEvent",
+        "BrowserLiteInMainProcessIGActivity.onCreate",
+        "IgTextView.setText",
+        "IgSimpleImageView.setImageResource",
+        "IgImageView.setImageResource",
+        "X.01ga.A0B",
+        "X.03Yu.A0R",
+        "X.0Arh.A0A",
+        "X.08e6.A0O",
+        "X.06ju.A01",
+        "X.06jv.A00",
+        "X.04fl.<init>",
+        "X.06BQ.<init>",
+        "X.00Zl.run",
+        "X.0LAb.run",
+        "X.0BW4.A00",
+        "X.0gNr.A07",
+        "X.04ol.A08",
+        "X.04ol.A09",
+        "X.04ol.A03",
+        "X.0nel.A00",
+        "X.0nBz.A01",
+        "X.0nqg.A09",
+        "X.0Bly.A0L",
+        "X.0Bmj.A0k",
+        "X.0Bmj.A0h",
+        "X.0Bmj.A0c",
+        "X.0R5p.onViewCreated",
+        "X.0HUf.A0c",
+        "X.06ym.A00",
+        "X.09am.A00",
+        "X.01u0.A0f",
+    )
+
+    fun appliedCount(): Int = appliedSites.size
+
+    fun verifyAllApplied() {
+        val missing = expectedSites - appliedSites
+        if (missing.isNotEmpty()) {
+            throw IllegalStateException("Missing ${missing.size} patch site(s): ${missing.sorted()}")
+        }
+    }
+
+    fun patchClass(cls: ClassDef): ClassDef {
+        if (cls.type !in targetClasses) return cls
+        return when (cls.type) {
+            "Lcom/instagram/app/InstagramAppShell;" -> patchAppShell(cls)
+            "Lcom/instagram/actionbar/ActionBarTitleViewSwitcher;" -> patchActionBar(cls)
+            "LX/0W5Z;" -> patchSettingsFragment(cls)
+            "Lcom/instagram/ui/swipenavigation/container/SwipeNavigationContainer;" -> patchSwipeNav(cls)
+            "Lcom/instagram/inappbrowser/fragments/BrowserLiteInMainProcessIGActivity;" -> patchBrowserLite(cls)
+            "Lcom/instagram/common/ui/base/IgTextView;" -> patchIgTextView(cls)
+            "Lcom/instagram/common/ui/base/IgSimpleImageView;" -> {
+                appliedSites += "IgSimpleImageView.setImageResource"
+                addOrWrapSetImageResource(cls)
+            }
+            "Lcom/instagram/common/ui/widget/imageview/IgImageView;" -> {
+                appliedSites += "IgImageView.setImageResource"
+                addOrWrapSetImageResource(cls)
+            }
+            "LX/01ga;" -> patchGhostStories(cls)
+            "LX/03Yu;" -> patchGhostTyping(cls)
+            "LX/0Arh;" -> patchGhostDirect(cls)
+            "LX/08e6;" -> patchRequestPathFilter(cls)
+            "LX/06ju;" -> patchAnalyticsUrl(cls, "A01", "analytics-url", "X.06ju.A01")
+            "LX/06jv;" -> patchAnalyticsUrl(cls, "A00", "telemetry-host", "X.06jv.A00")
+            "LX/04fl;" -> patchTigonRequestInit(cls)
+            "LX/06BQ;" -> patchMqttConfigInit(cls)
+            "LX/00Zl;" -> patchEarlyPing(cls, "debug_ping", "X.00Zl.run")
+            "LX/0LAb;" -> patchEarlyPing(cls, "appstartup_ping", "X.0LAb.run")
+            "LX/0BW4;" -> patchHqUploadFlag(cls)
+            "LX/0gNr;" -> patchUploadBitrate(cls)
+            "LX/04ol;" -> patchTigonResponse(cls)
+            "LX/0nel;" -> patchMediaMenuCreator(cls)
+            "LX/0nBz;" -> patchMediaMenuWhitelist(cls)
+            "LX/0nqg;" -> patchMediaMenuClick(cls)
+            "LX/0Bly;" -> patchReelsActionSheet(cls)
+            "LX/0Bmj;" -> patchClipsOptions(cls)
+            "LX/0R5p;" -> patchMimicryFragment(cls)
+            "LX/0HUf;" -> patchMimicryAdapter(cls)
+            "LX/06ym;" -> patchMediaHashGetter(cls, "X.06ym.A00")
+            "LX/09am;" -> patchMediaHashGetter(cls, "X.09am.A00")
+            "LX/01u0;" -> patchCarouselStartHelper(cls)
+            else -> cls
+        }
+    }
+
+    private fun findVirtual(cls: ClassDef, name: String, params: List<String>, ret: String): Method =
+        cls.virtualMethods.firstOrNull {
+            it.name == name && it.parameterTypes.map(CharSequence::toString) == params && it.returnType == ret
+        } ?: throw IllegalStateException("Virtual method not found: ${cls.type}->$name(${params.joinToString("")})$ret")
+
+    private fun findDirect(cls: ClassDef, name: String, params: List<String>, ret: String): Method =
+        cls.directMethods.firstOrNull {
+            it.name == name && it.parameterTypes.map(CharSequence::toString) == params && it.returnType == ret
+        } ?: throw IllegalStateException("Direct method not found: ${cls.type}->$name(${params.joinToString("")})$ret")
+
+    private fun patchAppShell(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "onCreate", emptyList(), "V")
+        val beforeRef = methodRef(RUNTIME_CLASS, "onAppCreateBefore", listOf("Landroid/app/Application;"), "V")
+        val afterRef = methodRef(RUNTIME_CLASS, "onAppCreateAfter", listOf("Landroid/app/Application;"), "V")
+        val (w, r) = renameAndStub(m, localRegisters = 0) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 1, beforeRef))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 1, afterRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "InstagramAppShell.onCreate"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchActionBar(cls: ClassDef): ClassDef {
+        val targetRef = methodRef(RUNTIME_CLASS, "onActionBarInit", listOf("Ljava/lang/Object;"), "V")
+        val replace = LinkedHashMap<String, Method>()
+        for (m in cls.directMethods) {
+            if (m.name == "<init>") {
+                replace[methodKey(m)] = injectBeforeConstructorReturn(m, targetRef)
+            }
+        }
+        if (replace.isEmpty()) throw IllegalStateException("No <init> found on ${cls.type}")
+        appliedSites += "ActionBarTitleViewSwitcher.<init>"
+        return replaceMethods(cls, replaceDirect = replace)
+    }
+
+    private fun patchSettingsFragment(cls: ClassDef): ClassDef {
+        val m = findVirtual(
+            cls, "onCreateView",
+            listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
+            "Landroid/view/View;"
+        )
+        val hookRef = methodRef(RUNTIME_CLASS, "onSettingsCreateView", listOf("Landroid/view/View;"), "Landroid/view/View;")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+        }
+        appliedSites += "X.0W5Z.onCreateView"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchSwipeNav(cls: ClassDef): ClassDef {
+        val hookRef = methodRef(RUNTIME_CLASS, "onSwipeTouch", listOf("Landroid/view/View;", "Landroid/view/MotionEvent;"), "Z")
+        val replace = LinkedHashMap<String, Method>()
+        val add = ArrayList<Method>()
+        for (name in listOf("onTouchEvent", "onInterceptTouchEvent")) {
+            val m = findVirtual(cls, name, listOf("Landroid/view/MotionEvent;"), "Z")
+            val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+                b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, hookRef))
+                b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+                b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+                b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
+                b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+                b.addLabel("call_orig")
+                b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+                b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+                b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+            }
+            replace[methodKey(m)] = w
+            add += r
+            appliedSites += "SwipeNavigationContainer.$name"
+        }
+        return replaceMethods(cls, replaceVirtual = replace, addDirect = add)
+    }
+
+    private fun patchBrowserLite(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "onCreate", listOf("Landroid/os/Bundle;"), "V")
+        val hookRef = methodRef(RUNTIME_CLASS, "onBrowserLiteCreate", listOf("Landroid/app/Activity;"), "Z")
+        val superOnCreate = methodRef(cls.superclass ?: "Lcom/instagram/base/activity/IgFragmentActivity;", "onCreate", listOf("Landroid/os/Bundle;"), "V")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            // Android requires Activity.onCreate to invoke super.onCreate even when finishing immediately.
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_SUPER_RANGE, p0, n, superOnCreate))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "BrowserLiteInMainProcessIGActivity.onCreate"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchIgTextView(cls: ClassDef): ClassDef {
+        val m = findVirtual(
+            cls, "setText",
+            listOf("Ljava/lang/CharSequence;", "Landroid/widget/TextView\$BufferType;"),
+            "V"
+        )
+        val hookRef = methodRef(RUNTIME_CLASS, "onIgTextViewSetText", listOf("Landroid/widget/TextView;", "Ljava/lang/CharSequence;"), "V")
+        val (w, r) = renameAndStub(m, localRegisters = 0) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, hookRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "IgTextView.setText"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchGhostStories(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A0B", emptyList(), "Z")
+        val hookRef = methodRef(RUNTIME_CLASS, "onGhostStoriesGate", listOf("Z"), "Z")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+        }
+        appliedSites += "X.01ga.A0B"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchGhostTyping(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A0R", listOf("Z"), "V")
+        val hookRef = methodRef(RUNTIME_CLASS, "shouldBlockGhostTyping", listOf("Z"), "Z")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.03Yu.A0R"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchGhostDirect(cls: ClassDef): ClassDef {
+        val m = findDirect(
+            cls, "A0A",
+            listOf("Lcom/instagram/common/session/UserSession;", "LX/04qL;", "Ljava/lang/String;", "Ljava/lang/String;", "Ljava/lang/String;"),
+            "V"
+        )
+        val hookRef = methodRef(RUNTIME_CLASS, "shouldBlockGhostDirect", emptyList(), "Z")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0Arh.A0A"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchRequestPathFilter(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A0O", listOf("Ljava/lang/String;", "[Ljava/lang/Object;"), "V")
+        val hookRef = methodRef(RUNTIME_CLASS, "filterRequestPath", listOf("Ljava/lang/String;"), "Ljava/lang/String;")
+        val (w, r) = renameAndStub(m, localRegisters = 0) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, p0 + 1))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.08e6.A0O"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchAnalyticsUrl(cls: ClassDef, methodName: String, kindLabel: String, site: String): ClassDef {
+        val m = cls.directMethods.firstOrNull {
+            it.name == methodName && it.parameterTypes.size == 2 && it.parameterTypes[1] == "Z" && it.returnType == "Ljava/lang/String;"
+        } ?: throw IllegalStateException("Method not found: ${cls.type}->$methodName")
+        val hookRef = methodRef(RUNTIME_CLASS, "overrideAnalyticsUrl", listOf("Z", "Ljava/lang/String;"), "Ljava/lang/String;")
+        // locals: v0 = kind String, v1 = result/bool -> wait: invoke-static/range needs contiguous (Z, String)!
+        // locals: v0 = boolean pigeon, v1 = String kind, v2 = String override result
+        val (w, r) = renameAndStub(m, localRegisters = 3) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE, 0, p0 + 1))
+            b.addInstruction(BuilderInstruction21c(Opcode.CONST_STRING, 1, ImmutableStringReference(kindLabel)))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 2, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 2))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 2, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 2))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 2))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 2))
+        }
+        appliedSites += site
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchTigonRequestInit(cls: ClassDef): ClassDef {
+        val targetRef = methodRef(RUNTIME_CLASS, "onTigonRequestInit", listOf("Ljava/lang/Object;"), "V")
+        val replace = LinkedHashMap<String, Method>()
+        for (m in cls.directMethods) {
+            if (m.name == "<init>") replace[methodKey(m)] = injectBeforeConstructorReturn(m, targetRef)
+        }
+        if (replace.isEmpty()) throw IllegalStateException("No <init> found on ${cls.type}")
+        appliedSites += "X.04fl.<init>"
+        return replaceMethods(cls, replaceDirect = replace)
+    }
+
+    private fun patchMqttConfigInit(cls: ClassDef): ClassDef {
+        val targetRef = methodRef(RUNTIME_CLASS, "onMqttConfigInit", listOf("Ljava/lang/Object;"), "V")
+        val replace = LinkedHashMap<String, Method>()
+        for (m in cls.directMethods) {
+            if (m.name == "<init>") replace[methodKey(m)] = injectBeforeConstructorReturn(m, targetRef)
+        }
+        if (replace.isEmpty()) throw IllegalStateException("No <init> found on ${cls.type}")
+        appliedSites += "X.06BQ.<init>"
+        return replaceMethods(cls, replaceDirect = replace)
+    }
+
+    private fun patchEarlyPing(cls: ClassDef, label: String, site: String): ClassDef {
+        val m = findVirtual(cls, "run", emptyList(), "V")
+        val hookRef = methodRef(RUNTIME_CLASS, "shouldBlockEarlyPing", listOf("Ljava/lang/String;"), "Z")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.CONST_STRING, 0, ImmutableStringReference(label)))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += site
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchHqUploadFlag(cls: ClassDef): ClassDef {
+        val m = findDirect(cls, "A00", listOf("LX/02od;"), "Z")
+        val hookRef = methodRef(RUNTIME_CLASS, "shouldForceHqUpload", emptyList(), "Z")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 1))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+        }
+        appliedSites += "X.0BW4.A00"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchUploadBitrate(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A07", listOf("LX/0fde;"), "V")
+        val hookRef = methodRef(RUNTIME_CLASS, "onUploadBitrateComputed", listOf("Ljava/lang/Object;"), "V")
+        val (w, r) = renameAndStub(m, localRegisters = 0) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, hookRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0gNr.A07"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchTigonResponse(cls: ClassDef): ClassDef {
+        val m8 = findVirtual(cls, "A08", listOf("LX/04fl;", "Ljava/io/IOException;"), "V")
+        val onErr = methodRef(RUNTIME_CLASS, "onTigonError", listOf("Ljava/lang/Object;"), "V")
+        val (w8, r8) = renameAndStub(m8, localRegisters = 0) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 1, onErr))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.04ol.A08"
+
+        val m9 = findVirtual(cls, "A09", listOf("LX/04fl;", "Ljava/nio/ByteBuffer;"), "V")
+        val onChunk = methodRef(RUNTIME_CLASS, "onTigonChunk", listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/nio/ByteBuffer;"), "Z")
+        val (w9, r9) = renameAndStub(m9, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 3, onChunk))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.04ol.A09"
+
+        val m3 = findVirtual(cls, "A03", listOf("LX/04fl;"), "V")
+        val onComplete = methodRef(RUNTIME_CLASS, "onTigonComplete", listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), "V")
+        val (w3, r3) = renameAndStub(m3, localRegisters = 0) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, onComplete))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.04ol.A03"
+
+        return replaceMethods(
+            cls,
+            replaceVirtual = mapOf(methodKey(m8) to w8, methodKey(m9) to w9, methodKey(m3) to w3),
+            addDirect = listOf(r8, r9, r3)
+        )
+    }
+
+    private fun patchMediaMenuCreator(cls: ClassDef): ClassDef {
+        val m = findDirect(
+            cls, "A00",
+            listOf(
+                "LX/001J;",
+                "Lcom/instagram/feed/media/mediaoption/MediaOption\$Option;",
+                "LX/0nel;",
+                "LX/0e5k;",
+                "Ljava/lang/CharSequence;",
+                "Ljava/util/ArrayList;",
+                "Z"
+            ),
+            "V"
+        )
+        val skipRef = methodRef(RUNTIME_CLASS, "shouldSkipMediaMenuAdd", listOf("Ljava/lang/Object;", "Ljava/util/ArrayList;"), "Z")
+        val afterRef = methodRef(RUNTIME_CLASS, "onMediaMenuAfterAdd", listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/util/ArrayList;"), "V")
+        // locals: v0 = opt / style, v1 = list / creator, v2 = list / flag
+        val (w, r) = renameAndStub(m, localRegisters = 3) { b, origRef, p0, n ->
+            // before: shouldSkipMediaMenuAdd(p1=opt, p5=list)
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 0, p0 + 1))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 1, p0 + 5))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 2, skipRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 2))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 2, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            // after: onMediaMenuAfterAdd(p0=style, p2=creator, p5=list)
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 0, p0))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 1, p0 + 2))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 2, p0 + 5))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 3, afterRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0nel.A00"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchMediaMenuWhitelist(cls: ClassDef): ClassDef {
+        val m = findDirect(cls, "A01", listOf("Z"), "Ljava/util/List;")
+        val hookRef = methodRef(RUNTIME_CLASS, "onMediaMenuWhitelist", listOf("Ljava/util/List;"), "Ljava/util/List;")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+        }
+        appliedSites += "X.0nBz.A01"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchMediaMenuClick(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A09", listOf("Lcom/instagram/feed/media/mediaoption/MediaOption\$Option;"), "V")
+        val hookRef = methodRef(RUNTIME_CLASS, "onMediaMenuClick", listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), "Z")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0nqg.A09"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchReelsActionSheet(cls: ClassDef): ClassDef {
+        val m = findDirect(
+            cls, "A0L",
+            listOf("Lcom/instagram/feed/media/mediaoption/MediaOption\$Option;", "LX/0eWP;"),
+            "V"
+        )
+        val skipRef = methodRef(RUNTIME_CLASS, "shouldSkipReelsActionAdd", listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), "Z")
+        val afterRef = methodRef(RUNTIME_CLASS, "onReelsActionAfterAdd", listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;"), "V")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 2, skipRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 3, afterRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0Bly.A0L"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchClipsOptions(cls: ClassDef): ClassDef {
+        val mk = findVirtual(cls, "A0k", listOf("LX/0mLI;", "LX/0Nzf;", "Ljava/util/List;"), "V")
+        val listHook = methodRef(RUNTIME_CLASS, "onClipsOptionsList", listOf("Ljava/util/List;"), "Ljava/util/List;")
+        val (wk, rk) = renameAndStub(mk, localRegisters = 0) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 3, 1, listHook))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, p0 + 3))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0Bmj.A0k"
+
+        val mh = findVirtual(cls, "A0h", listOf("Lcom/instagram/feed/media/mediaoption/MediaOption\$Option;", "LX/0nYc;", "LX/0a8q;"), "V")
+        val clickHook = methodRef(RUNTIME_CLASS, "onClipsOptionClick", listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), "Z")
+        val (wh, rh) = renameAndStub(mh, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, clickHook))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0Bmj.A0h"
+
+        val mc = findVirtual(
+            cls, "A0c",
+            listOf(
+                "Landroid/content/Context;",
+                "Lcom/instagram/feed/media/mediaoption/MediaOption\$Option;",
+                "LX/0mLI;",
+                "LX/0Nzf;",
+                "Ljava/lang/Integer;",
+                "Ljava/lang/String;"
+            ),
+            "V"
+        )
+        val sheetHook = methodRef(
+            RUNTIME_CLASS, "onClipsSheetAddBefore",
+            listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;"),
+            "V"
+        )
+        val (wc, rc) = renameAndStub(mc, localRegisters = 0) { b, origRef, p0, n ->
+            // p0=this, p1=ctx, p2=opt, p3=sheetBuilder, p4=c0Nzf are already contiguous!
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 5, sheetHook))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0Bmj.A0c"
+
+        return replaceMethods(
+            cls,
+            replaceVirtual = mapOf(methodKey(mk) to wk, methodKey(mh) to wh, methodKey(mc) to wc),
+            addDirect = listOf(rk, rh, rc)
+        )
+    }
+
+    private fun patchMimicryFragment(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "onViewCreated", listOf("Landroid/view/View;", "Landroid/os/Bundle;"), "V")
+        val hookRef = methodRef(RUNTIME_CLASS, "onMimicryViewCreated", listOf("Ljava/lang/Object;", "Landroid/view/View;"), "V")
+        val (w, r) = renameAndStub(m, localRegisters = 0) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, hookRef))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0R5p.onViewCreated"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchMimicryAdapter(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A0c", listOf("LX/08Cg;", "I"), "V")
+        val hookRef = methodRef(RUNTIME_CLASS, "onMimicryBindHolder", listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "I"), "V")
+        val (w, r) = renameAndStub(m, localRegisters = 0) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 3, hookRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0HUf.A0c"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchMediaHashGetter(cls: ClassDef, site: String): ClassDef {
+        val m = findDirect(cls, "A00", listOf(cls.type, "I"), "Ljava/lang/Object;")
+        val hookRef = methodRef(RUNTIME_CLASS, "shouldForceCarouselStartFirst", emptyList(), "Z")
+        // locals: v0 = hash constant / boolean result; p0 = v1 (media obj), p1 = v2 (hash int).
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction31i(Opcode.CONST, 0, 0x321be811))
+            b.addInstruction(BuilderInstruction22t(Opcode.IF_NE, p0 + 1, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+        }
+        appliedSites += site
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchCarouselStartHelper(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A0f", listOf("LX/06j7;", "I"), "Ljava/lang/String;")
+        val hookRef = methodRef(RUNTIME_CLASS, "shouldForceCarouselStartFirst", emptyList(), "Z")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+        }
+        appliedSites += "X.01u0.A0f"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+}

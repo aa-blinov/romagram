@@ -2,7 +2,7 @@
 
 Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has three artifacts: the Romagram module APK produced from this repository, a full patched Instagram APK with package `com.instagram.android` (`romagram-full.apk`), and a clone patched APK with package `com.romagram.clone` and label `Romagram Clone` (`romagram-clone.apk`). All three can be published as release assets alongside `romagram.apk` and per-file `.sha256` checksums.
 
-`romagram.apk` is only the Romagram module (package `dev.romagram.mod`, version 0.2.6, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. It becomes usable only after LSPatch injects it into your own Instagram APK or a clone host.
+`romagram.apk` is only the Romagram module/payload APK (package `dev.romagram.mod`, version 0.3.0, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. Starting with 0.3.0, `romagram-full.apk` and `romagram-clone.apk` are built natively with the `:patcher` Gradle subproject (no LSPatch, no `liblspatch.so`, no `assets/lspatch/origin.apk`). `romagram.apk` remains available as the patcher payload input and for optional LSPatch injection.
 
 ## Requirements
 
@@ -43,7 +43,33 @@ The repository's identity work changes the host APK label and icon and hides the
 
 Brand source assets live in `work/romagram_brand/` locally; committed copies used by the site and module are under `site/assets/` and `app/src/main/res/drawable-nodpi/`.
 
-## Patch with LSPatch
+## Patch natively with `:patcher` (default since 0.3.0)
+
+Build the module/payload APK first (`./gradlew :app:assembleDebug`), then run `:patcher` to rewrite Instagram 459.1.0.56.68 DEX bytecode directly and attach a reachability-pruned `classes33.dex`:
+
+```bash
+# Full build (com.instagram.android)
+./gradlew :patcher:run --args="work/instagram-459-romagram.apk app/build/outputs/apk/debug/app-debug.apk out/romagram-full-raw.apk"
+"$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -P 16 4 out/romagram-full-raw.apk out/romagram-full-aligned.apk
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+  --ks work/keystore/romagram-release.p12 --ks-key-alias romagram \
+  --ks-pass file:work/keystore/romagram-release.password \
+  --v2-signing-enabled true --v3-signing-enabled true \
+  --out out/romagram-full.apk out/romagram-full-aligned.apk
+
+# Clone build (com.romagram.clone)
+./gradlew :patcher:run --args="work/instagram-459-clone-host.apk app/build/outputs/apk/debug/app-debug.apk out/romagram-clone-raw.apk"
+"$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -P 16 4 out/romagram-clone-raw.apk out/romagram-clone-aligned.apk
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+  --ks work/keystore/romagram-release.p12 --ks-key-alias romagram \
+  --ks-pass file:work/keystore/romagram-release.password \
+  --v2-signing-enabled true --v3-signing-enabled true \
+  --out out/romagram-clone.apk out/romagram-clone-aligned.apk
+```
+
+Omit `--key-pass` when using a single-line password file with `apksigner` (passing both `--ks-pass file:...` and `--key-pass file:...` causes it to read past EOF). Verify both APKs with `zipalign -c -P 16 -v 4` and `apksigner verify --verbose --print-certs`.
+
+## Patch with LSPatch (optional fallback)
 
 `--injectdex` is required. Without it Instagram switches to `MultiDexClassLoaderLight` and crashes with `VerifyError`.
 

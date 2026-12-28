@@ -1,0 +1,399 @@
+package dev.romagram.patcher
+
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
+import com.android.tools.smali.dexlib2.iface.Annotation
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.instruction.DualReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodProtoReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.Reference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
+import com.android.tools.smali.dexlib2.iface.value.AnnotationEncodedValue
+import com.android.tools.smali.dexlib2.iface.value.ArrayEncodedValue
+import com.android.tools.smali.dexlib2.iface.value.EncodedValue
+import com.android.tools.smali.dexlib2.iface.value.EnumEncodedValue
+import com.android.tools.smali.dexlib2.iface.value.FieldEncodedValue
+import com.android.tools.smali.dexlib2.iface.value.MethodEncodedValue
+import com.android.tools.smali.dexlib2.iface.value.TypeEncodedValue
+import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore
+import com.android.tools.smali.dexlib2.writer.pool.DexPool
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.ArrayDeque
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+data class PatchSummary(
+    val patchedDexFiles: List<String>,
+    val appliedHooks: Int,
+    val expectedHooks: Int,
+    val payloadDexName: String,
+    val payloadClassCount: Int,
+    val payloadDexBytes: Int,
+    val elapsedMs: Long
+)
+
+object ApkPatcher {
+    private const val META_PATH = "assets/secondary-program-dex-jars/metadata.txt"
+    private const val MANIFEST_PATH = "assets/secondary-program-dex-jars/dex_manifest.txt"
+    private const val PAYLOAD_DEX_NAME = "classes33.dex"
+    private const val CANARY_DESCRIPTOR = "Lsecondary/dex32/Canary;"
+
+    fun patch(hostApk: File, moduleApk: File, outputApk: File): PatchSummary {
+        val startMs = System.currentTimeMillis()
+        require(hostApk.isFile) { "Missing host APK: ${hostApk.absolutePath}" }
+        require(moduleApk.isFile) { "Missing module APK: ${moduleApk.absolutePath}" }
+
+        val patcher = InstagramPatches()
+        val patchedDexBytes = LinkedHashMap<String, ByteArray>()
+        val hostClasses = HashSet<String>(131072)
+
+        val hostZip = ZipFile(hostApk)
+        hostZip.use { zf ->
+            val dexEntries = zf.entries().asSequence()
+                .filter { it.name.matches(Regex("classes[0-9]*\\.dex")) }
+                .sortedBy { dexOrdinal(it.name) }
+                .toList()
+
+            println("Scanning ${dexEntries.size} host DEX file(s)...")
+            for (entry in dexEntries) {
+                val raw = zf.getInputStream(entry).use { it.readBytes() }
+                val dex = DexBackedDexFile.fromInputStream(null, BufferedInputStream(raw.inputStream()))
+                for (cls in dex.classes) {
+                    hostClasses.add(cls.type)
+                }
+                val needsPatch = dex.classes.any { it.type in patcher.targetClasses }
+                if (!needsPatch) continue
+
+                val pool = DexPool(dex.opcodes)
+                var countInDex = 0
+                for (cls in dex.classes) {
+                    if (cls.type in patcher.targetClasses) {
+                        val patched = patcher.patchClass(cls)
+                        pool.internClass(patched)
+                        countInDex++
+                    } else {
+                        pool.internClass(cls)
+                    }
+                }
+                val outStore = MemoryDataStore(raw.size + 65536)
+                pool.writeTo(outStore)
+                patchedDexBytes[entry.name] = outStore.data.copyOf(outStore.size)
+                println("  Patched ${entry.name}: $countInDex class(es) (${raw.size / 1024} -> ${outStore.size / 1024} KiB)")
+            }
+
+            patcher.verifyAllApplied()
+
+            val (payloadBytes, payloadClassCount) = buildPayloadDex(moduleApk, hostClasses)
+            println("Built $PAYLOAD_DEX_NAME: $payloadClassCount class(es), ${payloadBytes.size / 1024} KiB")
+
+            val metadataBytes = updateMetadata(
+                zf.getInputStream(zf.getEntry(META_PATH)).use { it.readBytes() },
+                patchedDexBytes,
+                payloadBytes
+            )
+            val manifestBytes = updateDexManifest(
+                zf.getInputStream(zf.getEntry(MANIFEST_PATH)).use { it.readBytes() }
+            )
+
+            outputApk.parentFile?.mkdirs()
+            ZipOutputStream(FileOutputStream(outputApk)).use { zos ->
+                val entries = zf.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    val name = entry.name
+                    if (shouldDropEntry(name)) continue
+                    val replacement = when (name) {
+                        META_PATH -> metadataBytes
+                        MANIFEST_PATH -> manifestBytes
+                        else -> patchedDexBytes[name]
+                    }
+                    if (replacement != null) {
+                        writeEntry(zos, name, replacement, entry.method)
+                    } else {
+                        val bytes = zf.getInputStream(entry).use { it.readBytes() }
+                        writeEntry(zos, name, bytes, entry.method)
+                    }
+                }
+                // Match host classes32.dex compression mode for classes33.dex.
+                val dexMethod = zf.getEntry("classes32.dex")?.method ?: ZipEntry.DEFLATED
+                writeEntry(zos, PAYLOAD_DEX_NAME, payloadBytes, dexMethod)
+            }
+
+            val elapsed = System.currentTimeMillis() - startMs
+            return PatchSummary(
+                patchedDexFiles = patchedDexBytes.keys.toList(),
+                appliedHooks = patcher.appliedCount(),
+                expectedHooks = patcher.expectedSites.size,
+                payloadDexName = PAYLOAD_DEX_NAME,
+                payloadClassCount = payloadClassCount,
+                payloadDexBytes = payloadBytes.size,
+                elapsedMs = elapsed
+            )
+        }
+    }
+
+    private fun buildPayloadDex(moduleApk: File, hostClasses: Set<String>): Pair<ByteArray, Int> {
+        val moduleClasses = LinkedHashMap<String, ClassDef>()
+        ZipFile(moduleApk).use { zf ->
+            val dexEntries = zf.entries().asSequence()
+                .filter { it.name.matches(Regex("classes[0-9]*\\.dex")) }
+                .sortedBy { dexOrdinal(it.name) }
+                .toList()
+            for (entry in dexEntries) {
+                val raw = zf.getInputStream(entry).use { it.readBytes() }
+                val dex = DexBackedDexFile.fromInputStream(null, BufferedInputStream(raw.inputStream()))
+                for (cls in dex.classes) {
+                    moduleClasses.putIfAbsent(cls.type, cls)
+                }
+            }
+        }
+
+        val selected = selectReachablePayloadClasses(moduleClasses, hostClasses)
+        val pool = DexPool(Opcodes.forApi(28))
+        for (cls in selected) {
+            pool.internClass(cls)
+        }
+        val canary = DexPatchPrimitives.buildCanaryClass(CANARY_DESCRIPTOR)
+        pool.internClass(canary)
+
+        val store = MemoryDataStore(512 * 1024)
+        pool.writeTo(store)
+        return store.data.copyOf(store.size) to (selected.size + 1)
+    }
+
+    internal fun selectReachablePayloadClasses(
+        moduleClasses: Map<String, ClassDef>,
+        hostClasses: Set<String>
+    ): List<ClassDef> {
+        val selected = LinkedHashMap<String, ClassDef>()
+        val queue = ArrayDeque<ClassDef>()
+
+        // Seed with all native Romagram runtime classes (excluding Xposed & DexKit helpers).
+        for (cls in moduleClasses.values) {
+            val t = cls.type
+            if (t.startsWith("Ldev/romagram/mod/") &&
+                !t.startsWith("Ldev/romagram/mod/RomagramHook") &&
+                !t.startsWith("Ldev/romagram/mod/DexTarget")
+            ) {
+                if (selected.putIfAbsent(t, cls) == null) {
+                    queue.addLast(cls)
+                }
+            }
+        }
+
+        val deps = HashSet<String>()
+        while (queue.isNotEmpty()) {
+            val cls = queue.removeFirst()
+            deps.clear()
+            collectReferencedTypes(cls, deps)
+            for (raw in deps) {
+                val dep = normalizeClassDescriptor(raw) ?: continue
+                if (dep.startsWith("Lde/robv/android/xposed/") || dep.startsWith("Lorg/luckypray/dexkit/")) {
+                    throw IllegalStateException("Forbidden dependency reachable from native payload: $dep")
+                }
+                if (dep !in hostClasses && dep !in selected) {
+                    val target = moduleClasses[dep] ?: continue
+                    selected[dep] = target
+                    queue.addLast(target)
+                }
+            }
+        }
+
+        return selected.values.toList()
+    }
+
+    private fun normalizeClassDescriptor(raw: String?): String? {
+        if (raw.isNullOrEmpty()) return null
+        val trimmed = raw.trimStart('[')
+        return if (trimmed.startsWith('L')) trimmed else null
+    }
+
+    private fun collectReferencedTypes(cls: ClassDef, out: MutableSet<String>) {
+        cls.superclass?.let(out::add)
+        out.addAll(cls.interfaces)
+        collectAnnotations(cls.annotations, out)
+
+        for (field in cls.fields) {
+            out.add(field.type)
+            collectAnnotations(field.annotations, out)
+            field.initialValue?.let { collectEncodedValue(it, out) }
+        }
+
+        for (method in cls.methods) {
+            out.add(method.returnType)
+            for (paramType in method.parameterTypes) {
+                out.add(paramType.toString())
+            }
+            for (param in method.parameters) {
+                collectAnnotations(param.annotations, out)
+            }
+            collectAnnotations(method.annotations, out)
+
+            val impl = method.implementation ?: continue
+            for (insn in impl.instructions) {
+                if (insn is ReferenceInstruction) {
+                    collectReference(insn.reference, out)
+                }
+                if (insn is DualReferenceInstruction) {
+                    collectReference(insn.reference2, out)
+                }
+            }
+            for (tb in impl.tryBlocks) {
+                for (handler in tb.exceptionHandlers) {
+                    handler.exceptionType?.let(out::add)
+                }
+            }
+        }
+    }
+
+    private fun collectReference(ref: Reference?, out: MutableSet<String>) {
+        when (ref) {
+            is TypeReference -> out.add(ref.type)
+            is FieldReference -> {
+                out.add(ref.definingClass)
+                out.add(ref.type)
+            }
+            is MethodReference -> {
+                out.add(ref.definingClass)
+                out.add(ref.returnType)
+                for (p in ref.parameterTypes) {
+                    out.add(p.toString())
+                }
+            }
+            is MethodProtoReference -> {
+                out.add(ref.returnType)
+                for (p in ref.parameterTypes) {
+                    out.add(p.toString())
+                }
+            }
+        }
+    }
+
+    private fun collectAnnotations(annotations: Set<Annotation>, out: MutableSet<String>) {
+        for (ann in annotations) {
+            out.add(ann.type)
+            for (el in ann.elements) {
+                collectEncodedValue(el.value, out)
+            }
+        }
+    }
+
+    private fun collectEncodedValue(value: EncodedValue, out: MutableSet<String>) {
+        when (value) {
+            is TypeEncodedValue -> out.add(value.value)
+            is FieldEncodedValue -> {
+                out.add(value.value.definingClass)
+                out.add(value.value.type)
+            }
+            is MethodEncodedValue -> {
+                out.add(value.value.definingClass)
+                out.add(value.value.returnType)
+                for (p in value.value.parameterTypes) {
+                    out.add(p.toString())
+                }
+            }
+            is EnumEncodedValue -> {
+                out.add(value.value.definingClass)
+                out.add(value.value.type)
+            }
+            is AnnotationEncodedValue -> {
+                out.add(value.type)
+                for (el in value.elements) {
+                    collectEncodedValue(el.value, out)
+                }
+            }
+            is ArrayEncodedValue -> {
+                for (item in value.value) {
+                    collectEncodedValue(item, out)
+                }
+            }
+        }
+    }
+
+    private fun updateMetadata(
+        original: ByteArray,
+        patchedDexBytes: Map<String, ByteArray>,
+        payloadBytes: ByteArray
+    ): ByteArray {
+        val lines = original.toString(Charsets.UTF_8).lines().toMutableList()
+        for (i in lines.indices) {
+            val line = lines[i].trim()
+            if (line.isEmpty() || line.startsWith(".")) continue
+            val parts = line.split(' ')
+            if (parts.size >= 3) {
+                val dexName = parts[0]
+                val replacement = patchedDexBytes[dexName]
+                if (replacement != null) {
+                    lines[i] = "$dexName ${sha1Hex(replacement)} ${parts[2]}"
+                }
+            }
+        }
+        val cleaned = lines.dropLastWhile { it.isEmpty() }.toMutableList()
+        cleaned.add("$PAYLOAD_DEX_NAME ${sha1Hex(payloadBytes)} secondary.dex32.Canary")
+        return (cleaned.joinToString("\n") + "\n").toByteArray(Charsets.UTF_8)
+    }
+
+    private fun updateDexManifest(original: ByteArray): ByteArray {
+        val text = original.toString(Charsets.UTF_8).trimEnd('\n', '\r')
+        val entry = "$CANARY_DESCRIPTOR,ordinal=32,coldstart=1,extended=0,primary=0,scroll=0,background=0"
+        return if (text.contains(CANARY_DESCRIPTOR)) {
+            (text + "\n").toByteArray(Charsets.UTF_8)
+        } else {
+            (text + "\n" + entry + "\n").toByteArray(Charsets.UTF_8)
+        }
+    }
+
+    private fun shouldDropEntry(name: String): Boolean {
+        if (name.startsWith("META-INF/")) {
+            val upper = name.uppercase()
+            if (upper.endsWith(".SF") || upper.endsWith(".RSA") ||
+                upper.endsWith(".DSA") || upper.endsWith(".EC") ||
+                upper == "META-INF/MANIFEST.MF"
+            ) return true
+        }
+        if (name.startsWith("assets/dexopt/baseline.prof")) return true
+        return false
+    }
+
+    private fun writeEntry(zos: ZipOutputStream, name: String, data: ByteArray, method: Int) {
+        val entry = ZipEntry(name)
+        entry.time = 0L
+        if (method == ZipEntry.STORED) {
+            entry.method = ZipEntry.STORED
+            entry.size = data.size.toLong()
+            entry.compressedSize = data.size.toLong()
+            val crc = CRC32()
+            crc.update(data)
+            entry.crc = crc.value
+        } else {
+            entry.method = ZipEntry.DEFLATED
+        }
+        zos.putNextEntry(entry)
+        zos.write(data)
+        zos.closeEntry()
+    }
+
+    private fun dexOrdinal(name: String): Int {
+        if (name == "classes.dex") return 1
+        return name.removePrefix("classes").removeSuffix(".dex").toIntOrNull() ?: Int.MAX_VALUE
+    }
+
+    private fun sha1Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-1").digest(bytes)
+        val sb = StringBuilder(digest.size * 2)
+        for (b in digest) {
+            val v = b.toInt() and 0xFF
+            sb.append("0123456789abcdef"[v ushr 4])
+            sb.append("0123456789abcdef"[v and 0x0F])
+        }
+        return sb.toString()
+    }
+}

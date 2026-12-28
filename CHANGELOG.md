@@ -2,6 +2,28 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.3.0] — 2026-12-28
+
+### Changed — native embedded bytecode patching (no LSPatch)
+
+- Added the `:patcher` Kotlin/dexlib2 CLI subproject (`ApkPatcher`, `DexPatchPrimitives`, `InstagramPatches`, `Main`) that rewrites Instagram 459.1.0.56.68 DEX bytecode directly and ships `romagram-full.apk` and `romagram-clone.apk` without LSPatch, `liblspatch.so`, LSPlant or `assets/lspatch/origin.apk`.
+- Added `RomagramRuntime.kt`, a 100% Xposed-free and DexKit-free native runtime invoked directly from 36 patched bytecode sites across 31 classes, using `Application.registerActivityLifecycleCallbacks`, `ComponentCallbacks2` memory trimming, cached Java reflection, and low-power 15 s idle spin-down background executors.
+- Decoupled `SettingsDialog` from `RomagramHook` and `DexTargets` via `statsProvider`, `diagnosticsProvider` and `nativeMode = RomagramRuntime.isActive`; native builds report `Mode: native-embedded (no LSPatch)` and omit the DexKit `Rescan` button.
+- Added transitive reachability-based pruning of `classes33.dex` in `ApkPatcher.selectReachablePayloadClasses` (with a strict guard forbidding any reachable `de.robv.android.xposed` or `org.luckypray.dexkit` reference), shrinking the payload DEX by keeping only `Ldev/romagram/mod/*` and reachable `Lkotlin/*` classes missing from the host APK.
+- Updated `dextricks` `assets/secondary-program-dex-jars/metadata.txt` SHA-1 hashes and appended `Lsecondary/dex32/Canary;` to `dex_manifest.txt`, while stripping stale signatures and baseline profiles.
+- Updated `.github/workflows/ci.yml` to run `:app:testDebugUnitTest`, `:app:assembleDebug` and `:patcher:test`.
+- Bumped module `versionCode` to 9 and `versionName` to `0.3.0`.
+
+### Added
+
+- Implemented `Carousel Start First` (`KEY_CAROUSEL_START`) natively by patching `X.06ym.A00` and `X.09am.A00` (returning `null` for Pando hash `0x321be811`, `main_feed_carousel_starting_media_id`, when enabled) and `X.01u0.A0f`, plus Xposed fallback parity on `X.01u0.A0f`.
+
+### Verified
+
+- 39 `:app` JUnit tests, 4 `:patcher` JUnit tests and 22 site/repository Python tests pass with zero Kotlin compiler warnings.
+- Native `romagram-full.apk` and `romagram-clone.apk` pass `zipalign -c -P 16 -v 4`, `apksigner verify` (`CN=Romagram Release`, v2/v3), contain zero `lspatch`/`origin.apk` entries and zero Xposed/DexKit references in `classes33.dex`.
+- Android 15 emulator in-place upgrades (`adb install -r`) verified for both packages: clean boot, telemetry blocking, media indexing, native Download, Diagnostics `Romagram 0.3.0 (9)` / `Mode: native-embedded (no LSPatch)`, toggle restart persistence and clean default restore.
+
 ## [0.2.6] — 2026-12-27
 
 ### Changed — runtime efficiency, memory and battery

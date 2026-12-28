@@ -102,6 +102,7 @@ class RomagramHook : IXposedHookLoadPackage {
         private val analyticsHookInstalled = AtomicBoolean(false)
         private val telemetryHookInstalled = AtomicBoolean(false)
         private val uploadQualityHookInstalled = AtomicBoolean(false)
+        private val carouselStartHookInstalled = AtomicBoolean(false)
 
         @Volatile
         private var analyticsBlockLogged = false
@@ -112,6 +113,9 @@ class RomagramHook : IXposedHookLoadPackage {
 
         @Volatile
         private var storiesGateLogged = false
+
+        @Volatile
+        private var carouselStartLogged = false
 
         @Volatile
         private var lastPagerLockLogged: Boolean? = null
@@ -231,6 +235,7 @@ class RomagramHook : IXposedHookLoadPackage {
             if (analyticsHookInstalled.get()) count++
             if (telemetryHookInstalled.get()) count++
             if (uploadQualityHookInstalled.get()) count++
+            if (carouselStartHookInstalled.get()) count++
             return count
         }
 
@@ -290,6 +295,11 @@ class RomagramHook : IXposedHookLoadPackage {
             ) {
                 hookUploadQuality(cl)
             }
+            if (RomagramPrefs.isCarouselStartEnabled() &&
+                carouselStartHookInstalled.compareAndSet(false, true)
+            ) {
+                hookCarouselStart(cl)
+            }
         }
 
         fun runtimeStats(): String {
@@ -302,9 +312,26 @@ class RomagramHook : IXposedHookLoadPackage {
             return "Response buffers: $bufferCount/$MAX_RESPONSE_BUFFERS (${bufferBytes / 1024} KiB / ${MAX_RESPONSE_TOTAL_BYTES / 1024} KiB), " +
                 "media cache: ${mediaCache.size()}/$MAX_CACHED_MEDIA, users: ${userDirectory.size()}/$MAX_USER_DIRECTORY, " +
                 "index queue: ${indexExecutor.queue.size}/4, " +
-                "optional hooks: ${countActiveOptionalHooks()}/10, " +
+                "optional hooks: ${countActiveOptionalHooks()}/11, " +
                 "dedup hits: ${dedupHitCount.get()}, passthrough skips: ${passthroughSkippedCount.get()}, " +
                 "trims: ${memoryTrimCount.get()}"
+        }
+
+        fun formatDexDiagnostics(context: Context): String {
+            if (DexTargets.lastReport.isEmpty()) {
+                DexTargets.loadCachedIfAvailable(context)
+            }
+            val report = DexTargets.lastReport
+            if (report.isEmpty()) {
+                return "DexKit scan is on-demand (saves startup CPU and battery).\nTap Rescan to run diagnostics.\n"
+            }
+            val sb = StringBuilder()
+            for (entry in report) {
+                sb.append('\n').append("[").append(entry.name).append("] ")
+                    .append(entry.descriptors.size).append(" cached\n")
+                entry.descriptors.take(3).forEach { sb.append(" • ").append(it).append('\n') }
+            }
+            return sb.toString()
         }
 
         private fun findFieldCached(cls: Class<*>, name: String): Field? = try {
@@ -483,6 +510,22 @@ class RomagramHook : IXposedHookLoadPackage {
                                 storiesGateLogged = true
                                 Log.i(TAG, "Forced stories seen-state gate (media/seen skipped)")
                             }
+                        }
+                    }
+                })
+            }
+        }
+
+        private fun hookCarouselStart(cl: ClassLoader) {
+            runSafe("X.01u0.A0f carousel start first") {
+                val cls = XposedHelpers.findClass("X.01u0", cl)
+                XposedBridge.hookAllMethods(cls, "A0f", object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        if (!RomagramPrefs.isCarouselStartEnabled()) return
+                        param.result = null
+                        if (!carouselStartLogged) {
+                            carouselStartLogged = true
+                            Log.i(TAG, "Carousel Start First active")
                         }
                     }
                 })
@@ -1649,7 +1692,10 @@ class RomagramHook : IXposedHookLoadPackage {
                             onRescan = {
                                 scheduleDexScan(appCtx, appCtx.applicationInfo.sourceDir, force = true)
                             },
-                            onRestart = { restartInstagram(act) }
+                            onRestart = { restartInstagram(act) },
+                            statsProvider = { runtimeStats() },
+                            diagnosticsProvider = { formatDexDiagnostics(it) },
+                            nativeMode = false
                         )
                     }
                 }
@@ -1709,7 +1755,10 @@ class RomagramHook : IXposedHookLoadPackage {
                                 onRescan = {
                                     scheduleDexScan(act.applicationContext, act.applicationInfo.sourceDir, force = true)
                                 },
-                                onRestart = { restartInstagram(act) }
+                                onRestart = { restartInstagram(act) },
+                                statsProvider = { runtimeStats() },
+                                diagnosticsProvider = { formatDexDiagnostics(it) },
+                                nativeMode = false
                             )
                             true
                         } else {
@@ -1877,7 +1926,10 @@ class RomagramHook : IXposedHookLoadPackage {
                 onRescan = {
                     scheduleDexScan(act.applicationContext, act.applicationInfo.sourceDir, force = true)
                 },
-                onRestart = { restartInstagram(act) }
+                onRestart = { restartInstagram(act) },
+                statsProvider = { runtimeStats() },
+                diagnosticsProvider = { formatDexDiagnostics(it) },
+                nativeMode = false
             )
         }
         return row

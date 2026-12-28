@@ -17,7 +17,14 @@ import android.widget.Toast
 import java.io.File
 
 object SettingsDialog {
-    fun show(activity: Activity, onRescan: () -> Unit, onRestart: () -> Unit) {
+    fun show(
+        activity: Activity,
+        onRescan: () -> Unit,
+        onRestart: () -> Unit,
+        statsProvider: (() -> String)? = null,
+        diagnosticsProvider: ((Activity) -> String)? = null,
+        nativeMode: Boolean = RomagramRuntime.isActive
+    ) {
         if (activity.isFinishing || activity.isDestroyed) return
         val pad = dp(activity, 16)
         val container = LinearLayout(activity).apply {
@@ -58,9 +65,6 @@ object SettingsDialog {
                 setOnCheckedChangeListener { _, checked ->
                     if (RomagramPrefs.isEnabled(spec.key, spec.defaultValue) != checked) {
                         RomagramPrefs.setEnabled(spec.key, checked)
-                        if (checked) {
-                            RomagramHook.syncFeatureHooks(activity.classLoader)
-                        }
                     }
                 }
             }
@@ -176,50 +180,52 @@ object SettingsDialog {
         val dialog = AlertDialog.Builder(activity)
             .setCustomTitle(titleBox)
             .setView(scroll)
-            .setNeutralButton("Diagnostics") { _, _ -> showDiagnostics(activity, onRescan) }
+            .setNeutralButton("Diagnostics") { _, _ ->
+                showDiagnostics(activity, onRescan, statsProvider, diagnosticsProvider, nativeMode)
+            }
             .setNegativeButton("MobileConfig") { _, _ -> showMobileConfig(activity) }
             .setPositiveButton("Close", null)
             .create()
         dialog.setOnDismissListener {
             if (hasChanges()) {
-                RomagramHook.syncFeatureHooks(activity.classLoader)
                 onRestart()
             }
         }
         dialog.show()
     }
 
-    private fun showDiagnostics(activity: Activity, onRescan: () -> Unit) {
-        if (DexTargets.lastReport.isEmpty()) {
-            DexTargets.loadCachedIfAvailable(activity)
-        }
+    private fun showDiagnostics(
+        activity: Activity,
+        onRescan: () -> Unit,
+        statsProvider: (() -> String)?,
+        diagnosticsProvider: ((Activity) -> String)?,
+        nativeMode: Boolean
+    ) {
         val sb = StringBuilder()
         sb.append("Romagram ").append(BuildConfig.VERSION_NAME)
             .append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
         sb.append("Package: ").append(activity.packageName).append('\n')
         sb.append("Feed quality: ").append(RomagramPrefs.feedQuality().title).append('\n')
-        sb.append(RomagramHook.runtimeStats()).append('\n')
-        val report = DexTargets.lastReport
-        if (report.isEmpty()) {
-            sb.append("DexKit scan is on-demand (saves startup CPU and battery).\n")
-            sb.append("Tap Rescan to run diagnostics.\n")
+        val stats = statsProvider?.invoke() ?: RomagramRuntime.runtimeStats()
+        sb.append(stats).append('\n')
+        if (nativeMode) {
+            sb.append("Mode: native embedded (no LSPatch)\n")
+            sb.append("All bytecode patches verified at build time.\n")
         } else {
-            for (entry in report) {
-                sb.append('\n').append("[").append(entry.name).append("] ")
-                    .append(entry.descriptors.size).append(" cached\n")
-                entry.descriptors.take(3).forEach { sb.append(" • ").append(it).append('\n') }
-            }
+            sb.append(diagnosticsProvider?.invoke(activity) ?: "")
         }
-        AlertDialog.Builder(activity)
-            .setTitle("DexKit Diagnostics")
+        val builder = AlertDialog.Builder(activity)
+            .setTitle(if (nativeMode) "Romagram Diagnostics" else "DexKit Diagnostics")
             .setMessage(sb.toString())
-            .setNeutralButton("Rescan") { _, _ ->
+            .setPositiveButton("OK", null)
+        if (!nativeMode) {
+            builder.setNeutralButton("Rescan") { _, _ ->
                 RomagramPrefs.clearDexCache()
                 onRescan()
                 Toast.makeText(activity, "DexKit rescan started", Toast.LENGTH_SHORT).show()
             }
-            .setPositiveButton("OK", null)
-            .show()
+        }
+        builder.show()
     }
 
     private fun showMobileConfig(activity: Activity) {

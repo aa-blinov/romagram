@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "romagram"
 include(":app")
+include(":patcher")

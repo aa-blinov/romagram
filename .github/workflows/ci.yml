@@ -40,10 +40,10 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
-      - name: Build debug module APK
+      - name: Test and build Android module and patcher
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug :patcher:test --no-daemon
       - name: Upload module APK
         uses: actions/upload-artifact@v4
         with:

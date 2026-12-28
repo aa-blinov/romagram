@@ -37,7 +37,7 @@ object RomagramPrefs {
         ToggleSpec(KEY_DISABLE_ANALYTICS, "Disable Analytics", "Block telemetry: analytics, logging, crash pings", true),
         ToggleSpec(KEY_REMOVE_ADS, "Remove Ads", "Filter ads in feed, Stories, Reels and Explore", true),
         ToggleSpec(KEY_HIGH_QUALITY_UPLOAD, "High Quality Upload", "Force HQ upload and boost video bitrate to 12 Mbps", true),
-        ToggleSpec(KEY_CAROUSEL_START, "Carousel Start First", "Always open feed carousels on slide 1 (pending hook)"),
+        ToggleSpec(KEY_CAROUSEL_START, "Carousel Start First", "Always open feed carousels on slide 1"),
         ToggleSpec(KEY_DISABLE_SWIPE, "Disable Swipe Nav", "Lock horizontal swipe between feed/camera/DM"),
         ToggleSpec(KEY_EXTERNAL_BROWSER, "External Browser", "Open links in system browser instead of IAB"),
         ToggleSpec(KEY_LINKIFY_COMMENTS, "Clickable Links", "Auto-linkify URLs in TextView comments"),
@@ -67,6 +67,7 @@ object RomagramPrefs {
     @Volatile private var cachedDisableAnalytics = true
     @Volatile private var cachedRemoveAds = true
     @Volatile private var cachedHighQualityUpload = true
+    @Volatile private var cachedCarouselStart = false
     @Volatile private var cachedDisableSwipe = false
     @Volatile private var cachedExternalBrowser = false
     @Volatile private var cachedLinkifyComments = false
@@ -105,6 +106,7 @@ object RomagramPrefs {
             KEY_DISABLE_ANALYTICS -> cachedDisableAnalytics = value
             KEY_REMOVE_ADS -> cachedRemoveAds = value
             KEY_HIGH_QUALITY_UPLOAD -> cachedHighQualityUpload = value
+            KEY_CAROUSEL_START -> cachedCarouselStart = value
             KEY_DISABLE_SWIPE -> cachedDisableSwipe = value
             KEY_EXTERNAL_BROWSER -> cachedExternalBrowser = value
             KEY_LINKIFY_COMMENTS -> cachedLinkifyComments = value
@@ -118,6 +120,7 @@ object RomagramPrefs {
     fun isDisableAnalyticsEnabled(): Boolean = cachedDisableAnalytics
     fun isRemoveAdsEnabled(): Boolean = cachedRemoveAds
     fun isHighQualityUploadEnabled(): Boolean = cachedHighQualityUpload
+    fun isCarouselStartEnabled(): Boolean = cachedCarouselStart
     fun isDisableSwipeEnabled(): Boolean = cachedDisableSwipe
     fun isExternalBrowserEnabled(): Boolean = cachedExternalBrowser
     fun isLinkifyCommentsEnabled(): Boolean = cachedLinkifyComments

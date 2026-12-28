@@ -1,6 +1,6 @@
 # Romagram
 
-A privacy-first LSPatch module for Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a) that adds ghost mode, ad filtering, native media downloads, telemetry blocking and higher-quality uploads, without root. The repository also ships a bilingual English/Russian landing page and a single Romagram visual identity from launcher icon to in-app settings.
+A privacy-first mod for Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a) that adds ghost mode, ad filtering, native media downloads, telemetry blocking and higher-quality uploads, without root. Release full and clone APKs are natively bytecode-patched directly into Instagram DEX files (no LSPatch runtime); the repository also ships the standalone module/payload APK, a bilingual English/Russian landing page and a single Romagram visual identity from launcher icon to in-app settings.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0866ff.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/aa-blinov/romagram?color=0866ff)](https://github.com/aa-blinov/romagram/releases/latest)
@@ -11,12 +11,14 @@ A privacy-first LSPatch module for Instagram 459.1.0.56.68 (versionCode 38651480
 
 ## Quick start
 
-Available downloads include the self-signed Romagram LSPatch module ([`romagram.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk)), the full patched build ([`romagram-full.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk)) and the clone-package build ([`romagram-clone.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk)) for Instagram 459.1.0.56.68 arm64-v8a. The full build is the ready-to-install option for package `com.instagram.android`; the clone build uses package `com.romagram.clone` and label `Romagram Clone` so it can be installed alongside the original-package build. The module APK is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. To build the full patch yourself, you need your own arm64-v8a Instagram 459.1.0.56.68 APK, Java 21, and [LSPatch](https://github.com/JingMatrix/LSPatch).
+Available downloads include the self-signed Romagram module/payload APK ([`romagram.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram.apk)), the natively bytecode-patched full build ([`romagram-full.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram-full.apk)) and the clone-package build ([`romagram-clone.apk`](https://github.com/aa-blinov/romagram/releases/latest/download/romagram-clone.apk)) for Instagram 459.1.0.56.68 arm64-v8a. The full build is the ready-to-install option for package `com.instagram.android`; the clone build uses package `com.romagram.clone` and label `Romagram Clone` so it can be installed alongside the original-package build. Starting with 0.3.0, both full and clone builds embed Romagram directly via `:patcher` with no LSPatch, `liblspatch.so` or `assets/lspatch/origin.apk`. The module APK is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. To build the full patch yourself, you need your own arm64-v8a Instagram 459.1.0.56.68 APK and Java 21 (the `:patcher` subproject produces native builds; [LSPatch](https://github.com/JingMatrix/LSPatch) remains supported for `romagram.apk`).
 
 ```bash
-# 1. Download romagram-full.apk for a ready patched build,
-#    or romagram.apk to patch your own merged Instagram APK
-# 2. Patch your own merged Instagram APK with injectdex mode
+# 1. Download romagram-full.apk for a ready natively patched build,
+#    or patch your own branded Instagram APK with :patcher (no LSPatch)
+./gradlew :patcher:run --args="work/instagram-459-romagram.apk app/build/outputs/apk/debug/app-debug.apk out/romagram-full-raw.apk"
+
+# 2. Optional LSPatch fallback using romagram.apk
 java -Xmx4g -jar lspatch.jar instagram-459-merged.apk \
   -m romagram.apk -l 2 --injectdex -f -o out
 
@@ -75,7 +77,7 @@ Settings are stored in Instagram's shared preferences at `/data/data/com.instagr
 | Disable Analytics | `pref_disable_analytics` | `true` | Blocks telemetry endpoints, MQTT analytics and crash pings |
 | Remove Ads | `pref_remove_ads` | `true` | Filters ad payloads in feed, Stories, Reels and Explore |
 | High Quality Upload | `pref_high_quality_upload` | `true` | Raises video transcode bitrate to 12 Mbps |
-| Carousel Start First | `pref_carousel_start` | `false` | Reserved toggle; not yet ported |
+| Carousel Start First | `pref_carousel_start` | `false` | Forces feed carousels to open on slide 1 by clearing `main_feed_carousel_starting_media_id` |
 | Disable Swipe Nav | `pref_disable_swipe` | `false` | Locks horizontal swipes between main tabs |
 | External Browser | `pref_external_browser` | `false` | Opens links in the system browser |
 | Clickable Links | `pref_linkify_comments` | `false` | Linkifies URLs in TextViews |
@@ -83,19 +85,19 @@ Settings are stored in Instagram's shared preferences at `/data/data/com.instagr
 
 ## How it works
 
-Romagram is a single Xposed module injected into the Instagram process by LSPatch. Hooks live in `app/src/main/java/dev/romagram/mod/RomagramHook.kt`; preference keys and toggle metadata live in `RomagramPrefs.kt`; brand PNGs are embedded as base64 in `BrandAssets.kt` because LSPatch `--injectdex` does not merge module resources into the host APK.
+Starting with 0.3.0, full and clone builds are produced by the `:patcher` Gradle subproject (`patcher/src/main/kotlin/dev/romagram/patcher/`), which rewrites Instagram's DEX files directly with `dexlib2` to call `@JvmStatic` bridge methods in `app/src/main/java/dev/romagram/mod/RomagramRuntime.kt`. The reachability-pruned `classes33.dex` payload contains zero Xposed or DexKit references, and the resulting APKs contain no LSPatch runtime, `liblspatch.so`, LSPlant or `assets/lspatch/origin.apk`. Preference keys and toggle metadata live in `RomagramPrefs.kt`; brand PNGs are embedded as base64 in `BrandAssets.kt`. `RomagramHook.kt` remains in the module APK for users who prefer injecting `romagram.apk` via LSPatch `--injectdex`.
 
 ```
-Instagram app process
-  └─ LSPatch injected module (dev.romagram.mod)
-       ├─ Activity lifecycle hooks → settings entry, browser redirect, link handling
-       ├─ Instagram class hooks → ghost mode, menu injection, download triggers
+Instagram app process (native embedded build)
+  └─ Patched DEX call sites (36 sites across 31 classes) → RomagramRuntime (classes33.dex)
+       ├─ Application lifecycle & ComponentCallbacks2 → settings entry, memory trimming
+       ├─ Native bytecode hooks → ghost mode, carousel start first, browser redirect, swipe lock, linkify, menu injection
        ├─ X.04ol response pipeline → ad filtering + media index
        ├─ X.04fl request constructor → telemetry URL rewrite to 127.0.0.1:9
        └─ Romagram settings dialog → romagram_prefs.xml
 ```
 
-The host APK in `work/instagram-459-romagram.apk` is rebuilt with APKEditor from the decoded base to apply the Romagram label, adaptive/legacy icons and hidden top wordmark before LSPatch patches it. Detailed module boundaries, the Tigon chunking trap and upload bitrate logic are documented in [docs/architecture.md](docs/architecture.md).
+The host APK in `work/instagram-459-romagram.apk` is rebuilt with APKEditor from the decoded base to apply the Romagram label, adaptive/legacy icons and hidden top wordmark before patching. Detailed module boundaries, the Tigon chunking trap and upload bitrate logic are documented in [docs/architecture.md](docs/architecture.md).
 
 ## Development
 
