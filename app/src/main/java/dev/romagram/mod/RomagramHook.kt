@@ -126,6 +126,7 @@ class RomagramHook : IXposedHookLoadPackage {
         // Optimization counters for Diagnostics.
         private val dedupHitCount = AtomicInteger(0)
         private val passthroughSkippedCount = AtomicInteger(0)
+        private val prefilterFastPathCount = AtomicInteger(0)
         private val memoryTrimCount = AtomicInteger(0)
 
         // Response pipeline: buffers Tigon response chunks per X.04ol dispatcher
@@ -136,6 +137,8 @@ class RomagramHook : IXposedHookLoadPackage {
         // Dispatcher owners passing through unfiltered (non-API, duplicate index-only,
         // or over-budget). Bounded + timestamped by cleanup.
         private val responsePassthroughOwners = LinkedHashMap<Any, Long>()
+        private val passthroughRing = IdentityRingCache(64)
+        private var lastStaleCleanupAt = 0L
         // Deduplicates response transforms across the two X.04ol dispatchers sharing one X.04fl.
         private val transformDedupCache = TransformDedupCache()
         // Claims index-only requests so only one X.04ol dispatcher buffers them.
@@ -314,6 +317,7 @@ class RomagramHook : IXposedHookLoadPackage {
                 "index queue: ${indexExecutor.queue.size}/4, " +
                 "optional hooks: ${countActiveOptionalHooks()}/11, " +
                 "dedup hits: ${dedupHitCount.get()}, passthrough skips: ${passthroughSkippedCount.get()}, " +
+                "prefilter fast-path: ${prefilterFastPathCount.get()}, " +
                 "trims: ${memoryTrimCount.get()}"
         }
 
@@ -1279,6 +1283,7 @@ class RomagramHook : IXposedHookLoadPackage {
             XposedBridge.hookAllMethods(cls, "A08", object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     val owner = param.thisObject ?: return
+                    passthroughRing.remove(owner)
                     synchronized(responseLock) {
                         val removed = responseBuffers.remove(owner)
                         if (removed != null) {
@@ -1293,11 +1298,18 @@ class RomagramHook : IXposedHookLoadPackage {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     val owner = param.thisObject ?: return
                     if (adDispatchOwner.get() === owner) return
+                    if (passthroughRing.contains(owner)) return
                     val now = SystemClock.elapsedRealtime()
                     var state: ResponseBuffer?
                     synchronized(responseLock) {
-                        cleanupStaleResponseBuffersLocked(now)
-                        if (responsePassthroughOwners.containsKey(owner)) return
+                        if (now - lastStaleCleanupAt >= 5_000L) {
+                            cleanupStaleResponseBuffersLocked(now)
+                            lastStaleCleanupAt = now
+                        }
+                        if (responsePassthroughOwners.containsKey(owner)) {
+                            passthroughRing.add(owner)
+                            return
+                        }
                         state = responseBuffers[owner]
                     }
 
@@ -1377,6 +1389,7 @@ class RomagramHook : IXposedHookLoadPackage {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     val owner = param.thisObject ?: return
                     if (adDispatchOwner.get() === owner) return
+                    passthroughRing.remove(owner)
                     val state: ResponseBuffer
                     synchronized(responseLock) {
                         responsePassthroughOwners.remove(owner)
@@ -1418,6 +1431,36 @@ class RomagramHook : IXposedHookLoadPackage {
                     }
 
                     val needIndex = state.indexable && (fl == null || !indexedResponseOwners.contains(fl))
+                    if (!ResponseRewriteRules.mayChange(
+                            state.rewriteKind,
+                            state.stripAds,
+                            state.quality != FeedQuality.AUTO,
+                            originalBuf,
+                            originalLen
+                        )
+                    ) {
+                        prefilterFastPathCount.incrementAndGet()
+                        if (fl != null) {
+                            transformDedupCache.put(
+                                requestKey = fl,
+                                originalLength = originalLen,
+                                checksum = checksum,
+                                stripAds = state.stripAds,
+                                quality = state.quality,
+                                unchanged = true,
+                                outputBytes = null,
+                                outputLength = originalLen,
+                                nowMs = now
+                            )
+                        }
+                        dispatchResponseBuffer(owner, fl, originalBuf, originalLen)
+                        if (needIndex) {
+                            val copy = originalBuf.copyOf(originalLen)
+                            indexRawBytesAsync(url, copy, copy.size, fl)
+                        }
+                        return
+                    }
+
                     val result = try {
                         ResponseTransformer.transform(
                             kind = state.rewriteKind,
@@ -1470,11 +1513,13 @@ class RomagramHook : IXposedHookLoadPackage {
     }
 
     private fun markPassthroughLocked(owner: Any, now: Long) {
+        passthroughRing.add(owner)
         responsePassthroughOwners[owner] = now
         while (responsePassthroughOwners.size > MAX_RESPONSE_BUFFERS * 8) {
             val it = responsePassthroughOwners.entries.iterator()
             if (!it.hasNext()) break
-            it.next()
+            val entry = it.next()
+            passthroughRing.remove(entry.key)
             it.remove()
         }
     }

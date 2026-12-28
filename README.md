@@ -11,23 +11,24 @@ A privacy-first mod for Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8
 
 ## Quick start
 
-Available downloads include the self-signed Romagram module/payload APK ([`romagram-0.3.0.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.0/romagram-0.3.0.apk)), the natively bytecode-patched full build ([`romagram-full-0.3.0.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.0/romagram-full-0.3.0.apk)) and the clone-package build ([`romagram-clone-0.3.0.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.0/romagram-clone-0.3.0.apk)) for Instagram 459.1.0.56.68 arm64-v8a. All release assets include the version number in their filenames. The full build is the ready-to-install option for package `com.instagram.android`; the clone build uses package `com.romagram.clone` and label `Romagram Clone` so it can be installed alongside the original-package build. Starting with 0.3.0, both full and clone builds embed Romagram directly via `:patcher` with no LSPatch, `liblspatch.so` or `assets/lspatch/origin.apk`. The module APK is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. To build the full patch yourself, you need your own arm64-v8a Instagram 459.1.0.56.68 APK and Java 21 (the `:patcher` subproject produces native builds; [LSPatch](https://github.com/JingMatrix/LSPatch) remains supported for `romagram-0.3.0.apk`).
+Available downloads include the self-signed Romagram module/payload APK ([`romagram-0.3.1.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.1/romagram-0.3.1.apk)), the natively bytecode-patched full build ([`romagram-full-0.3.1.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.1/romagram-full-0.3.1.apk)) and the clone-package build ([`romagram-clone-0.3.1.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.1/romagram-clone-0.3.1.apk)) for Instagram 459.1.0.56.68 arm64-v8a. All release assets include the version number in their filenames. The full build is the ready-to-install option for package `com.instagram.android`; the clone build uses package `com.romagram.clone` and label `Romagram Clone` so it can be installed alongside the original-package build. Starting with 0.3.0, both full and clone builds embed Romagram directly via `:patcher` with no LSPatch, `liblspatch.so` or `assets/lspatch/origin.apk`. Since 0.3.1, the embedded `classes33.dex` payload is R8-shrunk (373 KiB) and untouched DEX entries in `assets/dexopt/baseline.prof` are preserved. The module APK is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. To build the full patch yourself, you need your own arm64-v8a Instagram 459.1.0.56.68 APK and Java 21 (the `:patcher` subproject produces native builds; [LSPatch](https://github.com/JingMatrix/LSPatch) remains supported for `romagram-0.3.1.apk`).
 
 ```bash
-# 1. Download romagram-full-0.3.0.apk for a ready natively patched build,
+# 1. Download romagram-full-0.3.1.apk for a ready natively patched build,
 #    or patch your own branded Instagram APK with :patcher (no LSPatch)
-./gradlew :patcher:run --args="work/instagram-459-romagram.apk app/build/outputs/apk/debug/app-debug.apk out/romagram-full-raw.apk"
+./gradlew :app:assembleNativePayload
+./gradlew :patcher:run --args="work/instagram-459-romagram.apk app/build/outputs/apk/nativePayload/app-nativePayload.apk out/romagram-full-raw.apk"
 
-# 2. Optional LSPatch fallback using romagram-0.3.0.apk
+# 2. Optional LSPatch fallback using romagram-0.3.1.apk
 java -Xmx4g -jar lspatch.jar instagram-459-merged.apk \
-  -m romagram-0.3.0.apk -l 2 --injectdex -f -o out
+  -m romagram-0.3.1.apk -l 2 --injectdex -f -o out
 
 # 3a. Install the full build, or step 2 output, over an existing patched build
-adb install -r romagram-full-0.3.0.apk
+adb install -r romagram-full-0.3.1.apk
 
 # 3b. First install from stock Instagram: remove stock once, then install
 adb uninstall com.instagram.android
-adb install romagram-full-0.3.0.apk
+adb install romagram-full-0.3.1.apk
 ```
 
 ### Updating and removing old installs
@@ -89,7 +90,7 @@ Starting with 0.3.0, full and clone builds are produced by the `:patcher` Gradle
 
 ```
 Instagram app process (native embedded build)
-  └─ Patched DEX call sites (36 sites across 31 classes) → RomagramRuntime (classes33.dex)
+  └─ Patched DEX call sites (39 sites across 34 classes) → RomagramRuntime (R8 classes33.dex, 373 KiB)
        ├─ Application lifecycle & ComponentCallbacks2 → settings entry, memory trimming
        ├─ Native bytecode hooks → ghost mode, carousel start first, browser redirect, swipe lock, linkify, menu injection
        ├─ X.04ol response pipeline → ad filtering + media index

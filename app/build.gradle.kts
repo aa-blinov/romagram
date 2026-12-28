@@ -11,8 +11,8 @@ android {
         applicationId = "dev.romagram.mod"
         minSdk = 28
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.3.0"
+        versionCode = 10
+        versionName = "0.3.1"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -33,6 +33,17 @@ android {
         }
         debug {
             isMinifyEnabled = false
+        }
+        create("nativePayload") {
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-native-payload.pro"
+            )
+            matchingFallbacks += listOf("release", "debug")
         }
     }
 

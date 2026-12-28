@@ -48,9 +48,14 @@ class HotPathRulesTest {
     fun responseRewriteRulesSkipTimelineWithoutAdMarkers() {
         val plain = """{"feed_items":[{"media_or_ad":{"pk":"1","image_versions2":{"candidates":[]}}}]}"""
         assertFalse(ResponseRewriteRules.adsMayChange("timeline", plain))
+        assertFalse(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"product_type":"feed"}]}"""))
+        assertFalse(ResponseRewriteRules.adsMayChange("clips", """{"items":[{"product_type":"clips"}]}"""))
+        assertFalse(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"product_type":"carousel_container"}]}""".toByteArray()))
         assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"ad_id":"123"}]}"""))
         assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"stories_netego":{}}]}"""))
         assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"product_type":"ad"}]}"""))
+        assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"product_type":"ad_preview"}]}"""))
+        assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"product_type":"ad_preview"}]}""".toByteArray()))
         assertTrue(ResponseRewriteRules.adsMayChange("timeline", """{"feed_items":[{"ad":{"campaign":"x"}}]}"""))
         assertTrue(ResponseRewriteRules.adsMayChange("clips", """{"items":[{"is_sponsored":true}]}"""))
         assertTrue(ResponseRewriteRules.adsMayChange("explore", """{"sectional_items":[{"injected":{}}]}"""))
@@ -89,5 +94,37 @@ class HotPathRulesTest {
         assertFalse(ResponseRewriteRules.qualityMayChange("""{"feed_items":[]}""".toByteArray()))
         assertTrue(ResponseRewriteRules.qualityMayChange("""{"video_versions":[]}""".toByteArray()))
         assertTrue(ResponseRewriteRules.qualityMayChange("""{"image_versions2":{}}""".toByteArray()))
+    }
+
+    @Test
+    fun singlePassScannerMatchesEveryMarkerAndHandlesBoundaries() {
+        val adMarkers = listOf(
+            "\"ad_preview\"", "\"ad_id\"", "\"ad\"", "\"injected\"",
+            "\"is_sponsored\"", "\"is_ad\"", "\"sponsored\"", "\"ad_tag\"", "\"stories_netego\""
+        )
+        for (marker in adMarkers) {
+            for (sample in listOf(marker, "prefix:$marker", "$marker:suffix", "   $marker   ")) {
+                val b = sample.toByteArray(Charsets.US_ASCII)
+                assertTrue("missing ad marker $marker in $sample", ResponseRewriteRules.adsMayChange("timeline", b, b.size))
+                assertTrue("missing combined ad marker $marker", ResponseRewriteRules.mayChange("timeline", true, false, b, b.size))
+            }
+            // Truncating final quote of the bare marker must not match or throw.
+            val mBytes = marker.toByteArray(Charsets.US_ASCII)
+            assertFalse("truncated $marker should not match", ResponseRewriteRules.adsMayChange("timeline", mBytes, mBytes.size - 1))
+        }
+        val qualityMarkers = listOf("\"image_versions2\"", "\"image_versions\"", "\"video_versions\"")
+        for (marker in qualityMarkers) {
+            val b = marker.toByteArray(Charsets.US_ASCII)
+            assertTrue(ResponseRewriteRules.mayChange("timeline", false, true, b, b.size))
+            assertFalse(ResponseRewriteRules.mayChange("timeline", true, false, b, b.size))
+        }
+        assertFalse(ResponseRewriteRules.mayChange("timeline", false, false, "\"ad_id\"".toByteArray()))
+        assertTrue(ResponseRewriteRules.mayChange("tray", true, false, "{}".toByteArray()))
+        assertTrue(ResponseRewriteRules.mayChange("injected_reels", true, false, "{\"reels\":{}}".toByteArray()))
+        assertFalse(ResponseRewriteRules.mayChange("injected_reels", true, false, "{\"reel\":{}}".toByteArray()))
+        assertTrue(ResponseRewriteRules.mayChange("async_ads", true, false, "{\"ad_media_items\":[]}".toByteArray()))
+        assertTrue(ResponseRewriteRules.mayChange("async_ads", true, false, "{\"netego_media_items\":[]}".toByteArray()))
+        assertFalse(ResponseRewriteRules.mayChange("timeline", true, true, "".toByteArray()))
+        assertFalse(ResponseRewriteRules.mayChange("timeline", true, true, "\"a".toByteArray()))
     }
 }

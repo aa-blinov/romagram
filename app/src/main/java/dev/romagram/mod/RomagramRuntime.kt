@@ -107,6 +107,8 @@ object RomagramRuntime {
 
     // Logging guards
     @Volatile private var analyticsBlockLogged = false
+    @Volatile private var analytics2Logged = false
+    @Volatile private var analytics2WarnLogged = false
     @Volatile private var uploadQualityLogged = false
     @Volatile private var storiesGateLogged = false
     @Volatile private var carouselStartLogged = false
@@ -117,11 +119,15 @@ object RomagramRuntime {
     // Diagnostics counters
     private val dedupHitCount = AtomicInteger(0)
     private val passthroughSkippedCount = AtomicInteger(0)
+    private val prefilterFastPathCount = AtomicInteger(0)
+    private val analytics2DroppedCount = AtomicInteger(0)
     private val memoryTrimCount = AtomicInteger(0)
 
     // Response pipeline state
     private val responseBuffers = LinkedHashMap<Any, ResponseBuffer>()
     private val responsePassthroughOwners = LinkedHashMap<Any, Long>()
+    private val passthroughRing = IdentityRingCache(64)
+    private var lastStaleCleanupAt = 0L
     private val transformDedupCache = TransformDedupCache()
     private val claimedIndexRequests = BoundedIdentitySet(128)
     private val indexedResponseOwners = BoundedIdentitySet(128)
@@ -153,6 +159,13 @@ object RomagramRuntime {
     @Volatile private var olDispatchChecked = false
     @Volatile private var mqttA0S: Field? = null
     @Volatile private var mqttChecked = false
+    @Volatile private var cUhChecked = false
+    @Volatile private var cUhA00: Field? = null
+    @Volatile private var cUhA01: Field? = null
+    @Volatile private var batchEmeMethod: Method? = null
+    @Volatile private var batchE5AMethod: Method? = null
+    @Volatile private var batchUnlockMethod: Method? = null
+    @Volatile private var listenerOnSuccessMethod: Method? = null
     @Volatile private var fdeA02: Field? = null
     @Volatile private var bitrateA01: Field? = null
     @Volatile private var bitrateA04: Field? = null
@@ -383,6 +396,7 @@ object RomagramRuntime {
             "media cache: ${mediaCache.size()}/$MAX_CACHED_MEDIA, users: ${userDirectory.size()}/$MAX_USER_DIRECTORY, " +
             "index queue: ${indexExecutor.queue.size}/4, " +
             "dedup hits: ${dedupHitCount.get()}, passthrough skips: ${passthroughSkippedCount.get()}, " +
+            "prefilter fast-path: ${prefilterFastPathCount.get()}, analytics2 dropped: ${analytics2DroppedCount.get()}, " +
             "trims: ${memoryTrimCount.get()}"
     }
 
@@ -457,6 +471,7 @@ object RomagramRuntime {
                     synchronized(responseLock) {
                         cleanupStaleResponseBuffersLocked(now)
                     }
+                    passthroughRing.clear()
                     transformDedupCache.clear()
                     mediaCache.trimTo(100)
                     BrandAssets.trimMemory()
@@ -924,6 +939,56 @@ object RomagramRuntime {
     }
 
     @JvmStatic
+    fun onAnalytics2Upload(callback: Any?): Boolean {
+        if (!RomagramPrefs.cachedDisableAnalytics || callback == null) return false
+        if (!cUhChecked) {
+            synchronized(reflectionLock) {
+                if (!cUhChecked) {
+                    val cls = callback.javaClass
+                    cUhA00 = findFieldSafe(cls, "A00")
+                    cUhA01 = findFieldSafe(cls, "A01")
+                    cUhChecked = true
+                }
+            }
+        }
+        val batchField = cUhA00 ?: return false
+        val listenerField = cUhA01 ?: return false
+        val batch = try { batchField.get(callback) } catch (_: Throwable) { null } ?: return false
+        val listener = try { listenerField.get(callback) } catch (_: Throwable) { null } ?: return false
+        return try {
+            val eme = batchEmeMethod ?: findMethodSafe(batch.javaClass, "Eme")?.also { batchEmeMethod = it }
+                ?: return false
+            val e5a = batchE5AMethod ?: findMethodSafe(batch.javaClass, "E5A")?.also { batchE5AMethod = it }
+                ?: return false
+            val unlock = batchUnlockMethod ?: findMethodSafe(batch.javaClass, "unlock")?.also { batchUnlockMethod = it }
+                ?: return false
+            val onSuccess = listenerOnSuccessMethod
+                ?: findMethodSafe(listener.javaClass, "onSuccess")?.also { listenerOnSuccessMethod = it }
+                ?: return false
+            try {
+                eme.invoke(batch)
+                onSuccess.invoke(listener)
+            } finally {
+                if (e5a.invoke(batch) == true) {
+                    unlock.invoke(batch)
+                }
+            }
+            analytics2DroppedCount.incrementAndGet()
+            if (!analytics2Logged) {
+                analytics2Logged = true
+                Log.i(TAG, "Analytics2 batch dropped before upload")
+            }
+            true
+        } catch (t: Throwable) {
+            if (!analytics2WarnLogged) {
+                analytics2WarnLogged = true
+                Log.w(TAG, "Analytics2 drop fallback: ${t.javaClass.simpleName}: ${t.message}")
+            }
+            false
+        }
+    }
+
+    @JvmStatic
     fun shouldForceHqUpload(): Boolean = RomagramPrefs.isHighQualityUploadEnabled()
 
     @JvmStatic
@@ -997,6 +1062,7 @@ object RomagramRuntime {
 
     @JvmStatic
     fun onTigonError(owner: Any) {
+        passthroughRing.remove(owner)
         synchronized(responseLock) {
             val removed = responseBuffers.remove(owner)
             if (removed != null) {
@@ -1009,11 +1075,18 @@ object RomagramRuntime {
     @JvmStatic
     fun onTigonChunk(owner: Any, fl: Any?, bb: ByteBuffer?): Boolean {
         if (adDispatchOwner.get() === owner) return false
+        if (passthroughRing.contains(owner)) return false
         val now = SystemClock.elapsedRealtime()
         var state: ResponseBuffer?
         synchronized(responseLock) {
-            cleanupStaleResponseBuffersLocked(now)
-            if (responsePassthroughOwners.containsKey(owner)) return false
+            if (now - lastStaleCleanupAt >= 5_000L) {
+                cleanupStaleResponseBuffersLocked(now)
+                lastStaleCleanupAt = now
+            }
+            if (responsePassthroughOwners.containsKey(owner)) {
+                passthroughRing.add(owner)
+                return false
+            }
             state = responseBuffers[owner]
         }
 
@@ -1090,6 +1163,7 @@ object RomagramRuntime {
     @JvmStatic
     fun onTigonComplete(owner: Any, fl: Any?) {
         if (adDispatchOwner.get() === owner) return
+        passthroughRing.remove(owner)
         val state: ResponseBuffer
         synchronized(responseLock) {
             responsePassthroughOwners.remove(owner)
@@ -1130,6 +1204,39 @@ object RomagramRuntime {
         }
 
         val needIndex = state.indexable && (fl == null || !indexedResponseOwners.contains(fl))
+        // Zero-parse fast path: if raw ASCII markers prove neither ad filtering nor
+        // feed-quality rewriting can modify this body, dispatch immediately and
+        // push media indexing off the network thread.
+        if (!ResponseRewriteRules.mayChange(
+                state.rewriteKind,
+                state.stripAds,
+                state.quality != FeedQuality.AUTO,
+                originalBuf,
+                originalLen
+            )
+        ) {
+            prefilterFastPathCount.incrementAndGet()
+            if (fl != null) {
+                transformDedupCache.put(
+                    requestKey = fl,
+                    originalLength = originalLen,
+                    checksum = checksum,
+                    stripAds = state.stripAds,
+                    quality = state.quality,
+                    unchanged = true,
+                    outputBytes = null,
+                    outputLength = originalLen,
+                    nowMs = now
+                )
+            }
+            dispatchResponseBuffer(owner, fl, originalBuf, originalLen)
+            if (needIndex) {
+                val copy = originalBuf.copyOf(originalLen)
+                indexRawBytesAsync(url, copy, copy.size, fl)
+            }
+            return
+        }
+
         val result = try {
             ResponseTransformer.transform(
                 kind = state.rewriteKind,
@@ -1177,11 +1284,13 @@ object RomagramRuntime {
     }
 
     private fun markPassthroughLocked(owner: Any, now: Long) {
+        passthroughRing.add(owner)
         responsePassthroughOwners[owner] = now
         while (responsePassthroughOwners.size > MAX_RESPONSE_BUFFERS * 8) {
             val it = responsePassthroughOwners.entries.iterator()
             if (!it.hasNext()) break
-            it.next()
+            val entry = it.next()
+            passthroughRing.remove(entry.key)
             it.remove()
         }
     }

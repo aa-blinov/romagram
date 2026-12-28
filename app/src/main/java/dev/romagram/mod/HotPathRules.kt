@@ -69,7 +69,7 @@ object ResponseRewriteRules {
     // an item as an ad. Missing all of them means no timeline/clips/explore
     // entry can change, so JSON parsing can be skipped.
     private val AD_MARKERS = arrayOf(
-        "\"product_type\"",
+        "\"ad_preview\"",
         "\"ad_id\"",
         "\"ad\"",
         "\"injected\"",
@@ -86,22 +86,108 @@ object ResponseRewriteRules {
         "\"video_versions\""
     )
 
-    private val AD_MARKER_BYTES = AD_MARKERS.map { it.toByteArray(Charsets.US_ASCII) }.toTypedArray()
-    private val QUALITY_MARKER_BYTES = QUALITY_MARKERS.map { it.toByteArray(Charsets.US_ASCII) }.toTypedArray()
+    private const val QUOTE: Byte = '"'.code.toByte()
+    private const val CH_A: Byte = 'a'.code.toByte()
+    private const val CH_I: Byte = 'i'.code.toByte()
+    private const val CH_N: Byte = 'n'.code.toByte()
+    private const val CH_R: Byte = 'r'.code.toByte()
+    private const val CH_S: Byte = 's'.code.toByte()
+    private const val CH_V: Byte = 'v'.code.toByte()
+
+    private val SUF_AD = "ad\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_AD_ID = "ad_id\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_AD_TAG = "ad_tag\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_AD_PREVIEW = "ad_preview\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_INJECTED = "injected\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_IS_AD = "is_ad\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_IS_SPONSORED = "is_sponsored\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_SPONSORED = "sponsored\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_STORIES_NETEGO = "stories_netego\"".toByteArray(Charsets.US_ASCII)
+
+    private val SUF_IMAGE_VERSIONS = "image_versions\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_IMAGE_VERSIONS2 = "image_versions2\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_VIDEO_VERSIONS = "video_versions\"".toByteArray(Charsets.US_ASCII)
+
+    private val SUF_REELS = "reels\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_AD_MEDIA_ITEMS = "ad_media_items\"".toByteArray(Charsets.US_ASCII)
+    private val SUF_NETEGO_MEDIA_ITEMS = "netego_media_items\"".toByteArray(Charsets.US_ASCII)
+
+    /**
+     * Single-pass byte scanner checking both active ad markers (for [kind]) and
+     * feed-quality candidate markers in one sweep over [bytes].
+     */
+    fun mayChange(
+        kind: String?,
+        stripAds: Boolean,
+        checkQuality: Boolean,
+        bytes: ByteArray,
+        length: Int = bytes.size
+    ): Boolean {
+        if (stripAds && (kind == "tray" || kind == "reels_media_stream")) return true
+        val adMode = if (stripAds) {
+            when (kind) {
+                "timeline", "clips", "explore" -> 1
+                "injected_reels" -> 2
+                "async_ads" -> 3
+                else -> 0
+            }
+        } else {
+            0
+        }
+        if (adMode == 0 && !checkQuality) return false
+
+        val len = minOf(length, bytes.size)
+        val lastQuote = len - 3
+        var i = 0
+        while (i <= lastQuote) {
+            if (bytes[i] == QUOTE) {
+                val start = i + 1
+                val b1 = bytes[start]
+                if (adMode == 1) {
+                    if (b1 == CH_A) {
+                        if (matchesAt(bytes, start, len, SUF_AD) ||
+                            matchesAt(bytes, start, len, SUF_AD_ID) ||
+                            matchesAt(bytes, start, len, SUF_AD_TAG) ||
+                            matchesAt(bytes, start, len, SUF_AD_PREVIEW)
+                        ) return true
+                    } else if (b1 == CH_I) {
+                        if (matchesAt(bytes, start, len, SUF_INJECTED) ||
+                            matchesAt(bytes, start, len, SUF_IS_AD) ||
+                            matchesAt(bytes, start, len, SUF_IS_SPONSORED)
+                        ) return true
+                    } else if (b1 == CH_S) {
+                        if (matchesAt(bytes, start, len, SUF_SPONSORED) ||
+                            matchesAt(bytes, start, len, SUF_STORIES_NETEGO)
+                        ) return true
+                    }
+                } else if (adMode == 2) {
+                    if (b1 == CH_R && matchesAt(bytes, start, len, SUF_REELS)) return true
+                } else if (adMode == 3) {
+                    if (b1 == CH_A && matchesAt(bytes, start, len, SUF_AD_MEDIA_ITEMS)) return true
+                    if (b1 == CH_N && matchesAt(bytes, start, len, SUF_NETEGO_MEDIA_ITEMS)) return true
+                }
+                if (checkQuality) {
+                    if (b1 == CH_I) {
+                        if (matchesAt(bytes, start, len, SUF_IMAGE_VERSIONS) ||
+                            matchesAt(bytes, start, len, SUF_IMAGE_VERSIONS2)
+                        ) return true
+                    } else if (b1 == CH_V) {
+                        if (matchesAt(bytes, start, len, SUF_VIDEO_VERSIONS)) return true
+                    }
+                }
+            }
+            i++
+        }
+        return false
+    }
 
     fun qualityMayChange(text: String): Boolean = containsAny(text, QUALITY_MARKERS)
 
     fun qualityMayChange(bytes: ByteArray, length: Int = bytes.size): Boolean =
-        containsAny(bytes, length, QUALITY_MARKER_BYTES)
+        mayChange(null, stripAds = false, checkQuality = true, bytes = bytes, length = length)
 
-    fun adsMayChange(kind: String?, bytes: ByteArray, length: Int = bytes.size): Boolean = when (kind) {
-        null -> false
-        "tray", "reels_media_stream" -> true
-        "timeline", "clips", "explore" -> containsAny(bytes, length, AD_MARKER_BYTES)
-        "injected_reels" -> containsAscii(bytes, length, REELS_KEY_BYTES)
-        "async_ads" -> containsAscii(bytes, length, ASYNC_AD_KEY_BYTES) || containsAscii(bytes, length, ASYNC_NETEGO_KEY_BYTES)
-        else -> false
-    }
+    fun adsMayChange(kind: String?, bytes: ByteArray, length: Int = bytes.size): Boolean =
+        mayChange(kind, stripAds = true, checkQuality = false, bytes = bytes, length = length)
 
     fun adsMayChange(kind: String?, text: String): Boolean = when (kind) {
         null -> false
@@ -114,38 +200,21 @@ object ResponseRewriteRules {
         else -> false
     }
 
+    private fun matchesAt(bytes: ByteArray, start: Int, len: Int, suffix: ByteArray): Boolean {
+        val sLen = suffix.size
+        if (start + sLen > len) return false
+        var j = 1
+        while (j < sLen) {
+            if (bytes[start + j] != suffix[j]) return false
+            j++
+        }
+        return true
+    }
+
     private fun containsAny(text: String, markers: Array<String>): Boolean {
         for (marker in markers) {
             if (text.contains(marker)) return true
         }
         return false
     }
-
-    private fun containsAny(bytes: ByteArray, length: Int, markers: Array<ByteArray>): Boolean {
-        for (marker in markers) {
-            if (containsAscii(bytes, length, marker)) return true
-        }
-        return false
-    }
-
-    private fun containsAscii(bytes: ByteArray, length: Int, pattern: ByteArray): Boolean {
-        val len = minOf(length, bytes.size)
-        if (pattern.isEmpty() || len < pattern.size) return false
-        val first = pattern[0]
-        val lastStart = len - pattern.size
-        var i = 0
-        while (i <= lastStart) {
-            if (bytes[i] == first) {
-                var j = 1
-                while (j < pattern.size && bytes[i + j] == pattern[j]) j++
-                if (j == pattern.size) return true
-            }
-            i++
-        }
-        return false
-    }
-
-    private val REELS_KEY_BYTES = "\"reels\"".toByteArray(Charsets.US_ASCII)
-    private val ASYNC_AD_KEY_BYTES = "\"ad_media_items\"".toByteArray(Charsets.US_ASCII)
-    private val ASYNC_NETEGO_KEY_BYTES = "\"netego_media_items\"".toByteArray(Charsets.US_ASCII)
 }

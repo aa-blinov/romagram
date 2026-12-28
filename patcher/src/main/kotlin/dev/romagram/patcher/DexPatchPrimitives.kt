@@ -4,18 +4,25 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22t
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31i
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.MethodImplementation
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
 object DexPatchPrimitives {
     const val RUNTIME_CLASS = "Ldev/romagram/mod/RomagramRuntime;"
+    const val PREFS_CLASS = "Ldev/romagram/mod/RomagramPrefs;"
     const val ON_SET_IMAGE_RESOURCE_SIG = "onSetImageResource"
+    const val DOWNLOAD_ICON_RES_ID = 2131234847
 
     fun isStatic(method: Method): Boolean = (method.accessFlags and AccessFlags.STATIC.value) != 0
 
@@ -29,6 +36,9 @@ object DexPatchPrimitives {
 
     fun methodRef(definingClass: String, name: String, params: List<String>, returnType: String): MethodReference =
         ImmutableMethodReference(definingClass, name, params, returnType)
+
+    fun fieldRef(definingClass: String, name: String, type: String): FieldReference =
+        ImmutableFieldReference(definingClass, name, type)
 
     fun renamedMethodRef(method: Method, newName: String = "${method.name}\$romagram"): MethodReference {
         val paramDescs = method.parameterTypes.map { it.toString() }
@@ -139,9 +149,11 @@ object DexPatchPrimitives {
         if (existing != null) {
             val (wrapper, renamed) = renameAndStub(existing, localRegisters = 1) { b, origRef, p0, totalParams ->
                 val callOrig = "call_orig"
+                b.addInstruction(BuilderInstruction31i(Opcode.CONST, 0, DOWNLOAD_ICON_RES_ID))
+                b.addInstruction(BuilderInstruction22t(Opcode.IF_NE, p0 + 1, 0, b.getLabel(callOrig)))
                 b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, hookRef))
                 b.addInstruction(com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
-                b.addInstruction(com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel(callOrig)))
+                b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel(callOrig)))
                 b.addInstruction(com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x(Opcode.RETURN_VOID))
                 b.addLabel(callOrig)
                 b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, totalParams, origRef))
@@ -153,11 +165,13 @@ object DexPatchPrimitives {
         val superClass = classDef.superclass
             ?: throw IllegalStateException("Class ${classDef.type} has no superclass")
         val superRef = methodRef(superClass, "setImageResource", listOf("I"), "V")
-        // p0 = v1 (this), p1 = v2 (resId), local v0 = boolean result
+        // p0 = v1 (this), p1 = v2 (resId), local v0 = icon const / boolean result
         val b = MethodImplementationBuilder(3)
+        b.addInstruction(BuilderInstruction31i(Opcode.CONST, 0, DOWNLOAD_ICON_RES_ID))
+        b.addInstruction(BuilderInstruction22t(Opcode.IF_NE, 2, 0, b.getLabel("call_super")))
         b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 1, 2, hookRef))
         b.addInstruction(com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
-        b.addInstruction(com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_super")))
+        b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_super")))
         b.addInstruction(com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x(Opcode.RETURN_VOID))
         b.addLabel("call_super")
         b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_SUPER_RANGE, 1, 2, superRef))

@@ -43,7 +43,7 @@ jobs:
       - name: Test and build Android module and patcher
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug :patcher:test --no-daemon
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleNativePayload :patcher:test --no-daemon
       - name: Upload module APK
         uses: actions/upload-artifact@v4
         with:

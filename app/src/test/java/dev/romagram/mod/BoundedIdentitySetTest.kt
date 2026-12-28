@@ -72,4 +72,33 @@ class BoundedIdentitySetTest {
         assertTrue(set.size() == 0)
         assertFalse(set.contains(b))
     }
+
+    @Test
+    fun identityRingCacheTracksIdentityRemoveAndWrapAround() {
+        val ring = IdentityRingCache(4)
+        val a = StringBuilder("same")
+        val b = StringBuilder("same")
+        val c = Any()
+        val d = Any()
+        val e = Any()
+        ring.add(a)
+        assertTrue(ring.contains(a))
+        assertFalse(ring.contains(b))
+        ring.add(a)
+        ring.add(b)
+        ring.add(c)
+        ring.add(d)
+        assertTrue(ring.contains(a))
+        assertTrue(ring.contains(d))
+        ring.add(e)
+        assertFalse(ring.contains(a))
+        assertTrue(ring.contains(e))
+        ring.remove(c)
+        assertFalse(ring.contains(c))
+        assertTrue(ring.contains(e))
+        ring.clear()
+        assertFalse(ring.contains(b))
+        assertFalse(ring.contains(d))
+        assertFalse(ring.contains(e))
+    }
 }

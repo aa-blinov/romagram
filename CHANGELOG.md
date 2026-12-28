@@ -2,6 +2,26 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.3.1] — 2026-12-28
+
+### Changed — R8 native payload, ART baseline profile and hot-path optimization
+
+- Added the `nativePayload` R8-minified buildType (`app/proguard-native-payload.pro`, without `initWith(release)` so `dexkit` is never retained) with `-keep,allowshrinking class kotlin.** { *; }` so host-provided `kotlin.*` members (such as `kotlin.Unit.INSTANCE`) are never renamed. Shrunk `classes33.dex` from 751 classes / 2175 KiB (1099 / 2571 KiB originally) down to **158 classes / 373 KiB**.
+- Added `BaselineProfileFilter` (`P010`) in `:patcher` to preserve `assets/dexopt/baseline.prof` (`STORED`) for all untouched DEX files whose ZIP CRC32 matches the host APK (`21/32` DEXs / 66 KiB on `romagram-full`, `17/32` DEXs / 46 KiB on `romagram-clone`); `cmd package compile -m speed-profile -f` succeeds on both packages.
+- Replaced the 12-pass `containsAscii` scan in `ResponseRewriteRules` with a single-pass quote-indexed byte scanner (`mayChange`) and replaced the false-positive `"product_type"` ad marker with `"ad_preview"` so organic feed payloads hit the zero-parse fast path.
+- Added lock-free `IdentityRingCache(64)` for hot Tigon passthrough checks and throttled stale buffer cleanup to at most once every 5 seconds in both `RomagramRuntime` and `RomagramHook`.
+- Added zero-parse network fast path in `onTigonComplete` (dispatches unmodified bytes immediately and indexes a copy off the network thread); Diagnostics now reports `prefilter fast-path` and `analytics2 dropped` counters.
+- Inlined hot bytecode guards directly into patched DEX stubs: `resId == 2131234847` before `RomagramRuntime.onSetImageResource` and `sget-boolean RomagramPrefs.cachedLinkifyComments` before `RomagramRuntime.onIgTextViewSetText`.
+- Added 3 new native bytecode patches (total **39/39** sites across 34 classes): `IgAnalytics2TaskBasedUploader.HxZ` and `IGAnalytics2SimpleUploader.HxZ` (dropping Analytics2 batches via `RomagramRuntime.onAnalytics2Upload`) and `IGTigonQuickPerformanceLogger.withMarkers` (no-op when `Disable Analytics` is enabled).
+- Updated `.github/workflows/ci.yml` to build `:app:assembleNativePayload` in CI alongside `:app:testDebugUnitTest`, `:app:assembleDebug` and `:patcher:test`.
+- Bumped module `versionCode` to 10 and `versionName` to `0.3.1`.
+
+### Verified
+
+- A/B emulator benchmark (`v0.3.0` vs optimized): first cold start `941 ms -> 667 ms` (-29%), 3-run cold-start mean `723 ms -> 636 ms` (-12%), 30 s scroll `p99` `53 ms -> 31 ms` (-41.5%), legacy janky frames `18.03% -> 8.09%`, `Code PSS` `151.8 MiB -> 142.4 MiB` (-9.4 MiB), `prefilter fast-path: 9` (up from `0`).
+- `simpleperf` (`task-clock`, 1000 Hz, 11 660 samples, 0 lost) measured total Romagram CPU overhead at `0.09%` (`ResponseRewriteRules.containsAscii`), subsequently replaced with the single-pass scanner in this release.
+- Final `0.3.1` APKs verified on Android 15 emulator with unit tests, Python site tests, emoji scan, `zipalign -c -P 16 -v 4`, `apksigner verify`, `speed-profile` compilation and clean clone launch.
+
 ## [0.3.0] — 2026-12-28
 
 ### Changed — native embedded bytecode patching (no LSPatch)

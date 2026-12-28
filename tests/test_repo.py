@@ -82,11 +82,11 @@ class RepositoryTests(unittest.TestCase):
     def test_module_version_is_consistent(self):
         gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
         html = (ROOT / "site/index.html").read_text(encoding="utf-8")
-        self.assertIn('versionName = "0.3.0"', gradle)
-        self.assertIn('"softwareVersion": "0.3.0"', html)
-        self.assertIn("romagram-full-0.3.0.apk", html)
-        self.assertIn("romagram-clone-0.3.0.apk", html)
-        self.assertIn("## [0.3.0]", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn('versionName = "0.3.1"', gradle)
+        self.assertIn('"softwareVersion": "0.3.1"', html)
+        self.assertIn("romagram-full-0.3.1.apk", html)
+        self.assertIn("romagram-clone-0.3.1.apk", html)
+        self.assertIn("## [0.3.1]", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

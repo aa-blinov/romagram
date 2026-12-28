@@ -314,10 +314,7 @@ object ResponseTransformer {
         // When we do not need parsed JSONObjects for media indexing, skip UTF-8
         // decoding and JSON parsing completely if raw ASCII markers are absent.
         if (!collectParsedDocs) {
-            val adsPossible = stripAds && ResponseRewriteRules.adsMayChange(kind, bytes, length)
-            val qualityPossible = quality != FeedQuality.AUTO &&
-                ResponseRewriteRules.qualityMayChange(bytes, length)
-            if (!adsPossible && !qualityPossible) {
+            if (!ResponseRewriteRules.mayChange(kind, stripAds, quality != FeedQuality.AUTO, bytes, length)) {
                 return TransformOutput(bytes, length, false, 0, 0, emptyList())
             }
         }

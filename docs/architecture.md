@@ -8,17 +8,18 @@ Romagram ships as a native embedded bytecode-patched Instagram build (via the `:
 | --- | --- |
 | `app/.../RomagramRuntime.kt` | Xposed-free, DexKit-free native embedded runtime invoked directly by bytecode patches in `romagram-full.apk` and `romagram-clone.apk`: `Application.registerActivityLifecycleCallbacks`, `ComponentCallbacks2` trimming, cached reflection, ghost/carousel/UI/menu/network handlers and low-power executors |
 | `app/.../RomagramHook.kt` | Entry point for the Xposed/LSPatch fallback module (`romagram.apk`): conditional hook activation, main-process gating, activity lifecycle, bounded Tigon response pipeline, telemetry blocking, single-pass download snapshots, native menu injection, upload quality, settings restart and `ComponentCallbacks2` memory trimming |
-| `patcher/.../ApkPatcher.kt` | Direct APK/DEX patcher using `dexlib2`: patches affected host DEXs, builds reachability-pruned `classes33.dex` with `Lsecondary/dex32/Canary;`, forbids reachable Xposed/DexKit references, updates `dextricks` `metadata.txt` SHA-1s and `dex_manifest.txt`, and strips stale signatures/profiles |
-| `patcher/.../DexPatchPrimitives.kt` | Bytecode rewriting helpers: `renameAndStub`, `injectBeforeConstructorReturn`, `addOrWrapSetImageResource` and `buildCanaryClass` |
-| `patcher/.../InstagramPatches.kt` | All 36 verified bytecode patch sites across 31 classes for Instagram 459.1.0.56.68 (versionCode 386514807), including `Carousel Start First` |
+| `patcher/.../ApkPatcher.kt` | Direct APK/DEX patcher using `dexlib2`: patches affected host DEXs, builds reachability-pruned `classes33.dex` with `Lsecondary/dex32/Canary;`, forbids reachable Xposed/DexKit references, filters `assets/dexopt/baseline.prof` for untouched DEXs, updates `dextricks` `metadata.txt` SHA-1s and `dex_manifest.txt`, and strips stale signatures/profm |
+| `patcher/.../BaselineProfileFilter.kt` | Filters ART `P010` baseline profiles so untouched DEX entries matching host ZIP CRC32 stay intact (`STORED`) |
+| `patcher/.../DexPatchPrimitives.kt` | Bytecode rewriting helpers: `renameAndStub`, `injectBeforeConstructorReturn`, `addOrWrapSetImageResource` (with inlined resource-ID guard) and `buildCanaryClass` |
+| `patcher/.../InstagramPatches.kt` | All 39 verified bytecode patch sites across 34 classes for Instagram 459.1.0.56.68 (versionCode 386514807), including `Carousel Start First`, Analytics2 batch drop, Tigon QPL short-circuit and inlined `cachedLinkifyComments` guard |
 | `app/.../TelemetryUrlFilter.kt` | Pure-JVM zero-allocation telemetry host and path classifier used on `X.04fl` |
 | `app/.../EndpointClassifier.kt` | Pure-JVM zero-allocation `/api/v1/` classifier with pre-allocated singleton results for ad and indexable endpoints |
 | `app/.../ResponsePipeline.kt` | Pure-JVM `ExposedByteArrayOutputStream` (with `Adler32`), lazy `AdFilter`, `ResponseTransformer` (single-line fast path, ASCII marker prefilter and parsed-doc reuse), and `TransformDedupCache` |
 | `app/.../MediaIndexer.kt` | Pure-JVM single-pass user/media indexer, LRU `MediaCache` and `UserDirectory`, and pre-normalized download scoring |
 | `app/.../FeedQuality.kt` | Feed post quality levels, `Arrays.fill` padding and allocation-free JSON candidate rewriter |
-| `app/.../Bounds.kt` | `BoundedIdentitySet` identity-keyed guard set with atomic `addIfAbsent`, `remove` and `clear` |
+| `app/.../Bounds.kt` | `BoundedIdentitySet` identity-keyed guard set and lock-free `IdentityRingCache` for hot passthrough checks |
 | `app/.../RomagramPrefs.kt` | Toggle keys, defaults, metadata, hot-path immutable snapshot plus lock-free typed flags and SharedPreferences access inside Instagram's data directory |
-| `app/.../HotPathRules.kt` | Pure unit-tested prefilters for telemetry URLs and ASCII response JSON markers used on hot hook paths |
+| `app/.../HotPathRules.kt` | Pure unit-tested single-pass quote-indexed prefilter (`ResponseRewriteRules.mayChange`) and telemetry URL matcher (`TelemetryUrlMatcher`) used on hot hook paths |
 | `app/.../SettingsDialog.kt` | Native Android AlertDialog with the Romagram wordmark header, version label, toggles, feed quality selector, diagnostics and MobileConfig viewer; restarts the app when values changed |
 | `app/.../BrandAssets.kt` | Compile-time const base64 PNG bitmaps decoded lazily (`SoftReference` wide banner with `trimMemory()`) because LSPatch `--injectdex` does not merge module resources into the host |
 | `app/.../DexTargets.kt` | On-demand DexKit diagnostics helper (cache-only lookup without loading `libdexkit.so`, thread-capped manual rescans) |

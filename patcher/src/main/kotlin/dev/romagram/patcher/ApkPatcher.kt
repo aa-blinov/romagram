@@ -43,6 +43,7 @@ data class PatchSummary(
 object ApkPatcher {
     private const val META_PATH = "assets/secondary-program-dex-jars/metadata.txt"
     private const val MANIFEST_PATH = "assets/secondary-program-dex-jars/dex_manifest.txt"
+    private const val BASELINE_PROF_PATH = "assets/dexopt/baseline.prof"
     private const val PAYLOAD_DEX_NAME = "classes33.dex"
     private const val CANARY_DESCRIPTOR = "Lsecondary/dex32/Canary;"
 
@@ -102,6 +103,18 @@ object ApkPatcher {
             val manifestBytes = updateDexManifest(
                 zf.getInputStream(zf.getEntry(MANIFEST_PATH)).use { it.readBytes() }
             )
+            val untouchedDexCrcs = dexEntries
+                .filter { it.name !in patchedDexBytes.keys }
+                .associate { it.name to it.crc.toInt() }
+            val filteredProfile = zf.getEntry(BASELINE_PROF_PATH)?.let { entry ->
+                val rawProf = zf.getInputStream(entry).use { it.readBytes() }
+                BaselineProfileFilter.filterP010(rawProf, patchedDexBytes.keys, untouchedDexCrcs)
+            }
+            if (filteredProfile != null) {
+                println("Filtered $BASELINE_PROF_PATH: kept ${filteredProfile.keptDexCount}/${filteredProfile.totalDexCount} DEX entries (${filteredProfile.bytes.size / 1024} KiB)")
+            } else {
+                println("Dropped $BASELINE_PROF_PATH (missing or incompatible)")
+            }
 
             outputApk.parentFile?.mkdirs()
             ZipOutputStream(FileOutputStream(outputApk)).use { zos ->
@@ -110,6 +123,12 @@ object ApkPatcher {
                     val entry = entries.nextElement()
                     val name = entry.name
                     if (shouldDropEntry(name)) continue
+                    if (name == BASELINE_PROF_PATH) {
+                        if (filteredProfile != null) {
+                            writeEntry(zos, name, filteredProfile.bytes, ZipEntry.STORED)
+                        }
+                        continue
+                    }
                     val replacement = when (name) {
                         META_PATH -> metadataBytes
                         MANIFEST_PATH -> manifestBytes
@@ -359,7 +378,7 @@ object ApkPatcher {
                 upper == "META-INF/MANIFEST.MF"
             ) return true
         }
-        if (name.startsWith("assets/dexopt/baseline.prof")) return true
+        if (name == "assets/dexopt/baseline.profm") return true
         return false
     }
 

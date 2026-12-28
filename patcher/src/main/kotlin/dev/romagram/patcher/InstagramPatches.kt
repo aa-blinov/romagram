@@ -13,8 +13,10 @@ import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
+import dev.romagram.patcher.DexPatchPrimitives.PREFS_CLASS
 import dev.romagram.patcher.DexPatchPrimitives.RUNTIME_CLASS
 import dev.romagram.patcher.DexPatchPrimitives.addOrWrapSetImageResource
+import dev.romagram.patcher.DexPatchPrimitives.fieldRef
 import dev.romagram.patcher.DexPatchPrimitives.injectBeforeConstructorReturn
 import dev.romagram.patcher.DexPatchPrimitives.invokeOriginalOpcode
 import dev.romagram.patcher.DexPatchPrimitives.methodKey
@@ -62,6 +64,9 @@ class InstagramPatches {
         "LX/06ym;",
         "LX/09am;",
         "LX/01u0;",
+        "Lcom/instagram/analytics/analytics2/IgAnalytics2TaskBasedUploader;",
+        "Lcom/instagram/analytics/analytics2/IGAnalytics2SimpleUploader;",
+        "Lcom/instagram/api/tigon/IGTigonQuickPerformanceLogger;",
     )
 
     val expectedSites: Set<String> = setOf(
@@ -101,6 +106,9 @@ class InstagramPatches {
         "X.06ym.A00",
         "X.09am.A00",
         "X.01u0.A0f",
+        "IgAnalytics2TaskBasedUploader.HxZ",
+        "IGAnalytics2SimpleUploader.HxZ",
+        "IGTigonQuickPerformanceLogger.withMarkers",
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -152,6 +160,11 @@ class InstagramPatches {
             "LX/06ym;" -> patchMediaHashGetter(cls, "X.06ym.A00")
             "LX/09am;" -> patchMediaHashGetter(cls, "X.09am.A00")
             "LX/01u0;" -> patchCarouselStartHelper(cls)
+            "Lcom/instagram/analytics/analytics2/IgAnalytics2TaskBasedUploader;" ->
+                patchAnalytics2Uploader(cls, "IgAnalytics2TaskBasedUploader.HxZ")
+            "Lcom/instagram/analytics/analytics2/IGAnalytics2SimpleUploader;" ->
+                patchAnalytics2Uploader(cls, "IGAnalytics2SimpleUploader.HxZ")
+            "Lcom/instagram/api/tigon/IGTigonQuickPerformanceLogger;" -> patchTigonQpl(cls)
             else -> cls
         }
     }
@@ -261,9 +274,14 @@ class InstagramPatches {
             "V"
         )
         val hookRef = methodRef(RUNTIME_CLASS, "onIgTextViewSetText", listOf("Landroid/widget/TextView;", "Ljava/lang/CharSequence;"), "V")
-        val (w, r) = renameAndStub(m, localRegisters = 0) { b, origRef, p0, n ->
+        val linkifyFlag = fieldRef(PREFS_CLASS, "cachedLinkifyComments", "Z")
+        // locals: v0 = cached flag; skip Kotlin dispatch completely when Linkify is off.
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
             b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, linkifyFlag))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("done")))
             b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, hookRef))
+            b.addLabel("done")
             b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
         }
         appliedSites += "IgTextView.setText"
@@ -671,5 +689,40 @@ class InstagramPatches {
         }
         appliedSites += "X.01u0.A0f"
         return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchAnalytics2Uploader(cls: ClassDef, site: String): ClassDef {
+        val m = findVirtual(cls, "HxZ", listOf("LX/0kEg;", "LX/0cUh;", "LX/0iWZ;"), "V")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDisableAnalytics", "Z")
+        val dropRef = methodRef(RUNTIME_CLASS, "onAnalytics2Upload", listOf("Ljava/lang/Object;"), "Z")
+        // p0=this, p1=0kEg, p2=0cUh (callback), p3=0iWZ; v0=flag/result.
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 2, 1, dropRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += site
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchTigonQpl(cls: ClassDef): ClassDef {
+        val m = findDirect(cls, "withMarkers", listOf("LX/04fl;", "Lkotlin/jvm/functions/Function1;"), "V")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDisableAnalytics", "Z")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "IGTigonQuickPerformanceLogger.withMarkers"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
     }
 }

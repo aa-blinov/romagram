@@ -64,13 +64,13 @@ object RomagramPrefs {
     @Volatile private var cachedGhostStories = false
     @Volatile private var cachedGhostTyping = false
     @Volatile private var cachedGhostDirect = false
-    @Volatile private var cachedDisableAnalytics = true
+    @JvmField @Volatile var cachedDisableAnalytics = true
     @Volatile private var cachedRemoveAds = true
     @Volatile private var cachedHighQualityUpload = true
     @Volatile private var cachedCarouselStart = false
     @Volatile private var cachedDisableSwipe = false
     @Volatile private var cachedExternalBrowser = false
-    @Volatile private var cachedLinkifyComments = false
+    @JvmField @Volatile var cachedLinkifyComments = false
 
     fun init(context: Context) {
         if (prefs != null) return
