@@ -106,6 +106,7 @@ class InstagramPatches {
         "LX/0HkN;",
         "LX/06eO;",
         "Lcom/airbnb/lottie/LottieAnimationView;",
+        "LX/06h4;",
     )
 
     val expectedSites: Set<String> = setOf(
@@ -189,6 +190,7 @@ class InstagramPatches {
         "X.0HkN.A00",
         "X.06eO.A02",
         "LottieAnimationView.setRepeatCount",
+        "X.06h4.A04",
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -226,6 +228,7 @@ class InstagramPatches {
             "LX/0HkN;" -> patchSurfaceFrameRate(cls, "X.0HkN.A00")
             "LX/06eO;" -> patchScrollAutoplayVelocity(cls)
             "Lcom/airbnb/lottie/LottieAnimationView;" -> patchLottieRepeatCount(cls)
+            "LX/06h4;" -> patchJobScheduler(cls)
             "LX/01ga;" -> patchGhostStories(cls)
             "LX/03Yu;" -> patchGhostTyping(cls)
             "LX/0Arh;" -> patchGhostDirect(cls)
@@ -1367,12 +1370,15 @@ class InstagramPatches {
         val m = findVirtual(cls, "A0H", listOf("LX/02Y1;"), "Z")
         val directFlag = fieldRef(PREFS_CLASS, "cachedGhostDirect", "Z")
         val shotFlag = fieldRef(PREFS_CLASS, "cachedGhostScreenshot", "Z")
+        val viewOnceFlag = fieldRef(PREFS_CLASS, "cachedDirectViewOnce", "Z")
         val typeMethod = methodRef("LX/02Y1;", "A04", emptyList(), "Ljava/lang/String;")
         val hookRef = methodRef(RUNTIME_CLASS, "shouldBlockDirectMutationType", listOf("Ljava/lang/String;"), "Z")
         val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
             b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, directFlag))
             b.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 0, b.getLabel("check_mutation")))
             b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, shotFlag))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 0, b.getLabel("check_mutation")))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, viewOnceFlag))
             b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
             b.addLabel("check_mutation")
             b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, p0 + 1, b.getLabel("call_orig")))
@@ -1747,6 +1753,26 @@ class InstagramPatches {
             b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
         }
         appliedSites += "LottieAnimationView.setRepeatCount"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchJobScheduler(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A04", listOf("LX/06OU;", "Ljava/lang/Class;"), "V")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedBackgroundSaver", "Z")
+        val hookRef = methodRef(RUNTIME_CLASS, "shouldBlockJobSchedule", listOf("Ljava/lang/Class;"), "Z")
+        // virtual void A04(LX/06OU;, Class): local v0, p0=v1 (this), p1=v2 (06OU), p2=v3 (Class)
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 2, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.06h4.A04"
         return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
     }
 }

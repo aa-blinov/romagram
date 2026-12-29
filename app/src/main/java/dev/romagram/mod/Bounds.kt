@@ -1,6 +1,9 @@
 package dev.romagram.mod
 
+import java.lang.ref.ReferenceQueue
+import java.lang.ref.WeakReference
 import java.util.ArrayDeque
+import java.util.HashSet
 import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReferenceArray
@@ -97,5 +100,70 @@ class IdentityRingCache(capacity: Int = 64) {
         for (i in 0..mask) {
             slots.set(i, null)
         }
+    }
+}
+
+/**
+ * Identity-keyed weak set backed by a ReferenceQueue. Avoids strongly retaining
+ * short-lived Android Views and their hosting Activities.
+ */
+class WeakIdentitySet<T : Any> {
+    private val queue = ReferenceQueue<T>()
+    private val refs = HashSet<IdentityWeakRef<T>>()
+
+    private class IdentityWeakRef<T : Any>(
+        referent: T,
+        queue: ReferenceQueue<T>?
+    ) : WeakReference<T>(referent, queue) {
+        private val hash = System.identityHashCode(referent)
+
+        override fun hashCode(): Int = hash
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is IdentityWeakRef<*>) return false
+            val a = get() ?: return false
+            val b = other.get() ?: return false
+            return a === b
+        }
+    }
+
+    private fun expungeStale() {
+        while (true) {
+            val stale = queue.poll() ?: break
+            refs.remove(stale)
+        }
+    }
+
+    @Synchronized
+    fun contains(key: T): Boolean {
+        expungeStale()
+        return refs.contains(IdentityWeakRef(key, null))
+    }
+
+    @Synchronized
+    fun addIfAbsent(key: T): Boolean {
+        expungeStale()
+        return refs.add(IdentityWeakRef(key, queue))
+    }
+
+    @Synchronized
+    fun remove(key: T): Boolean {
+        expungeStale()
+        return refs.remove(IdentityWeakRef(key, null))
+    }
+
+    @Synchronized
+    fun clear() {
+        refs.clear()
+        while (queue.poll() != null) {
+            // Drain queue.
+        }
+    }
+
+    @Synchronized
+    fun size(): Int {
+        expungeStale()
+        return refs.size
     }
 }

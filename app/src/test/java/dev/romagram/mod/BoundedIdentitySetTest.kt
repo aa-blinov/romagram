@@ -101,4 +101,24 @@ class BoundedIdentitySetTest {
         assertFalse(ring.contains(d))
         assertFalse(ring.contains(e))
     }
+
+    @Test
+    fun weakIdentitySetUsesIdentityAndSupportsAddRemoveClear() {
+        val set = WeakIdentitySet<StringBuilder>()
+        val first = StringBuilder("same")
+        val second = StringBuilder("same")
+        assertTrue(set.addIfAbsent(first))
+        assertFalse(set.addIfAbsent(first))
+        assertTrue(set.contains(first))
+        assertFalse(set.contains(second))
+        assertTrue(set.addIfAbsent(second))
+        assertTrue(set.size() == 2)
+        assertTrue(set.remove(first))
+        assertFalse(set.remove(first))
+        assertFalse(set.contains(first))
+        assertTrue(set.contains(second))
+        set.clear()
+        assertTrue(set.size() == 0)
+        assertFalse(set.contains(second))
+    }
 }

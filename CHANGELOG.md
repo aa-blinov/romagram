@@ -2,6 +2,29 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.3.7] - 2026-12-29
+
+### Fixed - Crash hardening, BackgroundSaver JobService safety, Clone metadata SHA-1s, and review fixes
+
+- **Prevent `BackgroundSaver` `JobScheduler` crashes** (`BackgroundSaver.kt`, `InstagramPatches.kt`, `PatchAnchors.kt`, `RomagramRuntime.kt`):
+  - Split the 24 background entries into 16 disableable receivers/services (`BACKGROUND_SAVER_DISABLEABLE_COMPONENTS`) and 8 `BIND_JOB_SERVICE` services (`BACKGROUND_SAVER_JOB_SERVICES`).
+  - Stopped disabling `JobService` components in `PackageManager` because AOSP `JobScheduler.schedule()` throws `IllegalArgumentException: No such service` and Instagram's `X.06h4.A04` only catches `IllegalStateException`.
+  - Upgrades via `adb install -r` automatically reset those 8 `JobService` components to `COMPONENT_ENABLED_STATE_DEFAULT`.
+  - Added bytecode hook `X.06h4.A04` (`JobSchedulerCompat`, 81/81 hooks across 66 classes, `65/65 EXACT_UNIQUE` anchors) to skip scheduling those 8 jobs when `Background Saver` is enabled, with a `jobs blocked` diagnostics counter.
+- **Fix stale DEX SHA-1 hashes in Clone builds** (`ApkPatcher.kt`, `ApkPatcherMetadataTest.kt`):
+  - `ApkPatcher.updateMetadata` now refreshes SHA-1 hashes for every host DEX in `assets/secondary-program-dex-jars/metadata.txt` (fixing stale hashes on `classes6.dex`, `classes8.dex`, `classes17.dex`, and `classes29.dex` in `romagram-clone`), avoids duplicating `classes33.dex`, and fails the build if any metadata entry lacks a computed hash.
+- **Harden Tigon response pipeline** (`RomagramRuntime.kt`):
+  - Fixed `onTigonChunk` exception recovery to release reserved/accounted bytes, flush any previously suppressed buffered bytes in order, and mark the request as passthrough before returning `false`.
+  - Resolved the `A09$romagram` dispatch method before suppressing the first chunk so responses cannot be silently dropped.
+  - Restricted stale buffer eviction (`STALE_RESPONSE_BUFFER_MS`) to index-only buffers so suppressed HTTP responses are never truncated on stalled mobile connections.
+- **Harden UI, Direct, and lifecycle hooks** (`RomagramRuntime.kt`, `Bounds.kt`, `InstagramPatches.kt`):
+  - Wrapped remaining unprotected `@JvmStatic` hooks and UI callbacks (`onActionBarInit`, `onSwipeTouch`, `onBrowserLiteCreate`, `filterIgTextViewText`, `onIgTextViewSetText`, `onIgTextLayoutViewSetLayout`, `onIgImageViewSetUrl`, `onProfileAvatarBound`, `openHdAvatarViewer`, `formatExactTimestamp`, `filterSearchHint`/`filterSearchHints`, `onDirectCallStart`, `onFeedDoubleTapLike`, `onFeedUfiLike`, `onDownloadButtonClick`, and view-once long-press) in `try/catch` with safe fallbacks.
+  - Added a `ThreadLocal` re-entrancy guard around `Linkify.addLinks`.
+  - Added a null guard on `r5` in `onDirectVisualMessageBound` for view-once photo messages and switched the long-press listener to `WeakReference(controller)`.
+  - Fixed the `X.05kt.A0H` fast path to include `cachedDirectViewOnce`.
+  - Added `WeakIdentitySet` and replaced strong `BoundedIdentitySet` View tracking maps (`copyListenerAttached`, `avatarListenerAttached`, `visualViewerListenerAttached`) to avoid retaining Activities on low-RAM devices.
+- Bumped module `versionCode` to 16 and `versionName` to `0.3.7`.
+
 ## [0.3.6] - 2026-12-29
 
 ### Added - Smoothness pack, surgical zero-DOM JSON splicing, and 33/33 ART baseline profiles

@@ -624,6 +624,27 @@ object PatchAnchors {
                 m("LottieAnimationView.setRepeatCount", "setRepeatCount", listOf("I"), "V", false),
             )
         ),
+        ClassAnchor(
+            id = "JobSchedulerCompat",
+            knownDescriptor = "LX/06h4;",
+            requiredStrings = setOf("jobscheduler"),
+            requiredExternalRefs = setOf(
+                "Landroid/app/job/JobScheduler;->getPendingJob",
+                "Landroid/app/job/JobInfo\$Builder;-><init>",
+                "Landroid/app/job/JobScheduler;->schedule"
+            ),
+            requiredFieldTypeCounts = mapOf("Landroid/content/Context;" to 1, "Z" to 1),
+            requiredMethods = listOf(
+                m(
+                    "X.06h4.A04",
+                    "A04",
+                    listOf("LX/06OU;", "Ljava/lang/Class;"),
+                    "V",
+                    false,
+                    refs = setOf("Landroid/app/job/JobScheduler;->schedule")
+                ),
+            )
+        ),
     )
 
     val ALL_CLASSES: Set<String> = ALL_TARGETS.flatMapTo(LinkedHashSet()) {

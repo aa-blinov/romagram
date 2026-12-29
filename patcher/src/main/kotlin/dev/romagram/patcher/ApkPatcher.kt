@@ -47,6 +47,7 @@ object ApkPatcher {
     private const val BASELINE_PROF_PATH = "assets/dexopt/baseline.prof"
     private const val BASELINE_PROFM_PATH = "assets/dexopt/baseline.profm"
     private const val PAYLOAD_DEX_NAME = "classes33.dex"
+    private const val CANARY_CLASS_DOT = "secondary.dex32.Canary"
     private const val CANARY_DESCRIPTOR = "Lsecondary/dex32/Canary;"
 
     fun patch(hostApk: File, moduleApk: File, outputApk: File): PatchSummary {
@@ -56,6 +57,7 @@ object ApkPatcher {
 
         val patcher = InstagramPatches()
         val patchedDexBytes = LinkedHashMap<String, ByteArray>()
+        val dexSha1ByName = LinkedHashMap<String, String>()
         val dexRemaps = LinkedHashMap<String, BaselineProfileFilter.DexRemap>()
         val untouchedDexInfo = LinkedHashMap<String, BaselineProfileFilter.UntouchedDexInfo>()
         val hostClasses = HashSet<String>(131072)
@@ -76,6 +78,7 @@ object ApkPatcher {
                 }
                 val needsPatch = dex.classes.any { it.type in patcher.targetClasses }
                 if (!needsPatch) {
+                    dexSha1ByName[entry.name] = sha1Hex(raw)
                     val types = Array(dex.typeSection.size) { i -> dex.typeSection[i] }
                     untouchedDexInfo[entry.name] = BaselineProfileFilter.UntouchedDexInfo(
                         crc32 = entry.crc.toInt(),
@@ -102,6 +105,7 @@ object ApkPatcher {
                 pool.writeTo(outStore)
                 val patchedBytes = outStore.data.copyOf(outStore.size)
                 patchedDexBytes[entry.name] = patchedBytes
+                dexSha1ByName[entry.name] = sha1Hex(patchedBytes)
 
                 val patchedDex = DexBackedDexFile.fromInputStream(null, BufferedInputStream(patchedBytes.inputStream()))
                 val (newTypes, newMethods) = extractDexTables(patchedDex)
@@ -131,8 +135,8 @@ object ApkPatcher {
 
             val metadataBytes = updateMetadata(
                 zf.getInputStream(zf.getEntry(META_PATH)).use { it.readBytes() },
-                patchedDexBytes,
-                payloadBytes
+                dexSha1ByName,
+                sha1Hex(payloadBytes)
             )
             val manifestBytes = updateDexManifest(
                 zf.getInputStream(zf.getEntry(MANIFEST_PATH)).use { it.readBytes() }
@@ -400,26 +404,38 @@ object ApkPatcher {
         }
     }
 
-    private fun updateMetadata(
+    internal fun updateMetadata(
         original: ByteArray,
-        patchedDexBytes: Map<String, ByteArray>,
-        payloadBytes: ByteArray
+        dexSha1ByName: Map<String, String>,
+        payloadSha1: String
     ): ByteArray {
         val lines = original.toString(Charsets.UTF_8).lines().toMutableList()
+        val missing = ArrayList<String>()
+        var foundPayload = false
         for (i in lines.indices) {
             val line = lines[i].trim()
             if (line.isEmpty() || line.startsWith(".")) continue
             val parts = line.split(' ')
             if (parts.size >= 3) {
                 val dexName = parts[0]
-                val replacement = patchedDexBytes[dexName]
-                if (replacement != null) {
-                    lines[i] = "$dexName ${sha1Hex(replacement)} ${parts[2]}"
+                if (dexName == PAYLOAD_DEX_NAME) {
+                    lines[i] = "$PAYLOAD_DEX_NAME $payloadSha1 ${parts[2]}"
+                    foundPayload = true
+                } else {
+                    val updatedSha1 = dexSha1ByName[dexName]
+                    if (updatedSha1 != null) {
+                        lines[i] = "$dexName $updatedSha1 ${parts[2]}"
+                    } else {
+                        missing.add(dexName)
+                    }
                 }
             }
         }
+        check(missing.isEmpty()) { "Missing SHA-1 for metadata.txt DEX entries: $missing" }
         val cleaned = lines.dropLastWhile { it.isEmpty() }.toMutableList()
-        cleaned.add("$PAYLOAD_DEX_NAME ${sha1Hex(payloadBytes)} secondary.dex32.Canary")
+        if (!foundPayload) {
+            cleaned.add("$PAYLOAD_DEX_NAME $payloadSha1 $CANARY_CLASS_DOT")
+        }
         return (cleaned.joinToString("\n") + "\n").toByteArray(Charsets.UTF_8)
     }
 

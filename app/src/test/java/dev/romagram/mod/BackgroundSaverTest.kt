@@ -8,12 +8,20 @@ import org.junit.Test
 class BackgroundSaverTest {
     @Test
     fun componentListsAreExactDisjointAndDuplicateFree() {
+        val disableable = BackgroundSaver.BACKGROUND_SAVER_DISABLEABLE_COMPONENTS
+        val jobServices = BackgroundSaver.BACKGROUND_SAVER_JOB_SERVICES
         val bg = BackgroundSaver.BACKGROUND_SAVER_COMPONENTS
         val fbns = BackgroundSaver.FBNS_MQTT_COMPONENTS
+        assertEquals(16, disableable.size)
+        assertEquals(8, jobServices.size)
         assertEquals(24, bg.size)
         assertEquals(4, fbns.size)
+        assertEquals(disableable.size, disableable.toSet().size)
+        assertEquals(jobServices.size, jobServices.toSet().size)
         assertEquals(bg.size, bg.toSet().size)
         assertEquals(fbns.size, fbns.toSet().size)
+        assertTrue(disableable.toSet().intersect(jobServices.toSet()).isEmpty())
+        assertEquals(bg.toSet(), disableable.toSet() + jobServices.toSet())
         assertTrue(bg.toSet().intersect(fbns.toSet()).isEmpty())
     }
 
@@ -39,10 +47,14 @@ class BackgroundSaverTest {
         assertTrue(bothOff.values.none { it })
 
         val bgOnly = BackgroundSaver.planComponentStates(backgroundSaver = true, disableFbnsMqtt = false)
-        assertEquals(24, bgOnly.values.count { it })
-        assertEquals(4, bgOnly.values.count { !it })
-        for (name in BackgroundSaver.BACKGROUND_SAVER_COMPONENTS) {
+        assertEquals(16, bgOnly.values.count { it })
+        assertEquals(12, bgOnly.values.count { !it })
+        for (name in BackgroundSaver.BACKGROUND_SAVER_DISABLEABLE_COMPONENTS) {
             assertTrue(bgOnly[name] == true)
+        }
+        // JobServices stay enabled in PackageManager to avoid JobScheduler IllegalArgumentException.
+        for (name in BackgroundSaver.BACKGROUND_SAVER_JOB_SERVICES) {
+            assertFalse("JobService must stay enabled: $name", bgOnly[name] == true)
         }
         for (name in BackgroundSaver.FBNS_MQTT_COMPONENTS) {
             assertFalse(bgOnly[name] == true)
@@ -56,7 +68,10 @@ class BackgroundSaverTest {
         }
 
         val bothOn = BackgroundSaver.planComponentStates(backgroundSaver = true, disableFbnsMqtt = true)
-        assertEquals(28, bothOn.values.count { it })
+        assertEquals(20, bothOn.values.count { it })
+        for (name in BackgroundSaver.BACKGROUND_SAVER_JOB_SERVICES) {
+            assertFalse("JobService must stay enabled even with both flags: $name", bothOn[name] == true)
+        }
     }
 
     @Test
@@ -77,8 +92,23 @@ class BackgroundSaverTest {
     }
 
     @Test
+    fun shouldBlockJobScheduleMatchesJobServices() {
+        val safeJob = "com.facebook.analytics2.logger.service.LollipopUploadSafeService"
+        assertFalse(BackgroundSaver.shouldBlockJobSchedule(null, true))
+        assertFalse(BackgroundSaver.shouldBlockJobSchedule("", true))
+        assertFalse(BackgroundSaver.shouldBlockJobSchedule(safeJob, true))
+        for (svc in BackgroundSaver.BACKGROUND_SAVER_JOB_SERVICES) {
+            assertTrue("should block schedule for $svc", BackgroundSaver.shouldBlockJobSchedule(svc, true))
+            assertFalse("should allow schedule when off for $svc", BackgroundSaver.shouldBlockJobSchedule(svc, false))
+        }
+        for (comp in BackgroundSaver.BACKGROUND_SAVER_DISABLEABLE_COMPONENTS) {
+            assertFalse(BackgroundSaver.shouldBlockJobSchedule(comp, true))
+        }
+    }
+
+    @Test
     fun shouldBlockComponentEnableMatchesEnabledTiers() {
-        val bgComp = "com.instagram.util.offline.BackgroundPrefetchJobService"
+        val bgComp = "com.instagram.jobscheduler.SchedulerNetworkChangeReceiver"
         val fbnsComp = "com.facebook.rti.pushv2.inapp.InappFbnsService"
         val safeComp = "com.instagram.notifications.push.fcm.IgFirebaseMessagingService"
 
@@ -90,6 +120,11 @@ class BackgroundSaverTest {
         assertTrue(BackgroundSaver.shouldBlockComponentEnable(bgComp, true, false))
         assertFalse(BackgroundSaver.shouldBlockComponentEnable(bgComp, false, true))
         assertTrue(BackgroundSaver.shouldBlockComponentEnable(bgComp, true, true))
+
+        // JobServices are never blocked from being re-enabled.
+        for (svc in BackgroundSaver.BACKGROUND_SAVER_JOB_SERVICES) {
+            assertFalse(BackgroundSaver.shouldBlockComponentEnable(svc, true, true))
+        }
 
         assertFalse(BackgroundSaver.shouldBlockComponentEnable(fbnsComp, false, false))
         assertFalse(BackgroundSaver.shouldBlockComponentEnable(fbnsComp, true, false))

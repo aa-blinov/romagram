@@ -124,7 +124,7 @@
       fUploadT: "High Quality Upload",
       fUploadD: "Raises client video transcode bitrate from 9 Mbps to 12 Mbps. Instagram servers may still re-encode published videos.",
       fBgSaverT: "Background Saver",
-      fBgSaverD: "Disables 24 background prefetch, ML training, and dump components, blocks re-enabling, and trims memory more aggressively when backgrounded.",
+      fBgSaverD: "Disables 16 background prefetch, ML training, and dump receivers/services, blocks 8 background JobServices safely at schedule time, and trims memory more aggressively when backgrounded.",
       fFbnsT: "Disable FBNS and MQTT",
       fFbnsD: "Opt-in for Google Play devices using FCM. Stops background push daemons to reduce idle RAM usage.",
       fNativeT: "Native Bytecode Patch",
@@ -285,7 +285,7 @@
       fUploadT: "High Quality Upload",
       fUploadD: "Поднимает битрейт перекодирования видео на телефоне с 9 до 12 Мбит/с. Серверы Instagram всё равно могут сжать итоговый ролик.",
       fBgSaverT: "Background Saver",
-      fBgSaverD: "Отключает 24 фоновых компонента предзагрузки, локального обучения ML и дампов, мешает Instagram включить их снова и активнее освобождает память в фоне.",
+      fBgSaverD: "Отключает 16 фоновых ресиверов и сервисов предзагрузки, обучения ML и дампов, безопасно блокирует планирование 8 фоновых JobService и активнее освобождает память в фоне.",
       fFbnsT: "Disable FBNS and MQTT",
       fFbnsD: "Опционально для устройств с Google Play и FCM. Останавливает фоновые процессы :fbns и :mqtt для экономии оперативной памяти.",
       fNativeT: "Нативный патч байткода",
@@ -367,7 +367,7 @@
   }
 
   var currentLang = initialLang();
-  var currentVersion = document.documentElement.getAttribute("data-version") || "0.3.6";
+  var currentVersion = document.documentElement.getAttribute("data-version") || "0.3.7";
 
   function formatTemplate(text) {
     return String(text).replace(/\{version\}/g, currentVersion);

@@ -15,17 +15,9 @@ import android.util.Log
 object BackgroundSaver {
     private const val TAG = "Romagram"
 
-    val BACKGROUND_SAVER_COMPONENTS: List<String> = listOf(
-        "com.instagram.util.offline.BackgroundPrefetchJobService",
-        "com.instagram.jobscheduler.bgfetch.scheduler.IgBgFetchSchedulerService",
-        "com.instagram.jobscheduler.bgfetch.scheduler.IgBgFetchTaskLifeService",
-        "com.instagram.backgroundsync.BackgroundSyncJobService",
+    val BACKGROUND_SAVER_DISABLEABLE_COMPONENTS: List<String> = listOf(
         "com.instagram.jobscheduler.SchedulerNetworkChangeReceiver",
-        "com.facebook.papaya.fb.instagram.papaya.PapayaExecutionJobService",
-        "com.facebook.common.errorreporting.memory.service.jobschedulercompat.igsvc.DumperUploadService",
-        "com.instagram.gallery.scanner.MediaScannerJobService",
         "com.instagram.gallery.scanner.MediaScannerWorkerService",
-        "com.instagram.contacts.ccu.impl.CCUJobService",
         "com.facebook.errorreporting.lacrima.detector.broadcast.ProtectedLockScreenBroadcastReceiver",
         "com.facebook.errorreporting.lacrima.detector.broadcast.PublicLockScreenBroadcastReceiver",
         "com.instagram.analytics.uploadscheduler.AnalyticsUploadAlarmReceiver",
@@ -33,14 +25,32 @@ object BackgroundSaver {
         "com.facebook.analytics2.logger.legacy.uploader.AlarmBasedUploadService",
         "com.facebook.analytics2.logger.legacy.uploader.HighPriUploadRetryReceiver",
         "com.google.android.gms.analytics.AnalyticsService",
-        "com.google.android.gms.analytics.AnalyticsJobService",
         "com.google.android.gms.analytics.AnalyticsReceiver",
         "com.facebook.browser.helium.preload.AppZygoteWarmerService",
         "com.instagram.direct.stella.StellaDirectMessagingService",
         "com.meta.wearable.acdc.sdk.service.ACDCRegistrationService",
         "com.facebook.odinusecases.devicestatesnapshot.ig4a.PreloadsFbnsUnlockSignalReceiver",
         "com.instagram.metacasper.receiverfeatures.IgPreloadsFbnsClientSignalStaticBroadcastReceiver",
+        "com.instagram.jobscheduler.bgfetch.scheduler.IgBgFetchTaskLifeService",
     )
+
+    // Keep BIND_JOB_SERVICE components enabled in PackageManager because AOSP
+    // JobScheduler.schedule() throws IllegalArgumentException ("No such service")
+    // when scheduling a disabled JobService. Instead, block scheduling in X.06h4.A04
+    // and cancel any already-pending jobs here.
+    val BACKGROUND_SAVER_JOB_SERVICES: List<String> = listOf(
+        "com.instagram.util.offline.BackgroundPrefetchJobService",
+        "com.instagram.jobscheduler.bgfetch.scheduler.IgBgFetchSchedulerService",
+        "com.instagram.backgroundsync.BackgroundSyncJobService",
+        "com.facebook.papaya.fb.instagram.papaya.PapayaExecutionJobService",
+        "com.facebook.common.errorreporting.memory.service.jobschedulercompat.igsvc.DumperUploadService",
+        "com.instagram.gallery.scanner.MediaScannerJobService",
+        "com.instagram.contacts.ccu.impl.CCUJobService",
+        "com.google.android.gms.analytics.AnalyticsJobService",
+    )
+
+    val BACKGROUND_SAVER_COMPONENTS: List<String> =
+        BACKGROUND_SAVER_DISABLEABLE_COMPONENTS + BACKGROUND_SAVER_JOB_SERVICES
 
     val FBNS_MQTT_COMPONENTS: List<String> = listOf(
         "com.facebook.rti.push.service.FbnsService",
@@ -54,6 +64,9 @@ object BackgroundSaver {
         "com.facebook.rti.pushv2.inapp.InappFbnsService",
     )
 
+    private val BACKGROUND_SAVER_DISABLEABLE_SET: Set<String> =
+        BACKGROUND_SAVER_DISABLEABLE_COMPONENTS.toHashSet()
+    private val BACKGROUND_SAVER_JOB_SET: Set<String> = BACKGROUND_SAVER_JOB_SERVICES.toHashSet()
     private val BACKGROUND_SAVER_SET: Set<String> = BACKGROUND_SAVER_COMPONENTS.toHashSet()
     private val FBNS_MQTT_SET: Set<String> = FBNS_MQTT_COMPONENTS.toHashSet()
 
@@ -75,8 +88,12 @@ object BackgroundSaver {
         val plan = LinkedHashMap<String, Boolean>(
             BACKGROUND_SAVER_COMPONENTS.size + FBNS_MQTT_COMPONENTS.size
         )
-        for (name in BACKGROUND_SAVER_COMPONENTS) {
+        for (name in BACKGROUND_SAVER_DISABLEABLE_COMPONENTS) {
             plan[name] = backgroundSaver
+        }
+        // Always reset JobServices to DEFAULT so upgrades from 0.3.4-0.3.6 recover cleanly.
+        for (name in BACKGROUND_SAVER_JOB_SERVICES) {
+            plan[name] = false
         }
         for (name in FBNS_MQTT_COMPONENTS) {
             plan[name] = disableFbnsMqtt
@@ -94,13 +111,21 @@ object BackgroundSaver {
         return false
     }
 
+    fun shouldBlockJobSchedule(
+        serviceClassName: String?,
+        backgroundSaver: Boolean = RomagramPrefs.isBackgroundSaverEnabled()
+    ): Boolean {
+        if (!backgroundSaver || serviceClassName.isNullOrEmpty()) return false
+        return serviceClassName in BACKGROUND_SAVER_JOB_SET
+    }
+
     fun shouldBlockComponentEnable(
         className: String?,
         backgroundSaver: Boolean = RomagramPrefs.isBackgroundSaverEnabled(),
         disableFbnsMqtt: Boolean = RomagramPrefs.isDisableFbnsMqttEnabled()
     ): Boolean {
         if (className.isNullOrEmpty()) return false
-        return (backgroundSaver && className in BACKGROUND_SAVER_SET) ||
+        return (backgroundSaver && className in BACKGROUND_SAVER_DISABLEABLE_SET) ||
             (disableFbnsMqtt && className in FBNS_MQTT_SET)
     }
 

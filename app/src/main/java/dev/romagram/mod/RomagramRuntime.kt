@@ -144,6 +144,7 @@ object RomagramRuntime {
     private val memoryTrimCount = AtomicInteger(0)
     private val bgTrimEscalatedCount = AtomicInteger(0)
     private val componentReenableBlockedCount = AtomicInteger(0)
+    private val jobsBlockedCount = AtomicInteger(0)
     private val cleanFeedRemovedCount = AtomicInteger(0)
     private val metaAiHiddenCount = AtomicInteger(0)
     private val confirmPromptCount = AtomicInteger(0)
@@ -210,11 +211,11 @@ object RomagramRuntime {
     private val directAntiDeleteStore = DirectAntiDeleteStore(500)
     @Volatile private var antiDeleteLoaded = false
 
-    // UX / Direct view tracking state (bounded / weak)
-    private val copyListenerAttached = BoundedIdentitySet(512)
+    // UX / Direct view tracking state (weak identity to avoid retaining Activities)
+    private val copyListenerAttached = WeakIdentitySet<View>()
     private val avatarThumbByView = java.util.Collections.synchronizedMap(WeakHashMap<View, String>())
-    private val avatarListenerAttached = BoundedIdentitySet(128)
-    private val visualViewerListenerAttached = BoundedIdentitySet(64)
+    private val avatarListenerAttached = WeakIdentitySet<View>()
+    private val visualViewerListenerAttached = WeakIdentitySet<View>()
     private val visualMediaByController = java.util.Collections.synchronizedMap(WeakHashMap<Any, Pair<String?, String?>>())
     @Volatile private var setUrlParamImageField: Field? = null
     @Volatile private var imageUrlGetUrlMethod: Method? = null
@@ -246,6 +247,7 @@ object RomagramRuntime {
     private val mediaMenuInjectedLists = BoundedIdentitySet(256)
     private val reelsInjectedBuilders = BoundedIdentitySet(512)
     private val reelsInjectingGuard = ThreadLocal<Boolean?>()
+    private val linkifyInProgress = ThreadLocal<Boolean?>()
     private val mimicryMenuInjected = BoundedIdentitySet(128)
     private val mimicryInjectedRows = BoundedIdentitySet(256)
 
@@ -504,8 +506,9 @@ object RomagramRuntime {
             "prefilter fast-path: ${prefilterFastPathCount.get()}, analytics2 dropped: ${analytics2DroppedCount.get()}, " +
             "falco native dropped: ${falcoNativeDroppedCount.get()}, " +
             "events dropped: ${analyticsEventsDroppedCount.get()}, essential allowed: ${analyticsEssentialAllowedCount.get()}, " +
-            "bg disabled: ${BackgroundSaver.lastStats?.disabledCount ?: 0}/28, " +
+            "bg disabled: ${BackgroundSaver.lastStats?.disabledCount ?: 0}/20, " +
             "jobs cancelled: ${BackgroundSaver.lastStats?.cancelledJobs ?: 0}, " +
+            "jobs blocked: ${jobsBlockedCount.get()}, " +
             "bg trims: ${bgTrimEscalatedCount.get()}, " +
             "reenable blocked: ${componentReenableBlockedCount.get()}, " +
             "clean feed removed: ${cleanFeedRemovedCount.get()}, " +
@@ -692,17 +695,26 @@ object RomagramRuntime {
 
     @JvmStatic
     fun onActionBarInit(obj: Any?) {
-        val view = obj as? View ?: return
-        view.isLongClickable = true
-        view.setOnLongClickListener { v ->
-            val act = (v.context as? Activity) ?: currentActivity?.get()
-            if (act != null) {
-                openSettings(act)
-                true
-            } else {
-                Toast.makeText(v.context, "Romagram active", Toast.LENGTH_SHORT).show()
-                false
+        try {
+            val view = obj as? View ?: return
+            view.isLongClickable = true
+            view.setOnLongClickListener { v ->
+                try {
+                    val act = (v.context as? Activity) ?: currentActivity?.get()
+                    if (act != null) {
+                        openSettings(act)
+                        true
+                    } else {
+                        Toast.makeText(v.context, "Romagram active", Toast.LENGTH_SHORT).show()
+                        false
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "ActionBar long-click failed: ${t.javaClass.simpleName}: ${t.message}")
+                    false
+                }
             }
+        } catch (t: Throwable) {
+            Log.w(TAG, "onActionBarInit failed: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
@@ -835,35 +847,40 @@ object RomagramRuntime {
 
     @JvmStatic
     fun onSwipeTouch(container: View, event: MotionEvent?): Boolean {
-        val disabled = RomagramPrefs.isDisableSwipeEnabled()
-        if (!disabled && pagerLockedState.isEmpty()) return false
-        if (event != null && event.actionMasked == MotionEvent.ACTION_DOWN) {
-            var pager = swipePagerCache[container]?.get()
-            if (pager == null || !pager.isAttachedToWindow) {
-                if (!disabled) return false
-                pager = findViewPager2(container) ?: return disabled
-                swipePagerCache[container] = WeakReference(pager)
-                pagerLockedState.remove(pager)
-            }
-            if (pagerLockedState[pager] != disabled) {
-                try {
-                    val m = setUserInputEnabledMethod ?: findMethodSafe(
-                        pager.javaClass,
-                        "setUserInputEnabled",
-                        Boolean::class.javaPrimitiveType!!
-                    )?.also { setUserInputEnabledMethod = it }
-                    m?.invoke(pager, !disabled)
-                    pagerLockedState[pager] = disabled
-                    if (lastPagerLockLogged != disabled) {
-                        lastPagerLockLogged = disabled
-                        Log.i(TAG, "Swipe tab pager userInputEnabled=${!disabled}")
+        return try {
+            val disabled = RomagramPrefs.isDisableSwipeEnabled()
+            if (!disabled && pagerLockedState.isEmpty()) return false
+            if (event != null && event.actionMasked == MotionEvent.ACTION_DOWN) {
+                var pager = swipePagerCache[container]?.get()
+                if (pager == null || !pager.isAttachedToWindow) {
+                    if (!disabled) return false
+                    pager = findViewPager2(container) ?: return disabled
+                    swipePagerCache[container] = WeakReference(pager)
+                    pagerLockedState.remove(pager)
+                }
+                if (pagerLockedState[pager] != disabled) {
+                    try {
+                        val m = setUserInputEnabledMethod ?: findMethodSafe(
+                            pager.javaClass,
+                            "setUserInputEnabled",
+                            Boolean::class.javaPrimitiveType!!
+                        )?.also { setUserInputEnabledMethod = it }
+                        m?.invoke(pager, !disabled)
+                        pagerLockedState[pager] = disabled
+                        if (lastPagerLockLogged != disabled) {
+                            lastPagerLockLogged = disabled
+                            Log.i(TAG, "Swipe tab pager userInputEnabled=${!disabled}")
+                        }
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "Swipe pager sync failed: ${t.javaClass.simpleName}: ${t.message}")
                     }
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Swipe pager sync failed: ${t.javaClass.simpleName}: ${t.message}")
                 }
             }
+            disabled
+        } catch (t: Throwable) {
+            Log.w(TAG, "onSwipeTouch failed: ${t.javaClass.simpleName}: ${t.message}")
+            false
         }
-        return disabled
     }
 
     private fun findViewPager2(view: View): View? {
@@ -879,23 +896,24 @@ object RomagramRuntime {
 
     @JvmStatic
     fun onBrowserLiteCreate(activity: Activity): Boolean {
-        if (!RomagramPrefs.isExternalBrowserEnabled()) return false
-        val data = activity.intent?.data ?: return false
-        val scheme = data.scheme?.lowercase(Locale.US)
-        if (scheme != "http" && scheme != "https") return false
-        val target = if (data.host == "l.instagram.com") data.getQueryParameter("u") else data.toString()
-        if (target.isNullOrEmpty()) return false
-        if (!target.startsWith("http://", ignoreCase = true) &&
-            !target.startsWith("https://", ignoreCase = true)
-        ) return false
         return try {
-            val external = Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
+            if (!RomagramPrefs.isExternalBrowserEnabled()) return false
+            val data = activity.intent?.data ?: return false
+            val scheme = data.scheme?.lowercase(Locale.US)
+            if (scheme != "http" && scheme != "https") return false
+            val target = if (data.host == "l.instagram.com") data.getQueryParameter("u") else data.toString()
+            if (target.isNullOrEmpty()) return false
+            if (!target.startsWith("http://", ignoreCase = true) &&
+                !target.startsWith("https://", ignoreCase = true)
+            ) return false
+            val parsedTarget = Uri.parse(target)
+            val external = Intent(Intent.ACTION_VIEW, parsedTarget).apply {
                 addCategory(Intent.CATEGORY_BROWSABLE)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             activity.startActivity(external)
             activity.finish()
-            Log.i(TAG, "Opened link in external browser: ${Uri.parse(target).host}")
+            Log.i(TAG, "Opened link in external browser: ${parsedTarget.host}")
             true
         } catch (t: Throwable) {
             Log.w(TAG, "External browser redirect failed: ${t.javaClass.simpleName}: ${t.message}")
@@ -905,10 +923,15 @@ object RomagramRuntime {
 
     @JvmStatic
     fun filterIgTextViewText(tv: TextView, text: CharSequence?): CharSequence? {
-        if (!RomagramPrefs.cachedHideMetaAi || tv is EditText || text == null) return text
-        if (!isMetaAiSearchPlaceholder(text)) return text
-        metaAiHiddenCount.incrementAndGet()
-        return localizedSearchHint(tv.context)
+        return try {
+            if (!RomagramPrefs.cachedHideMetaAi || tv is EditText || text == null) return text
+            if (!isMetaAiSearchPlaceholder(text)) return text
+            metaAiHiddenCount.incrementAndGet()
+            localizedSearchHint(tv.context)
+        } catch (t: Throwable) {
+            Log.w(TAG, "filterIgTextViewText failed: ${t.javaClass.simpleName}: ${t.message}")
+            text
+        }
     }
 
     private fun isMetaAiSearchPlaceholder(text: CharSequence): Boolean {
@@ -926,21 +949,32 @@ object RomagramRuntime {
 
     @JvmStatic
     fun onIgTextViewSetText(tv: TextView, text: CharSequence?) {
-        if (tv is EditText || text == null) return
-        if (RomagramPrefs.cachedLinkifyComments && text.length >= 12) {
-            if (text.contains("http://") || text.contains("https://")) {
-                if (!(text is Spanned && text.getSpans(0, text.length, URLSpan::class.java).isNotEmpty())) {
-                    tv.linksClickable = true
-                    Linkify.addLinks(tv, Linkify.WEB_URLS)
-                    if (!linkifyLogged) {
-                        linkifyLogged = true
-                        Log.i(TAG, "Linkified IgTextView with URL")
+        try {
+            if (tv is EditText || text == null) return
+            if (RomagramPrefs.cachedLinkifyComments && text.length >= 12) {
+                if (text.contains("http://") || text.contains("https://")) {
+                    if (!(text is Spanned && text.getSpans(0, text.length, URLSpan::class.java).isNotEmpty())) {
+                        if (linkifyInProgress.get() != true) {
+                            linkifyInProgress.set(true)
+                            try {
+                                tv.linksClickable = true
+                                Linkify.addLinks(tv, Linkify.WEB_URLS)
+                                if (!linkifyLogged) {
+                                    linkifyLogged = true
+                                    Log.i(TAG, "Linkified IgTextView with URL")
+                                }
+                            } finally {
+                                linkifyInProgress.set(null)
+                            }
+                        }
                     }
                 }
             }
-        }
-        if (RomagramPrefs.cachedCopyText) {
-            attachCopyListenerIfEligible(tv, text)
+            if (RomagramPrefs.cachedCopyText) {
+                attachCopyListenerIfEligible(tv, text)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "IgTextView hook failed: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
@@ -985,37 +1019,51 @@ object RomagramRuntime {
         if (!copyListenerAttached.addIfAbsent(tv)) return
         tv.isLongClickable = true
         tv.setOnLongClickListener { v ->
-            val current = (v as? TextView)?.text?.toString() ?: return@setOnLongClickListener false
-            if (current.isBlank()) return@setOnLongClickListener false
-            try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
-            copyTextToClipboard(v.context, current, "textview")
-            true
+            try {
+                val current = (v as? TextView)?.text?.toString() ?: return@setOnLongClickListener false
+                if (current.isBlank()) return@setOnLongClickListener false
+                try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
+                copyTextToClipboard(v.context, current, "textview")
+                true
+            } catch (t: Throwable) {
+                Log.w(TAG, "Copy long-click failed: ${t.javaClass.simpleName}: ${t.message}")
+                false
+            }
         }
     }
 
     @JvmStatic
     fun onIgTextLayoutViewSetLayout(view: View?, layout: Layout?) {
-        if (view == null || layout == null || !RomagramPrefs.cachedCopyText) return
-        if (copyListenerAttached.contains(view)) return
-        if (!copyListenerAttached.addIfAbsent(view)) return
-        view.isLongClickable = true
-        view.setOnLongClickListener { v ->
-            val text = try {
-                val m = textLayoutGetMethod ?: findMethodSafe(v.javaClass, "getTextLayout")?.also { textLayoutGetMethod = it }
-                val l = m?.invoke(v) as? Layout
-                l?.text?.toString()
-                    ?: run {
-                        val m2 = textLayoutA11yMethod
-                            ?: findMethodSafe(v.javaClass, "getTextForAccessibility")?.also { textLayoutA11yMethod = it }
-                        (m2?.invoke(v) as? CharSequence)?.toString()
+        try {
+            if (view == null || layout == null || !RomagramPrefs.cachedCopyText) return
+            if (copyListenerAttached.contains(view)) return
+            if (!copyListenerAttached.addIfAbsent(view)) return
+            view.isLongClickable = true
+            view.setOnLongClickListener { v ->
+                try {
+                    val text = try {
+                        val m = textLayoutGetMethod ?: findMethodSafe(v.javaClass, "getTextLayout")?.also { textLayoutGetMethod = it }
+                        val l = m?.invoke(v) as? Layout
+                        l?.text?.toString()
+                            ?: run {
+                                val m2 = textLayoutA11yMethod
+                                    ?: findMethodSafe(v.javaClass, "getTextForAccessibility")?.also { textLayoutA11yMethod = it }
+                                (m2?.invoke(v) as? CharSequence)?.toString()
+                            }
+                    } catch (_: Throwable) {
+                        null
                     }
-            } catch (_: Throwable) {
-                null
+                    if (text.isNullOrBlank()) return@setOnLongClickListener false
+                    try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
+                    copyTextToClipboard(v.context, text, "textlayout")
+                    true
+                } catch (t: Throwable) {
+                    Log.w(TAG, "TextLayout copy long-click failed: ${t.javaClass.simpleName}: ${t.message}")
+                    false
+                }
             }
-            if (text.isNullOrBlank()) return@setOnLongClickListener false
-            try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
-            copyTextToClipboard(v.context, text, "textlayout")
-            true
+        } catch (t: Throwable) {
+            Log.w(TAG, "onIgTextLayoutViewSetLayout failed: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
@@ -1034,40 +1082,48 @@ object RomagramRuntime {
 
     @JvmStatic
     fun onIgImageViewSetUrl(view: View?, urlParams: Any?) {
-        if (view == null || urlParams == null || !RomagramPrefs.cachedHdAvatar) return
-        val clsName = view.javaClass.name
-        if (!clsName.contains("CircularImageView") && !clsName.contains("CornerPunchedImageView")) return
-        val parentView = view.parent as? View
-        if (!UxFeatureRules.isProfileAvatarView(clsName, safeResEntryName(view), safeResEntryName(parentView))) return
-        val imageUrlObj = try {
-            val f = setUrlParamImageField ?: findFieldSafe(urlParams.javaClass, "A05")?.also {
-                setUrlParamImageField = it
-            }
-            f?.get(urlParams)
-        } catch (_: Throwable) {
-            null
-        } ?: return
-        onProfileAvatarBound(view, imageUrlObj)
+        try {
+            if (view == null || urlParams == null || !RomagramPrefs.cachedHdAvatar) return
+            val clsName = view.javaClass.name
+            if (!clsName.contains("CircularImageView") && !clsName.contains("CornerPunchedImageView")) return
+            val parentView = view.parent as? View
+            if (!UxFeatureRules.isProfileAvatarView(clsName, safeResEntryName(view), safeResEntryName(parentView))) return
+            val imageUrlObj = try {
+                val f = setUrlParamImageField ?: findFieldSafe(urlParams.javaClass, "A05")?.also {
+                    setUrlParamImageField = it
+                }
+                f?.get(urlParams)
+            } catch (_: Throwable) {
+                null
+            } ?: return
+            onProfileAvatarBound(view, imageUrlObj)
+        } catch (t: Throwable) {
+            Log.w(TAG, "onIgImageViewSetUrl failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
     }
 
     @JvmStatic
     fun onProfileAvatarBound(view: View?, imageUrlObj: Any?) {
-        if (view == null || !RomagramPrefs.cachedHdAvatar) return
-        val url = extractImageUrlString(imageUrlObj) ?: return
-        if (!url.startsWith("http")) return
-        avatarThumbByView[view] = url
-        attachAvatarLongClick(view, view)
-        if (view.javaClass.name.contains("ReelAvatarWithBadgeView")) {
-            val child = try {
-                val f = avatarChildField ?: findFieldSafe(view.javaClass, "A01")?.also { avatarChildField = it }
-                f?.get(view) as? View
-            } catch (_: Throwable) {
-                null
+        try {
+            if (view == null || !RomagramPrefs.cachedHdAvatar) return
+            val url = extractImageUrlString(imageUrlObj) ?: return
+            if (!url.startsWith("http")) return
+            avatarThumbByView[view] = url
+            attachAvatarLongClick(view, view)
+            if (view.javaClass.name.contains("ReelAvatarWithBadgeView")) {
+                val child = try {
+                    val f = avatarChildField ?: findFieldSafe(view.javaClass, "A01")?.also { avatarChildField = it }
+                    f?.get(view) as? View
+                } catch (_: Throwable) {
+                    null
+                }
+                if (child != null) {
+                    avatarThumbByView[child] = url
+                    attachAvatarLongClick(child, view)
+                }
             }
-            if (child != null) {
-                avatarThumbByView[child] = url
-                attachAvatarLongClick(child, view)
-            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "onProfileAvatarBound failed: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
@@ -1076,11 +1132,16 @@ object RomagramRuntime {
         if (!avatarListenerAttached.addIfAbsent(target)) return
         target.isLongClickable = true
         target.setOnLongClickListener { v ->
-            val act = (v.context as? Activity) ?: currentActivity?.get() ?: return@setOnLongClickListener false
-            val thumb = avatarThumbByView[v] ?: avatarThumbByView[fallbackOwner] ?: return@setOnLongClickListener false
-            try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
-            openHdAvatarViewer(act, thumb)
-            true
+            try {
+                val act = (v.context as? Activity) ?: currentActivity?.get() ?: return@setOnLongClickListener false
+                val thumb = avatarThumbByView[v] ?: avatarThumbByView[fallbackOwner] ?: return@setOnLongClickListener false
+                try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
+                openHdAvatarViewer(act, thumb)
+                true
+            } catch (t: Throwable) {
+                Log.w(TAG, "Avatar long-click failed: ${t.javaClass.simpleName}: ${t.message}")
+                false
+            }
         }
     }
 
@@ -1107,68 +1168,72 @@ object RomagramRuntime {
 
     private fun openHdAvatarViewer(activity: Activity, thumbUrl: String) {
         if (activity.isFinishing || activity.isDestroyed) return
-        val visibleUser = findVisibleUsernameOnScreen(activity)
-        val hdUrl = avatarDirectory.lookupByThumbPath(urlPathKey(thumbUrl))
-            ?: avatarDirectory.lookupByUsername(visibleUser)
-            ?: thumbUrl
-        hdAvatarOpenedCount.incrementAndGet()
-        Log.i(TAG, "HD avatar viewer opened (user=${visibleUser ?: "unknown"}, hd=${hdUrl != thumbUrl})")
+        try {
+            val visibleUser = findVisibleUsernameOnScreen(activity)
+            val hdUrl = avatarDirectory.lookupByThumbPath(urlPathKey(thumbUrl))
+                ?: avatarDirectory.lookupByUsername(visibleUser)
+                ?: thumbUrl
+            hdAvatarOpenedCount.incrementAndGet()
+            Log.i(TAG, "HD avatar viewer opened (user=${visibleUser ?: "unknown"}, hd=${hdUrl != thumbUrl})")
 
-        val ru = isRussianLocale(activity)
-        val imgView = ImageView(activity).apply {
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(0xFF000000.toInt())
-            val size = dpFor(activity, 320)
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, size)
-        }
-        val dialog = AlertDialog.Builder(activity)
-            .setTitle(if (visibleUser != null) "@$visibleUser" else if (ru) "Фото профиля (HD)" else "Profile Photo (HD)")
-            .setView(imgView)
-            .setPositiveButton(if (ru) "Скачать" else "Download") { _, _ ->
-                val base = (visibleUser ?: "avatar").replace(FILENAME_UNSAFE_REGEX, "_").ifEmpty { "avatar" }
-                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                val fileName = "${base}_avatar_${stamp}.jpg"
-                val appCtx = activity.applicationContext
-                downloadExecutor.execute {
-                    val ok = downloadToDownloads(appCtx, hdUrl, fileName, false)
-                    mainHandler.post {
-                        val msg = if (ok) {
-                            if (ru) "Аватарка сохранена в Downloads/Romagram" else "Avatar saved to Downloads/Romagram"
-                        } else {
-                            if (ru) "Не удалось скачать аватарку" else "Failed to download avatar"
-                        }
-                        Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
-                    }
-                }
+            val ru = isRussianLocale(activity)
+            val imgView = ImageView(activity).apply {
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(0xFF000000.toInt())
+                val size = dpFor(activity, 320)
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, size)
             }
-            .setNegativeButton(if (ru) "Закрыть" else "Close", null)
-            .create()
-        dialog.show()
-
-        downloadExecutor.execute {
-            var conn: HttpURLConnection? = null
-            try {
-                conn = (URL(hdUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 15000
-                    instanceFollowRedirects = true
-                }
-                conn.connect()
-                if (conn.responseCode in 200..299) {
-                    val bytes = conn.inputStream.use { it.readBytes() }
-                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    if (bmp != null) {
+            val dialog = AlertDialog.Builder(activity)
+                .setTitle(if (visibleUser != null) "@$visibleUser" else if (ru) "Фото профиля (HD)" else "Profile Photo (HD)")
+                .setView(imgView)
+                .setPositiveButton(if (ru) "Скачать" else "Download") { _, _ ->
+                    val base = (visibleUser ?: "avatar").replace(FILENAME_UNSAFE_REGEX, "_").ifEmpty { "avatar" }
+                    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                    val fileName = "${base}_avatar_${stamp}.jpg"
+                    val appCtx = activity.applicationContext
+                    downloadExecutor.execute {
+                        val ok = downloadToDownloads(appCtx, hdUrl, fileName, false)
                         mainHandler.post {
-                            if (dialog.isShowing) imgView.setImageBitmap(bmp)
+                            val msg = if (ok) {
+                                if (ru) "Аватарка сохранена в Downloads/Romagram" else "Avatar saved to Downloads/Romagram"
+                            } else {
+                                if (ru) "Не удалось скачать аватарку" else "Failed to download avatar"
+                            }
+                            Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
-            } catch (t: Throwable) {
-                Log.w(TAG, "HD avatar load failed: ${t.javaClass.simpleName}: ${t.message}")
-            } finally {
-                try { conn?.disconnect() } catch (_: Throwable) {}
+                .setNegativeButton(if (ru) "Закрыть" else "Close", null)
+                .create()
+            dialog.show()
+
+            downloadExecutor.execute {
+                var conn: HttpURLConnection? = null
+                try {
+                    conn = (URL(hdUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 10000
+                        readTimeout = 15000
+                        instanceFollowRedirects = true
+                    }
+                    conn.connect()
+                    if (conn.responseCode in 200..299) {
+                        val bytes = conn.inputStream.use { it.readBytes() }
+                        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (bmp != null) {
+                            mainHandler.post {
+                                if (dialog.isShowing) imgView.setImageBitmap(bmp)
+                            }
+                        }
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "HD avatar load failed: ${t.javaClass.simpleName}: ${t.message}")
+                } finally {
+                    try { conn?.disconnect() } catch (_: Throwable) {}
+                }
             }
+        } catch (t: Throwable) {
+            Log.w(TAG, "openHdAvatarViewer failed: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
@@ -1215,13 +1280,18 @@ object RomagramRuntime {
 
     @JvmStatic
     fun formatExactTimestamp(timestampSec: Double, nowSec: Double): String? {
-        if (!RomagramPrefs.cachedExactTimestamps) return null
-        val ctx = appContextRef
-        val locs = ctx?.resources?.configuration?.locales
-        val locale = if (locs != null && !locs.isEmpty) locs.get(0) else Locale.getDefault()
-        val formatted = UxFeatureRules.formatExactTimestamp(timestampSec, nowSec, locale) ?: return null
-        exactTimestampsFormattedCount.incrementAndGet()
-        return formatted
+        return try {
+            if (!RomagramPrefs.cachedExactTimestamps) return null
+            val ctx = appContextRef
+            val locs = ctx?.resources?.configuration?.locales
+            val locale = if (locs != null && !locs.isEmpty) locs.get(0) else Locale.getDefault()
+            val formatted = UxFeatureRules.formatExactTimestamp(timestampSec, nowSec, locale) ?: return null
+            exactTimestampsFormattedCount.incrementAndGet()
+            formatted
+        } catch (t: Throwable) {
+            Log.w(TAG, "formatExactTimestamp failed: ${t.javaClass.simpleName}: ${t.message}")
+            null
+        }
     }
 
     private fun loadAntiDeleteStoreLocked(ctx: Context) {
@@ -1376,37 +1446,48 @@ object RomagramRuntime {
             ensureVisualFields(visualItem, controller)
             val photoUrl = extractImageUrlString(visualItemPhotoField?.get(visualItem))
             val r5 = visualItemR5Field?.get(visualItem)
-            val videoUrl = (visualItemVideoUrlField?.get(r5) as? String)?.takeIf { it.startsWith("http") }
+            val videoUrl = if (r5 != null) {
+                (visualItemVideoUrlField?.get(r5) as? String)?.takeIf { it.startsWith("http") }
+            } else {
+                null
+            }
             if (photoUrl.isNullOrEmpty() && videoUrl.isNullOrEmpty()) return
             visualMediaByController[controller] = photoUrl to videoUrl
             val root = (visualCtrlContentField?.get(controller) as? View)
                 ?: (visualCtrlRootField?.get(controller) as? View)
                 ?: return
             if (visualViewerListenerAttached.addIfAbsent(root)) {
+                val controllerRef = WeakReference(controller)
                 root.isLongClickable = true
                 root.setOnLongClickListener { v ->
-                    val pair = visualMediaByController[controller] ?: return@setOnLongClickListener false
-                    val act = (visualCtrlActivityField?.get(controller) as? Activity)
-                        ?: (v.context as? Activity)
-                        ?: currentActivity?.get()
-                        ?: return@setOnLongClickListener false
-                    val entry = MediaEntry(
-                        key = "visual_${System.currentTimeMillis()}",
-                        username = "direct_visual",
-                        aliases = emptySet(),
-                        fullName = "",
-                        caption = "",
-                        mediaType = if (pair.second != null) 2 else 1,
-                        imageUrl = pair.first,
-                        videoUrl = pair.second,
-                        slides = listOf(MediaSlide(pair.first, pair.second)),
-                        matchPaths = emptySet(),
-                        order = 0L,
-                        addedAt = System.currentTimeMillis()
-                    )
-                    try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
-                    startMediaDownload(act, entry, entry.slides)
-                    true
+                    try {
+                        val ctrl = controllerRef.get() ?: return@setOnLongClickListener false
+                        val pair = visualMediaByController[ctrl] ?: return@setOnLongClickListener false
+                        val act = (visualCtrlActivityField?.get(ctrl) as? Activity)
+                            ?: (v.context as? Activity)
+                            ?: currentActivity?.get()
+                            ?: return@setOnLongClickListener false
+                        val entry = MediaEntry(
+                            key = "visual_${System.currentTimeMillis()}",
+                            username = "direct_visual",
+                            aliases = emptySet(),
+                            fullName = "",
+                            caption = "",
+                            mediaType = if (pair.second != null) 2 else 1,
+                            imageUrl = pair.first,
+                            videoUrl = pair.second,
+                            slides = listOf(MediaSlide(pair.first, pair.second)),
+                            matchPaths = emptySet(),
+                            order = 0L,
+                            addedAt = System.currentTimeMillis()
+                        )
+                        try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
+                        startMediaDownload(act, entry, entry.slides)
+                        true
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "Direct visual long-click failed: ${t.javaClass.simpleName}: ${t.message}")
+                        false
+                    }
                 }
             }
             // Also index into mediaCache for the standard download button flow.
@@ -1840,6 +1921,22 @@ object RomagramRuntime {
         return false
     }
 
+    @JvmStatic
+    fun shouldBlockJobSchedule(serviceClass: Class<*>?): Boolean {
+        return try {
+            if (!RomagramPrefs.cachedBackgroundSaver || serviceClass == null) return false
+            if (BackgroundSaver.shouldBlockJobSchedule(serviceClass.name, backgroundSaver = true)) {
+                jobsBlockedCount.incrementAndGet()
+                true
+            } else {
+                false
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "shouldBlockJobSchedule failed: ${t.javaClass.simpleName}: ${t.message}")
+            false
+        }
+    }
+
     // --- Hide Meta AI & confirmation prompts -----------------------------
 
     private fun isRussianLocale(ctx: Context?): Boolean {
@@ -1912,27 +2009,37 @@ object RomagramRuntime {
 
     @JvmStatic
     fun filterSearchHint(box: View, hint: String?): String? {
-        if (!RomagramPrefs.cachedHideMetaAi || hint == null) return hint
-        if (!isMetaAiText(hint)) return hint
-        metaAiHiddenCount.incrementAndGet()
-        return localizedSearchHint(box.context)
+        return try {
+            if (!RomagramPrefs.cachedHideMetaAi || hint == null) return hint
+            if (!isMetaAiText(hint)) return hint
+            metaAiHiddenCount.incrementAndGet()
+            localizedSearchHint(box.context)
+        } catch (t: Throwable) {
+            Log.w(TAG, "filterSearchHint failed: ${t.javaClass.simpleName}: ${t.message}")
+            hint
+        }
     }
 
     @JvmStatic
     fun filterSearchHints(box: View, hints: List<*>?): List<*>? {
-        if (!RomagramPrefs.cachedHideMetaAi || hints == null || hints.isEmpty()) return hints
-        var changed = false
-        val filtered = ArrayList<Any?>(hints.size)
-        for (item in hints) {
-            if (isMetaAiText(item?.toString())) {
-                changed = true
-            } else {
-                filtered.add(item)
+        return try {
+            if (!RomagramPrefs.cachedHideMetaAi || hints == null || hints.isEmpty()) return hints
+            var changed = false
+            val filtered = ArrayList<Any?>(hints.size)
+            for (item in hints) {
+                if (isMetaAiText(item?.toString())) {
+                    changed = true
+                } else {
+                    filtered.add(item)
+                }
             }
+            if (!changed) return hints
+            metaAiHiddenCount.incrementAndGet()
+            if (filtered.isEmpty()) listOf(localizedSearchHint(box.context)) else filtered
+        } catch (t: Throwable) {
+            Log.w(TAG, "filterSearchHints failed: ${t.javaClass.simpleName}: ${t.message}")
+            hints
         }
-        if (!changed) return hints
-        metaAiHiddenCount.incrementAndGet()
-        return if (filtered.isEmpty()) listOf(localizedSearchHint(box.context)) else filtered
     }
 
     @JvmStatic
@@ -2062,22 +2169,27 @@ object RomagramRuntime {
 
     @JvmStatic
     fun onDirectCallStart(caller: Any, arg1: Any?, arg2: Any?, arg3: Any?, isVideo: Boolean): Boolean {
-        if (!RomagramPrefs.cachedConfirmDirectCall) return false
-        val fragField = directCallFragField ?: findFieldSafe(caller.javaClass, "A03")?.also { directCallFragField = it }
-        val activity = resolveActivityFromFragmentField(caller, fragField) ?: return false
-        val orig = directCallOrigMethod ?: caller.javaClass.declaredMethods.firstOrNull {
-            it.name == "A02\$romagram" && it.parameterTypes.size == 4
-        }?.apply { isAccessible = true }?.also { directCallOrigMethod = it } ?: return false
-        val ru = isRussianLocale(activity)
-        val title = if (isVideo) {
-            if (ru) "Начать видеозвонок?" else "Start video call?"
-        } else {
-            if (ru) "Начать аудиозвонок?" else "Start audio call?"
-        }
-        val pos = if (ru) "Позвонить" else "Call"
-        val neg = if (ru) "Отмена" else "Cancel"
-        return showConfirmDialog(activity, title, pos, neg) {
-            orig.invoke(caller, arg1, arg2, arg3, isVideo)
+        return try {
+            if (!RomagramPrefs.cachedConfirmDirectCall) return false
+            val fragField = directCallFragField ?: findFieldSafe(caller.javaClass, "A03")?.also { directCallFragField = it }
+            val activity = resolveActivityFromFragmentField(caller, fragField) ?: return false
+            val orig = directCallOrigMethod ?: caller.javaClass.declaredMethods.firstOrNull {
+                it.name == "A02\$romagram" && it.parameterTypes.size == 4
+            }?.apply { isAccessible = true }?.also { directCallOrigMethod = it } ?: return false
+            val ru = isRussianLocale(activity)
+            val title = if (isVideo) {
+                if (ru) "Начать видеозвонок?" else "Start video call?"
+            } else {
+                if (ru) "Начать аудиозвонок?" else "Start audio call?"
+            }
+            val pos = if (ru) "Позвонить" else "Call"
+            val neg = if (ru) "Отмена" else "Cancel"
+            showConfirmDialog(activity, title, pos, neg) {
+                orig.invoke(caller, arg1, arg2, arg3, isVideo)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "onDirectCallStart failed: ${t.javaClass.simpleName}: ${t.message}")
+            false
         }
     }
 
@@ -2124,25 +2236,30 @@ object RomagramRuntime {
         state: Any?,
         pos: Int
     ): Boolean {
-        if (!RomagramPrefs.cachedConfirmLike) return false
-        val sessionField = feedDoubleTapSessionField
-            ?: findFieldSafe(caller.javaClass, "A02")?.also { feedDoubleTapSessionField = it }
-        val userSession = try { sessionField?.get(caller) } catch (_: Throwable) { null }
-        if (isMediaAlreadyLiked(userSession, media)) return false
-        val fragField = feedDoubleTapFragField
-            ?: findFieldSafe(caller.javaClass, "A00")?.also { feedDoubleTapFragField = it }
-        val activity = resolveActivityFromFragmentField(caller, fragField) ?: return false
-        val orig = feedDoubleTapOrigMethod ?: caller.javaClass.declaredMethods.firstOrNull {
-            it.name == "A08\$romagram" && it.parameterTypes.size == 5
-        }?.apply { isAccessible = true }?.also { feedDoubleTapOrigMethod = it } ?: return false
-        val ru = isRussianLocale(activity)
-        return showConfirmDialog(
-            activity,
-            if (ru) "Поставить лайк?" else "Like this post?",
-            if (ru) "Лайк" else "Like",
-            if (ru) "Отмена" else "Cancel"
-        ) {
-            orig.invoke(caller, view, media, c0LOd, state, pos)
+        return try {
+            if (!RomagramPrefs.cachedConfirmLike) return false
+            val sessionField = feedDoubleTapSessionField
+                ?: findFieldSafe(caller.javaClass, "A02")?.also { feedDoubleTapSessionField = it }
+            val userSession = try { sessionField?.get(caller) } catch (_: Throwable) { null }
+            if (isMediaAlreadyLiked(userSession, media)) return false
+            val fragField = feedDoubleTapFragField
+                ?: findFieldSafe(caller.javaClass, "A00")?.also { feedDoubleTapFragField = it }
+            val activity = resolveActivityFromFragmentField(caller, fragField) ?: return false
+            val orig = feedDoubleTapOrigMethod ?: caller.javaClass.declaredMethods.firstOrNull {
+                it.name == "A08\$romagram" && it.parameterTypes.size == 5
+            }?.apply { isAccessible = true }?.also { feedDoubleTapOrigMethod = it } ?: return false
+            val ru = isRussianLocale(activity)
+            showConfirmDialog(
+                activity,
+                if (ru) "Поставить лайк?" else "Like this post?",
+                if (ru) "Лайк" else "Like",
+                if (ru) "Отмена" else "Cancel"
+            ) {
+                orig.invoke(caller, view, media, c0LOd, state, pos)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "onFeedDoubleTapLike failed: ${t.javaClass.simpleName}: ${t.message}")
+            false
         }
     }
 
@@ -2155,25 +2272,30 @@ object RomagramRuntime {
         fn: Any?,
         pos: Int
     ): Boolean {
-        if (!RomagramPrefs.cachedConfirmLike) return false
-        val sessionField = feedUfiSessionField
-            ?: findFieldSafe(caller.javaClass, "A01")?.also { feedUfiSessionField = it }
-        val userSession = try { sessionField?.get(caller) } catch (_: Throwable) { null }
-        if (isMediaAlreadyLiked(userSession, media)) return false
-        val fragField = feedUfiFragField
-            ?: findFieldSafe(caller.javaClass, "A00")?.also { feedUfiFragField = it }
-        val activity = resolveActivityFromFragmentField(caller, fragField) ?: return false
-        val orig = feedUfiOrigMethod ?: caller.javaClass.declaredMethods.firstOrNull {
-            it.name == "Ffz\$romagram" && it.parameterTypes.size == 5
-        }?.apply { isAccessible = true }?.also { feedUfiOrigMethod = it } ?: return false
-        val ru = isRussianLocale(activity)
-        return showConfirmDialog(
-            activity,
-            if (ru) "Поставить лайк?" else "Like this post?",
-            if (ru) "Лайк" else "Like",
-            if (ru) "Отмена" else "Cancel"
-        ) {
-            orig.invoke(caller, media, state, str, fn, pos)
+        return try {
+            if (!RomagramPrefs.cachedConfirmLike) return false
+            val sessionField = feedUfiSessionField
+                ?: findFieldSafe(caller.javaClass, "A01")?.also { feedUfiSessionField = it }
+            val userSession = try { sessionField?.get(caller) } catch (_: Throwable) { null }
+            if (isMediaAlreadyLiked(userSession, media)) return false
+            val fragField = feedUfiFragField
+                ?: findFieldSafe(caller.javaClass, "A00")?.also { feedUfiFragField = it }
+            val activity = resolveActivityFromFragmentField(caller, fragField) ?: return false
+            val orig = feedUfiOrigMethod ?: caller.javaClass.declaredMethods.firstOrNull {
+                it.name == "Ffz\$romagram" && it.parameterTypes.size == 5
+            }?.apply { isAccessible = true }?.also { feedUfiOrigMethod = it } ?: return false
+            val ru = isRussianLocale(activity)
+            showConfirmDialog(
+                activity,
+                if (ru) "Поставить лайк?" else "Like this post?",
+                if (ru) "Лайк" else "Like",
+                if (ru) "Отмена" else "Cancel"
+            ) {
+                orig.invoke(caller, media, state, str, fn, pos)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "onFeedUfiLike failed: ${t.javaClass.simpleName}: ${t.message}")
+            false
         }
     }
 
@@ -2245,92 +2367,132 @@ object RomagramRuntime {
 
     @JvmStatic
     fun onTigonChunk(owner: Any, fl: Any?, uri: URI?, bb: ByteBuffer?): Boolean {
-        if (adDispatchOwner.get() === owner) return false
-        if (passthroughRing.contains(owner)) return false
-        val now = SystemClock.elapsedRealtime()
-        var state: ResponseBuffer?
-        synchronized(responseLock) {
-            if (now - lastStaleCleanupAt >= 5_000L) {
-                cleanupStaleResponseBuffersLocked(now)
-                lastStaleCleanupAt = now
-            }
-            if (responsePassthroughOwners.containsKey(owner)) {
-                passthroughRing.add(owner)
-                return false
-            }
-            state = responseBuffers[owner]
-        }
-
-        if (bb == null || fl == null) return false
-        val remaining = bb.remaining()
-        if (remaining <= 0) return false
-
-        if (state == null) {
-            val info = EndpointClassifier.classifyPath(uri?.rawPath)
-            if (!info.isInteresting) {
-                markPassthrough(owner, now)
-                passthroughSkippedCount.incrementAndGet()
-                return false
-            }
-            val stripAds = info.adKind != null && RomagramPrefs.isRemoveAdsEnabled()
-            val cleanFeed = info.adKind == "timeline" && RomagramPrefs.isCleanFeedEnabled()
-            val quality = RomagramPrefs.feedQuality()
-            val rewriteRequested = stripAds || cleanFeed || (info.indexable && quality != FeedQuality.AUTO)
-            if (!rewriteRequested && !info.indexable) {
-                markPassthrough(owner, now)
-                passthroughSkippedCount.incrementAndGet()
-                return false
-            }
-            if (!rewriteRequested && info.indexable && !claimedIndexRequests.addIfAbsent(fl)) {
-                markPassthrough(owner, now)
-                passthroughSkippedCount.incrementAndGet()
-                return false
-            }
+        var reservedBytes = 0L
+        return try {
+            if (adDispatchOwner.get() === owner) return false
+            if (passthroughRing.contains(owner)) return false
+            val now = SystemClock.elapsedRealtime()
+            var state: ResponseBuffer?
             synchronized(responseLock) {
-                if (responsePassthroughOwners.containsKey(owner)) return false
+                if (now - lastStaleCleanupAt >= 5_000L) {
+                    cleanupStaleResponseBuffersLocked(now)
+                    lastStaleCleanupAt = now
+                }
+                if (responsePassthroughOwners.containsKey(owner)) {
+                    passthroughRing.add(owner)
+                    return false
+                }
                 state = responseBuffers[owner]
-                if (state == null) {
-                    if (responseBuffers.size >= MAX_RESPONSE_BUFFERS ||
-                        responseBufferBytes + remaining > MAX_RESPONSE_TOTAL_BYTES
-                    ) {
-                        markPassthroughLocked(owner, now)
-                        return false
+            }
+
+            if (bb == null || fl == null) return false
+            val remaining = bb.remaining()
+            if (remaining <= 0) return false
+
+            if (state == null) {
+                val info = EndpointClassifier.classifyPath(uri?.rawPath)
+                if (!info.isInteresting) {
+                    markPassthrough(owner, now)
+                    passthroughSkippedCount.incrementAndGet()
+                    return false
+                }
+                val stripAds = info.adKind != null && RomagramPrefs.isRemoveAdsEnabled()
+                val cleanFeed = info.adKind == "timeline" && RomagramPrefs.isCleanFeedEnabled()
+                val quality = RomagramPrefs.feedQuality()
+                val rewriteRequested = stripAds || cleanFeed || (info.indexable && quality != FeedQuality.AUTO)
+                if (!rewriteRequested && !info.indexable) {
+                    markPassthrough(owner, now)
+                    passthroughSkippedCount.incrementAndGet()
+                    return false
+                }
+                if (!rewriteRequested && info.indexable && !claimedIndexRequests.addIfAbsent(fl)) {
+                    markPassthrough(owner, now)
+                    passthroughSkippedCount.incrementAndGet()
+                    return false
+                }
+                // Resolve dispatch method outside responseLock before suppressing the first chunk.
+                val effectiveSuppress = rewriteRequested && ensureDispatchMethod(owner, fl) != null
+                if (!effectiveSuppress && !info.indexable) {
+                    markPassthrough(owner, now)
+                    passthroughSkippedCount.incrementAndGet()
+                    return false
+                }
+                synchronized(responseLock) {
+                    if (responsePassthroughOwners.containsKey(owner)) return false
+                    state = responseBuffers[owner]
+                    if (state == null) {
+                        if (responseBuffers.size >= MAX_RESPONSE_BUFFERS ||
+                            responseBufferBytes + remaining > MAX_RESPONSE_TOTAL_BYTES
+                        ) {
+                            markPassthroughLocked(owner, now)
+                            return false
+                        }
+                        state = ResponseBuffer(
+                            suppress = effectiveSuppress,
+                            stripAds = stripAds,
+                            cleanFeed = cleanFeed,
+                            indexable = info.indexable,
+                            rewriteKind = info.adKind,
+                            quality = quality,
+                            createdAt = now
+                        )
+                        responseBuffers[owner] = state
                     }
-                    state = ResponseBuffer(
-                        suppress = rewriteRequested,
-                        stripAds = stripAds,
-                        cleanFeed = cleanFeed,
-                        indexable = info.indexable,
-                        rewriteKind = info.adKind,
-                        quality = quality,
-                        createdAt = now
-                    )
-                    responseBuffers[owner] = state
                 }
             }
-        }
 
-        val buf = state ?: return false
-        if (buf.passthrough) return false
-        val overBody = buf.accounted + remaining > MAX_BUFFERED_BODY
-        val overTotal = synchronized(responseLock) {
-            if (overBody || responseBufferBytes + remaining > MAX_RESPONSE_TOTAL_BYTES) {
-                true
-            } else {
-                responseBufferBytes += remaining
-                false
+            val buf = state ?: return false
+            if (buf.passthrough) return false
+            val overBody = buf.accounted + remaining > MAX_BUFFERED_BODY
+            val overTotal = synchronized(responseLock) {
+                if (overBody || responseBufferBytes + remaining > MAX_RESPONSE_TOTAL_BYTES) {
+                    true
+                } else {
+                    responseBufferBytes += remaining
+                    reservedBytes = remaining.toLong()
+                    false
+                }
             }
+            if (overTotal) {
+                flushResponseBuffer(owner, fl, buf)
+                buf.passthrough = true
+                Log.w(TAG, "Response buffer cap reached; flushing and passing through")
+                return false
+            }
+            buf.out.writeFrom(bb, buf.adler)
+            buf.accounted += remaining
+            reservedBytes = 0L
+            buf.lastActivityAt = now
+            buf.suppress
+        } catch (t: Throwable) {
+            Log.w(TAG, "onTigonChunk failed: ${t.javaClass.simpleName}: ${t.message}")
+            val pendingBytes: ByteArray?
+            synchronized(responseLock) {
+                if (reservedBytes > 0L) {
+                    responseBufferBytes = (responseBufferBytes - reservedBytes).coerceAtLeast(0L)
+                    reservedBytes = 0L
+                }
+                val removed = responseBuffers.remove(owner)
+                if (removed != null) {
+                    responseBufferBytes = (responseBufferBytes - removed.accounted).coerceAtLeast(0L)
+                    removed.accounted = 0L
+                    pendingBytes = if (removed.suppress && !removed.passthrough && removed.out.size() > 0) {
+                        removed.out.toByteArray()
+                    } else {
+                        null
+                    }
+                    removed.passthrough = true
+                    removed.out.reset()
+                } else {
+                    pendingBytes = null
+                }
+                markPassthroughLocked(owner, SystemClock.elapsedRealtime())
+            }
+            if (pendingBytes != null && pendingBytes.isNotEmpty()) {
+                dispatchResponseBuffer(owner, fl, pendingBytes, pendingBytes.size)
+            }
+            false
         }
-        if (overTotal) {
-            flushResponseBuffer(owner, fl, buf)
-            buf.passthrough = true
-            Log.w(TAG, "Response buffer cap reached; flushing and passing through")
-            return false
-        }
-        buf.out.writeFrom(bb, buf.adler)
-        buf.accounted += remaining
-        buf.lastActivityAt = now
-        return buf.suppress
     }
 
     @JvmStatic
@@ -2486,7 +2648,8 @@ object RomagramRuntime {
         val it = responseBuffers.entries.iterator()
         while (it.hasNext()) {
             val entry = it.next()
-            if (now - entry.value.lastActivityAt > STALE_RESPONSE_BUFFER_MS) {
+            // Evict only index-only buffers; never drop suppressed response bytes mid-stream.
+            if (!entry.value.suppress && now - entry.value.lastActivityAt > STALE_RESPONSE_BUFFER_MS) {
                 responseBufferBytes = (responseBufferBytes - entry.value.accounted).coerceAtLeast(0L)
                 responsePassthroughOwners[entry.key] = now
                 it.remove()
@@ -2967,92 +3130,96 @@ object RomagramRuntime {
     }
 
     private fun onDownloadButtonClick(activity: Activity) {
-        val decor = activity.window?.decorView ?: return
-        val dm = activity.resources.displayMetrics
-        val screenW = if (decor.width > 0) decor.width else dm.widthPixels
-        val screenH = if (decor.height > 0) decor.height else dm.heightPixels
-        val snapshot = ScreenSnapshot()
         try {
-            collectScreenSnapshot(
-                view = decor,
-                screenW = screenW,
-                screenH = screenH,
-                minImageArea = (screenW.toLong() * screenH.toLong()) / 12L,
-                rect = Rect(),
-                out = snapshot
-            )
-        } catch (t: Throwable) {
-            Log.w(TAG, "Visible screen scan failed: ${t.message}")
-        }
-        snapshot.imageUrls.sortByDescending { it.first }
-        val visiblePaths = HashSet<String>(snapshot.imageUrls.size * 2)
-        for (pair in snapshot.imageUrls) visiblePaths.add(urlPathKey(pair.second))
-
-        val cached = mediaCache.snapshotDescending()
-        if (visiblePaths.isNotEmpty() && cached.isNotEmpty()) {
-            val urlMatches = cached.filter { e -> e.matchPaths.any { visiblePaths.contains(it) } }
-            val orderedMatches = ArrayList<MediaEntry>()
-            for (pair in snapshot.imageUrls) {
-                val key = urlPathKey(pair.second)
-                val hit = urlMatches.firstOrNull { it.matchPaths.contains(key) }
-                if (hit != null && orderedMatches.none { it.key == hit.key }) orderedMatches.add(hit)
-            }
-            if (orderedMatches.size == 1) {
-                Log.i(TAG, "Download tap: URL match ${orderedMatches[0].username}")
-                handleSelectedMedia(activity, orderedMatches[0])
-                return
-            }
-            if (orderedMatches.size > 1) {
-                showMediaChooser(activity, orderedMatches.take(10), "Choose media")
-                return
-            }
-        }
-        val topScreenUrl = snapshot.imageUrls.firstOrNull()?.second
-        if (cached.isEmpty()) {
-            if (!topScreenUrl.isNullOrEmpty() && !snapshot.hasVideoSurface) {
-                val entry = MediaEntry(
-                    key = "screen", username = "screen", aliases = emptySet(), fullName = "", caption = "",
-                    mediaType = 1, imageUrl = topScreenUrl, videoUrl = null,
-                    slides = listOf(MediaSlide(topScreenUrl, null)), matchPaths = emptySet(),
-                    order = 0L, addedAt = System.currentTimeMillis()
+            val decor = activity.window?.decorView ?: return
+            val dm = activity.resources.displayMetrics
+            val screenW = if (decor.width > 0) decor.width else dm.widthPixels
+            val screenH = if (decor.height > 0) decor.height else dm.heightPixels
+            val snapshot = ScreenSnapshot()
+            try {
+                collectScreenSnapshot(
+                    view = decor,
+                    screenW = screenW,
+                    screenH = screenH,
+                    minImageArea = (screenW.toLong() * screenH.toLong()) / 12L,
+                    rect = Rect(),
+                    out = snapshot
                 )
-                startMediaDownload(activity, entry, entry.slides)
-            } else {
-                Toast.makeText(activity, "Romagram: media cache is empty", Toast.LENGTH_SHORT).show()
+            } catch (t: Throwable) {
+                Log.w(TAG, "Visible screen scan failed: ${t.message}")
             }
-            return
-        }
-        val scored = MediaIndexer.scoreCandidates(cached, snapshot.visibleTexts.toList())
-        if (scored.isEmpty()) {
-            if (!topScreenUrl.isNullOrEmpty() && !snapshot.hasVideoSurface) {
-                AlertDialog.Builder(activity)
-                    .setTitle("Media on screen")
-                    .setItems(arrayOf("Download visible image", "Choose from recent (${cached.size})")) { _, which ->
-                        if (which == 0) {
-                            val entry = MediaEntry(
-                                key = "screen", username = "screen", aliases = emptySet(), fullName = "", caption = "",
-                                mediaType = 1, imageUrl = topScreenUrl, videoUrl = null,
-                                slides = listOf(MediaSlide(topScreenUrl, null)), matchPaths = emptySet(),
-                                order = 0L, addedAt = System.currentTimeMillis()
-                            )
-                            startMediaDownload(activity, entry, entry.slides)
-                        } else {
-                            showMediaChooser(activity, cached.take(20), "Choose media (recent)")
+            snapshot.imageUrls.sortByDescending { it.first }
+            val visiblePaths = HashSet<String>(snapshot.imageUrls.size * 2)
+            for (pair in snapshot.imageUrls) visiblePaths.add(urlPathKey(pair.second))
+
+            val cached = mediaCache.snapshotDescending()
+            if (visiblePaths.isNotEmpty() && cached.isNotEmpty()) {
+                val urlMatches = cached.filter { e -> e.matchPaths.any { visiblePaths.contains(it) } }
+                val orderedMatches = ArrayList<MediaEntry>()
+                for (pair in snapshot.imageUrls) {
+                    val key = urlPathKey(pair.second)
+                    val hit = urlMatches.firstOrNull { it.matchPaths.contains(key) }
+                    if (hit != null && orderedMatches.none { it.key == hit.key }) orderedMatches.add(hit)
+                }
+                if (orderedMatches.size == 1) {
+                    Log.i(TAG, "Download tap: URL match ${orderedMatches[0].username}")
+                    handleSelectedMedia(activity, orderedMatches[0])
+                    return
+                }
+                if (orderedMatches.size > 1) {
+                    showMediaChooser(activity, orderedMatches.take(10), "Choose media")
+                    return
+                }
+            }
+            val topScreenUrl = snapshot.imageUrls.firstOrNull()?.second
+            if (cached.isEmpty()) {
+                if (!topScreenUrl.isNullOrEmpty() && !snapshot.hasVideoSurface) {
+                    val entry = MediaEntry(
+                        key = "screen", username = "screen", aliases = emptySet(), fullName = "", caption = "",
+                        mediaType = 1, imageUrl = topScreenUrl, videoUrl = null,
+                        slides = listOf(MediaSlide(topScreenUrl, null)), matchPaths = emptySet(),
+                        order = 0L, addedAt = System.currentTimeMillis()
+                    )
+                    startMediaDownload(activity, entry, entry.slides)
+                } else {
+                    Toast.makeText(activity, "Romagram: media cache is empty", Toast.LENGTH_SHORT).show()
+                }
+                return
+            }
+            val scored = MediaIndexer.scoreCandidates(cached, snapshot.visibleTexts.toList())
+            if (scored.isEmpty()) {
+                if (!topScreenUrl.isNullOrEmpty() && !snapshot.hasVideoSurface) {
+                    AlertDialog.Builder(activity)
+                        .setTitle("Media on screen")
+                        .setItems(arrayOf("Download visible image", "Choose from recent (${cached.size})")) { _, which ->
+                            if (which == 0) {
+                                val entry = MediaEntry(
+                                    key = "screen", username = "screen", aliases = emptySet(), fullName = "", caption = "",
+                                    mediaType = 1, imageUrl = topScreenUrl, videoUrl = null,
+                                    slides = listOf(MediaSlide(topScreenUrl, null)), matchPaths = emptySet(),
+                                    order = 0L, addedAt = System.currentTimeMillis()
+                                )
+                                startMediaDownload(activity, entry, entry.slides)
+                            } else {
+                                showMediaChooser(activity, cached.take(20), "Choose media (recent)")
+                            }
                         }
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
-            } else {
-                showMediaChooser(activity, cached.take(20), "Choose media (recent)")
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                } else {
+                    showMediaChooser(activity, cached.take(20), "Choose media (recent)")
+                }
+                return
             }
-            return
-        }
-        val top = scored[0]
-        val second = scored.getOrNull(1)
-        if (second == null || top.score > second.score) {
-            handleSelectedMedia(activity, top.entry)
-        } else {
-            showMediaChooser(activity, scored.take(15).map { it.entry }, "Choose media")
+            val top = scored[0]
+            val second = scored.getOrNull(1)
+            if (second == null || top.score > second.score) {
+                handleSelectedMedia(activity, top.entry)
+            } else {
+                showMediaChooser(activity, scored.take(15).map { it.entry }, "Choose media")
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "onDownloadButtonClick failed: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
