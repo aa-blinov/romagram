@@ -40,35 +40,60 @@ class LandingPageTests(unittest.TestCase):
             "style.css",
             "site.js",
             "assets/app-icon.png",
+            "assets/app-icon-96.webp",
             "assets/apple-touch-icon.png",
             "assets/favicon.png",
             "assets/logo-wide.png",
             "assets/download-icon.png",
             "assets/app-settings.png",
-            "assets/hero-horizon.webp",
-            "assets/hero-midground.webp",
-            "assets/hero-foreground.webp",
-            "assets/LICENSE-aster.txt",
+            "assets/app-settings.webp",
             "assets/fonts/Onest-Variable.ttf",
+            "assets/fonts/Onest-Variable.woff2",
             "assets/fonts/OFL.txt",
             "assets/og-cover.png",
         ]:
             self.assertTrue((SITE / rel).is_file(), "missing site/%s" % rel)
+        for obsolete in [
+            "assets/hero-horizon.webp",
+            "assets/hero-midground.webp",
+            "assets/hero-foreground.webp",
+            "assets/LICENSE-aster.txt",
+        ]:
+            self.assertFalse((SITE / obsolete).exists(), "obsolete site/%s should be removed" % obsolete)
 
     def test_metadata_and_structured_data(self):
         self.assertIn('<meta charset="utf-8">', HTML)
+        self.assertIn(f'data-version="{VERSION}"', HTML)
         self.assertIn('name="description"', HTML)
         self.assertIn('name="viewport"', HTML)
+        self.assertNotIn("user-scalable=no", HTML.lower())
+        self.assertNotIn("maximum-scale=1", HTML.lower())
         self.assertIn('property="og:title"', HTML)
         self.assertIn('rel="canonical"', HTML)
         self.assertIn('rel="stylesheet" href="style.css"', HTML)
         self.assertIn('src="site.js"', HTML)
-        self.assertIn('rel="preload" href="assets/hero-horizon.webp"', HTML)
+        self.assertIn('rel="preload" href="assets/app-settings.webp"', HTML)
         block = re.search(r'<script type="application/ld\+json">(.*?)</script>', HTML, re.S)
         self.assertIsNotNone(block)
         data = json.loads(block.group(1))
         self.assertEqual(data["name"], "Romagram")
+        self.assertEqual(data["softwareVersion"], VERSION)
         self.assertIn("Android", data["operatingSystem"])
+        self.assertNotIn("459.1.0.56.68", data["description"])
+        desc_meta = re.search(r'<meta name="description" content="([^"]+)"', HTML).group(1)
+        self.assertNotIn("459.1.0.56.68", desc_meta)
+
+    def test_dynamic_version_sync_and_no_ig_version_in_hero(self):
+        self.assertEqual(HTML.count("459.1.0.56.68"), 1)
+        self.assertIn('data-i18n="faq2A">Instagram 459.1.0.56.68', HTML)
+        self.assertIn('data-release-asset="full"', HTML)
+        self.assertIn('data-release-asset="clone"', HTML)
+        self.assertIn('data-release-filename="full"', HTML)
+        self.assertIn('data-release-filename="clone"', HTML)
+        self.assertIn("data-version-label", HTML)
+        self.assertIn("api.github.com/repos/aa-blinov/romagram/releases/latest", JS)
+        self.assertIn("{version}", JS)
+        self.assertNotIn("459.1.0.56.68", re.search(r'heroLede: "([^"]+)"', JS).group(1))
 
     def test_download_buttons_point_to_stable_release_assets(self):
         self.assertIn(FULL_DOWNLOAD_URL, HTML)
@@ -98,6 +123,7 @@ class LandingPageTests(unittest.TestCase):
             "self-signed",
             "unknown developer",
             f"romagram-full-{VERSION}.apk",
+            f"romagram-clone-{VERSION}.apk",
             "patched build",
             "terms of service",
             "permanent ban",
@@ -115,11 +141,12 @@ class LandingPageTests(unittest.TestCase):
         self.assertEqual(attr_keys - en_keys, set())
         self.assertGreaterEqual(len(en_keys), 70)
 
-    def test_russian_copy_is_present(self):
-        for phrase in ["для Instagram", "Скачать приложение", "Дисклеймер", "Частые вопросы", "слежки"]:
+    def test_russian_copy_and_language_switcher(self):
+        for phrase in ["для Instagram", "Скачать Full APK", "Дисклеймер", "Частые вопросы", "слежку"]:
             self.assertIn(phrase, JS)
-        self.assertNotIn("lang-switch", HTML)
-        self.assertNotIn("data-lang-btn", HTML)
+        self.assertIn("lang-switch", HTML)
+        self.assertIn('data-lang-btn="en"', HTML)
+        self.assertIn('data-lang-btn="ru"', HTML)
         self.assertIn("navigator.languages", JS)
 
     def test_russian_copy_addresses_the_reader_informally(self):
@@ -132,75 +159,75 @@ class LandingPageTests(unittest.TestCase):
             re.IGNORECASE,
         )
         self.assertIsNone(formal.search(JS))
-        for phrase in ["Попробуй", "Войди", "открой", "Скачай", "сохраняй"]:
-            self.assertIn(phrase, JS.lower() if phrase[0] == "о" else JS)
+        for phrase in ["Скачай", "Войди", "открой", "удали", "Отключи"]:
+            self.assertIn(phrase, JS)
 
     def test_faq_opens_one_item_at_a_time(self):
         details = re.findall(r"<details\b[^>]*>", HTML)
-        self.assertGreaterEqual(len(details), 4)
+        self.assertGreaterEqual(len(details), 5)
         for tag in details:
             self.assertIn('name="faq"', tag)
         self.assertIn("setUpFaq", JS)
         self.assertIn('querySelectorAll(".faq-list details")', JS)
         self.assertIn("other.open = false", JS)
 
-    def test_aster_editorial_structure_and_romance(self):
-        for phrase in [
-            "With love for my friend Roma",
-            "Who is so far away, yet always so close to my heart",
-            "For Roma",
-            "love-heart",
-            "hero-heart",
-            "backdrop-heart",
-            "closing-heart",
-            "heart-beat",
-            "heart-float",
-            "love-chips",
-            "loveSignature",
-            "love-stamp",
+    def test_meta_prism_structure_and_full_feature_catalog(self):
+        combined = HTML + CSS + JS
+        for removed in ["For Roma", "love-heart", "hero-heart", "With love for my friend Roma", "backdrop-heart", "closing-heart"]:
+            self.assertNotIn(removed, combined)
+        for section in ['id="features"', 'id="all-features"', 'id="downloads"', 'id="install"', 'id="faq"', 'id="disclaimer"']:
+            self.assertIn(section, HTML)
+        self.assertIn("prism-stage", HTML)
+        self.assertIn("spec-grid", HTML)
+        self.assertIn("builds-grid", HTML)
+        for feature in [
+            "Ghost: Stories",
+            "Ghost: Direct",
+            "Ghost: Typing",
+            "Ghost: Live",
+            "Disable Analytics",
+            "Remove Ads",
+            "Clean Feed",
+            "Hide Meta AI",
+            "Carousel Start First",
+            "Confirm Like",
+            "Confirm Direct Call",
+            "Disable Swipe Nav",
+            "External Browser",
+            "Clickable Links",
+            "One-Tap Downloads",
+            "Feed Post Quality",
+            "High Quality Upload",
+            "Background Saver",
+            "Disable FBNS and MQTT",
+            "Native Bytecode Patch",
         ]:
-            self.assertIn(phrase, HTML + CSS + JS)
-        for phrase in [
-            "С любовью для моего друга Ромы",
-            "Который так далеко, но всегда так близко в сердце",
-            "Обнимаю тебя через расстояние",
-            "Твой палец заслуживает отдыха",
-            "Лента поспокойнее",
-            "и немного любви.",
-        ]:
-            self.assertIn(phrase, JS)
-        self.assertNotIn("вы получите", JS.lower())
-        self.assertIn('id="love"', HTML)
-        self.assertIn('id="features"', HTML)
-        self.assertIn('id="install"', HTML)
-        self.assertIn('id="faq"', HTML)
-        self.assertIn('id="disclaimer"', HTML)
-        self.assertIn("hero-scene", HTML)
-        self.assertIn("showcase-shell", HTML)
-        self.assertIn("feature-grid", HTML)
-        self.assertIn("faq-layout", HTML)
-        self.assertGreaterEqual(HTML.count("hero-heart"), 8)
-        self.assertGreaterEqual(HTML.count("closing-heart"), 4)
+            self.assertIn(feature, HTML)
+
+    def test_no_em_dashes_dot_separators_or_emojis(self):
+        for forbidden in ["—", "•", "·", "🙂"]:
+            self.assertNotIn(forbidden, HTML, f"found forbidden character {forbidden!r} in index.html")
+            self.assertNotIn(forbidden, JS, f"found forbidden character {forbidden!r} in site.js")
+        self.assertNotIn("•", CSS)
+        self.assertNotIn("·", CSS)
 
     def test_accessibility_hooks(self):
         self.assertIn('class="skip-link"', HTML)
         self.assertIn('href="#main"', HTML)
         self.assertIn('<main id="main">', HTML)
         self.assertIn(":focus-visible", CSS)
+        self.assertIn("cursor: pointer", CSS)
         self.assertIn("prefers-reduced-motion", CSS)
-        self.assertNotIn('aria-pressed="true"', HTML)
-        self.assertIn("aria-label=", HTML)
         self.assertIn('aria-controls="nav-links"', HTML)
         self.assertIn("data-nav-toggle", HTML)
         self.assertIn('data-i18n-alt="showcaseAlt"', HTML)
         self.assertIn("setUpNav", JS)
-        self.assertEqual(HTML.count('<h1'), 1)
+        self.assertEqual(HTML.count("<h1"), 1)
 
     def test_design_system_css_avoids_banned_hacks(self):
         self.assertNotIn("gradient-text", CSS)
         self.assertNotIn("backdrop-filter", CSS)
-        self.assertNotIn("🙂", HTML + CSS + JS)
-        for token in ["--blue: #0866ff", "--ink: #0b0d10", "@font-face", "Onest", "--coral:", "--display:"]:
+        for token in ["--blue: #0866ff", "--ink: #0b0d10", "@font-face", "Onest"]:
             self.assertIn(token, CSS)
 
     def test_local_links_and_images_resolve(self):
@@ -216,13 +243,9 @@ class LandingPageTests(unittest.TestCase):
         self.assertNotIn("unpkg.com", HTML.lower())
         self.assertNotIn("cdnjs", HTML.lower())
 
-    def test_motion_stays_compositor_friendly(self):
-        for removed in ["setUpMagnetic", "data-magnetic", "--mag-x", "--tilt-x", "--glare-x", "--hero-px"]:
+    def test_motion_stays_minimal_and_clean(self):
+        for removed in ["setUpMagnetic", "data-magnetic", "--mag-x", "--tilt-x", "--glare-x", "--hero-px", "pointermove"]:
             self.assertNotIn(removed, HTML + CSS + JS)
-        self.assertNotIn("pointermove", JS)
-        self.assertIn("animation-timeline: scroll(root block)", CSS)
-        self.assertIn("hasScrollTimeline", JS)
-        self.assertIn("(hover: none), (max-width: 760px)", CSS)
 
 
 if __name__ == "__main__":

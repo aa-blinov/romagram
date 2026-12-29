@@ -303,15 +303,16 @@ spacing:
 
 **Creative North Star: "A love letter written on warm paper, with a sunset horizon inside."**
 
-The landing page is an editorial product story built on the MIT-licensed Aster layout language (`site/assets/LICENSE-aster.txt`). A warm cream-paper canvas, deep forest ink, rose-coral actions and italic display serif headlines make Romagram feel like a gift rather than a utility. The layered sunset landscape scene from Aster frames the hero, while a wine-dark section carries the romantic letter for Roma. The Android settings surface keeps its native Instagram-aligned blue, white and green system documented in the tokens above.
+The landing page is a clean Meta / Instagram Prism Editorial product site built on white (`#ffffff`) and soft cool-gray (`#f6f7f9`) surfaces, near-black ink (`#0b0d10`), Meta blue primary actions (`#0064e0` / `#0866ff`), and a single frosted prism backdrop (`#e8f0ff` to `#f1ebff` to `#fdebf3`) framing the three-phone product showcase. It explains every feature of Romagram directly, avoids em dashes, dot separators, decorative badges, and AI filler, and keeps English and Russian as equal first-class copies. The Android settings surface keeps its native Instagram-aligned blue, white and green system documented in the tokens above.
 
 Key characteristics:
 
-- Warm paper surfaces (`#f6efe2`, `#efe7d8`, `#fffdf8`) forest ink, rose-coral actions and a wine-dark love-letter interlude.
-- Iowan Old Style / Palatino / Georgia editorial serif for display headings with italic coral emphasis; Onest variable sans for UI and body copy.
-- A real settings screenshot sits inside a 3D-tilting phone bezel on a blush Control Room stage with interactive tabs gliding a spotlight frame to each toggle group; feature cards use pastel tinted panels with bespoke animated inline SVG UI vignettes.
-- Choreographed motion: hero masked line reveals, multiplane scroll and pointer parallax, scroll-spy nav indicator, magnetic button sheen, interactive wax-seal pulse burst, SVG vignette cycles and FAQ transitions, all disabled under `prefers-reduced-motion`.
-- English and Russian are equal first-class copies driven by `data-i18n` dictionaries in `site/site.js`; the Russian voice addresses the reader informally as "ты".
+- White (`#ffffff`) and cool-gray (`#f6f7f9`) flat surfaces with hairline `#e2e6ec` borders and `#0b0d10` ink.
+- Self-hosted Onest variable sans for all headings, UI, and body copy.
+- Single deliberate Meta/Instagram prism stage behind three phone frames: Clean Feed UI, the real `site/assets/app-settings.png` screenshot in the center, and Direct Inbox with no Meta AI and a call confirmation modal.
+- Complete structured list of every Romagram toggle and built-in improvement grouped into Privacy and Ghost Mode, Feed and Interface, Safety and Navigation, and Media, Performance, and Builds.
+- Minimal motion (`MOTION 1`): crisp hover, active, focus, FAQ, and mobile showcase tab transitions, with zero parallax, zero endless loops, and full `prefers-reduced-motion` support.
+- English and Russian are equal first-class copies driven by `data-i18n` dictionaries in `site/site.js` with a segmented `EN / RU` switcher and browser-locale auto-detection; Russian copy addresses the reader informally as "ты".
 
 ## Colors
 
@@ -395,18 +396,18 @@ Buttons use 13px corners (11px for small, hairline dividers for the editorial ey
 
 ### Do:
 
-- **Do** keep the warm paper, forest ink and rose-coral hierarchy on the landing page; keep yellow-gold for dark-section emphasis.
-- **Do** keep every visible string in both `en` and `ru` dictionaries in `site/site.js`, with Russian copy addressed informally as "ты".
+- **Do** keep the flat white/cool-gray canvas, `#0b0d10` ink, `#0064e0` primary CTAs, and single prism showcase gradient.
+- **Do** keep the complete list of Romagram advantages honest and up to date with `RomagramPrefs.kt`.
+- **Do** avoid em dashes, dot separators, decorative eyebrow badges, and buzzwords in landing copy.
 - **Do** keep the full-app and clone-build downloads as the only download actions on the landing page, and verify all local links and assets in `tests/test_site.py`.
 - **Do** repeat the server re-encoding caveat for upload quality and keep verification claims factual.
-- **Do** keep the self-signed package, non-affiliation and account-risk disclaimers visible in the hero note, disclaimer card and footer.
+- **Do** keep the self-signed package, non-affiliation and account-risk disclaimers visible in the hero note and disclaimer card.
 - **Do** preserve focus rings, skip link, reduced-motion behavior, single-h1 structure and semantic landmarks.
 
 ### Don't:
 
-- **Don't** use emoji as icons; hearts and arrows are inline SVG.
+- **Don't** use emoji as icons; use crisp inline SVG icons.
 - **Don't** add external runtime dependencies, CDN links, or remote fonts to the landing page.
 - **Don't** use `backdrop-filter`, gradient text or one-sided decorative rails behind cards.
-- **Don't** mention or link a module download on the landing page; only `romagram-full.apk` and `romagram-clone.apk` are offered there.
+- **Don't** mention or link a module download on the landing page; only `romagram-full-<ver>.apk` and `romagram-clone-<ver>.apk` are offered there.
 - **Don't** imply Romagram is affiliated with Meta or Instagram, or that the builds are signed by Meta or Google Play.
-- **Don't** remove the MIT attribution for the Aster landscape assets (`site/assets/LICENSE-aster.txt`).
