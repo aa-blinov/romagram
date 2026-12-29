@@ -770,8 +770,10 @@ class RomagramHook : IXposedHookLoadPackage {
         mainProcess = isMainProcess
         if (isMainProcess) {
             mainProcessClassLoader = lpparam.classLoader
-            RomagramPrefs.setChangeListener { _, enabled ->
-                if (enabled) {
+            RomagramPrefs.setChangeListener { key, enabled ->
+                if (key == RomagramPrefs.KEY_BACKGROUND_SAVER || key == RomagramPrefs.KEY_DISABLE_FBNS_MQTT) {
+                    appContextRef?.let { ctx -> bgExecutor.execute { BackgroundSaver.apply(ctx) } }
+                } else if (enabled) {
                     mainProcessClassLoader?.let { syncFeatureHooks(it) }
                 }
             }
@@ -1648,7 +1650,10 @@ class RomagramHook : IXposedHookLoadPackage {
                     if (mainProcess) {
                         // Preload small brand bitmaps off the UI thread; keep logoWide lazy
                         // and defer DexKit scanning until Diagnostics -> Rescan.
-                        bgExecutor.execute { BrandAssets.preload() }
+                        bgExecutor.execute {
+                            BackgroundSaver.apply(app)
+                            BrandAssets.preload()
+                        }
                     }
                     Log.i(TAG, "InstagramAppShell initialized (mainProcess=$mainProcess, optional hooks=${countActiveOptionalHooks()}/10)")
                 }

@@ -131,6 +131,9 @@ object RomagramRuntime {
     private val allowEssentialLogging = ThreadLocal<Boolean?>()
     private val essentialEventLogged = java.util.Collections.synchronizedSet(HashSet<String>())
     private val memoryTrimCount = AtomicInteger(0)
+    private val bgTrimEscalatedCount = AtomicInteger(0)
+    private val componentReenableBlockedCount = AtomicInteger(0)
+    @Volatile private var bgTrimEscalatedLogged = false
 
     // Response pipeline state
     private val responseBuffers = LinkedHashMap<Any, ResponseBuffer>()
@@ -410,6 +413,10 @@ object RomagramRuntime {
             "prefilter fast-path: ${prefilterFastPathCount.get()}, analytics2 dropped: ${analytics2DroppedCount.get()}, " +
             "falco native dropped: ${falcoNativeDroppedCount.get()}, " +
             "events dropped: ${analyticsEventsDroppedCount.get()}, essential allowed: ${analyticsEssentialAllowedCount.get()}, " +
+            "bg disabled: ${BackgroundSaver.lastStats?.disabledCount ?: 0}/28, " +
+            "jobs cancelled: ${BackgroundSaver.lastStats?.cancelledJobs ?: 0}, " +
+            "bg trims: ${bgTrimEscalatedCount.get()}, " +
+            "reenable blocked: ${componentReenableBlockedCount.get()}, " +
             "trims: ${memoryTrimCount.get()}"
     }
 
@@ -430,6 +437,11 @@ object RomagramRuntime {
             appContextRef = app.applicationContext
             registerMemoryTrimCallback(app)
             if (mainProcess) {
+                RomagramPrefs.setChangeListener { key, _ ->
+                    if (key == RomagramPrefs.KEY_BACKGROUND_SAVER || key == RomagramPrefs.KEY_DISABLE_FBNS_MQTT) {
+                        appContextRef?.let { ctx -> bgExecutor.execute { BackgroundSaver.apply(ctx) } }
+                    }
+                }
                 registerActivityLifecycleCallbacks(app)
             }
         } catch (t: Throwable) {
@@ -443,7 +455,10 @@ object RomagramRuntime {
             RomagramPrefs.init(app)
             if (appContextRef == null) appContextRef = app.applicationContext
             if (mainProcess) {
-                bgExecutor.execute { BrandAssets.preload() }
+                bgExecutor.execute {
+                    BackgroundSaver.apply(app)
+                    BrandAssets.preload()
+                }
             }
             Log.i(TAG, "Native embedded runtime initialized (pkg=${app.packageName}, mainProcess=$mainProcess)")
         } catch (t: Throwable) {
@@ -1110,6 +1125,29 @@ object RomagramRuntime {
             }
             false
         }
+    }
+
+    @Suppress("DEPRECATION")
+    @JvmStatic
+    fun mapTrimMemoryLevel(level: Int): Int {
+        if (RomagramPrefs.cachedBackgroundSaver && level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            bgTrimEscalatedCount.incrementAndGet()
+            if (!bgTrimEscalatedLogged) {
+                bgTrimEscalatedLogged = true
+                Log.i(TAG, "Background memory trim escalated (UI_HIDDEN -> MODERATE)")
+            }
+            return ComponentCallbacks2.TRIM_MEMORY_MODERATE
+        }
+        return level
+    }
+
+    @JvmStatic
+    fun shouldBlockComponentEnable(className: String?): Boolean {
+        if (BackgroundSaver.shouldBlockComponentEnable(className)) {
+            componentReenableBlockedCount.incrementAndGet()
+            return true
+        }
+        return false
     }
 
     @JvmStatic

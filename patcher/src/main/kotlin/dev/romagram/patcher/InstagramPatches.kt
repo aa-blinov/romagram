@@ -1,6 +1,8 @@
 package dev.romagram.patcher
 
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
@@ -14,6 +16,8 @@ import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31i
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 import dev.romagram.patcher.DexPatchPrimitives.PREFS_CLASS
@@ -74,10 +78,16 @@ class InstagramPatches {
         "LX/08e1;",
         "LX/07yx;",
         "Lcom/facebook/falco/sampling/FFSamplingBridgeJava;",
+        "LX/01x5;",
+        "LX/01xZ;",
+        "LX/025z;",
+        "LX/08n2;",
+        "Lcom/facebook/profilo/logger/api/ProfiloClassLoadTracer;",
     )
 
     val expectedSites: Set<String> = setOf(
         "InstagramAppShell.onCreate",
+        "InstagramAppShell.onTrimMemory",
         "ActionBarTitleViewSwitcher.<init>",
         "X.0W5Z.onCreateView",
         "SwipeNavigationContainer.onTouchEvent",
@@ -122,6 +132,13 @@ class InstagramPatches {
         "X.08e1.A02",
         "X.07yx.A00",
         "FFSamplingBridgeJava.doUpload",
+        "X.01x5.A03",
+        "X.01x5.E9X",
+        "X.01x5.GpE",
+        "X.01xZ.A00",
+        "X.025z.A04",
+        "X.08n2.A0L",
+        "ProfiloClassLoadTracer.setInstance",
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -182,6 +199,11 @@ class InstagramPatches {
             "LX/08e1;" -> patchAnalyticsRequestBuilder(cls)
             "LX/07yx;" -> patchSigningInfoWrapper(cls)
             "Lcom/facebook/falco/sampling/FFSamplingBridgeJava;" -> patchFalcoSamplingBridge(cls)
+            "LX/01x5;" -> patchFbnsRegistrar(cls)
+            "LX/01xZ;" -> patchFbnsInitHelper(cls)
+            "LX/025z;" -> patchComponentEnableHelper(cls, "A04", "X.025z.A04")
+            "LX/08n2;" -> patchComponentEnableHelper(cls, "A0L", "X.08n2.A0L")
+            "Lcom/facebook/profilo/logger/api/ProfiloClassLoadTracer;" -> patchProfiloClassLoadTracer(cls)
             else -> cls
         }
     }
@@ -207,7 +229,33 @@ class InstagramPatches {
             b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
         }
         appliedSites += "InstagramAppShell.onCreate"
-        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+
+        val superTrimRef = methodRef("Landroid/app/Application;", "onTrimMemory", listOf("I"), "V")
+        val mapTrimRef = methodRef(RUNTIME_CLASS, "mapTrimMemoryLevel", listOf("I"), "I")
+        val tb = MethodImplementationBuilder(2)
+        // v0 = this, v1 = level
+        tb.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 1, 1, mapTrimRef))
+        tb.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+        tb.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_SUPER_RANGE, 0, 2, superTrimRef))
+        tb.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        val onTrimOverride = ImmutableMethod(
+            cls.type,
+            "onTrimMemory",
+            listOf(ImmutableMethodParameter("I", emptySet(), null)),
+            "V",
+            AccessFlags.PUBLIC.value,
+            emptySet(),
+            emptySet(),
+            tb.methodImplementation
+        )
+        appliedSites += "InstagramAppShell.onTrimMemory"
+
+        return replaceMethods(
+            cls,
+            replaceVirtual = mapOf(methodKey(m) to w),
+            addDirect = listOf(r),
+            addVirtual = listOf(onTrimOverride)
+        )
     }
 
     private fun patchActionBar(cls: ClassDef): ClassDef {
@@ -902,6 +950,90 @@ class InstagramPatches {
             b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
         }
         appliedSites += "FFSamplingBridgeJava.doUpload"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchFbnsRegistrar(cls: ClassDef): ClassDef {
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDisableFbnsMqtt", "Z")
+        val specs = listOf(
+            Triple("A03", emptyList<String>(), "X.01x5.A03"),
+            Triple("E9X", listOf("LX/05dh;", "Ljava/lang/String;", "Z"), "X.01x5.E9X"),
+            Triple("GpE", listOf("LX/0Lif;", "Ljava/lang/Integer;"), "X.01x5.GpE"),
+        )
+        val replace = LinkedHashMap<String, Method>()
+        val add = ArrayList<Method>()
+        for ((name, params, site) in specs) {
+            val m = findVirtual(cls, name, params, "V")
+            val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+                b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+                b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+                b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+                b.addLabel("call_orig")
+                b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+                b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            }
+            replace[methodKey(m)] = w
+            add += r
+            appliedSites += site
+        }
+        return replaceMethods(cls, replaceVirtual = replace, addDirect = add)
+    }
+
+    private fun patchFbnsInitHelper(cls: ClassDef): ClassDef {
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDisableFbnsMqtt", "Z")
+        val m = findVirtual(cls, "A00", listOf("Ljava/lang/String;"), "V")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.01xZ.A00"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchComponentEnableHelper(cls: ClassDef, methodName: String, site: String): ClassDef {
+        val m = findDirect(
+            cls,
+            methodName,
+            listOf("Landroid/content/Context;", "Ljava/lang/String;", "Z"),
+            "V"
+        )
+        val guardRef = methodRef(RUNTIME_CLASS, "shouldBlockComponentEnable", listOf("Ljava/lang/String;"), "Z")
+        // locals: v0 = result; p0=v1 Context, p1=v2 String, p2=v3 Boolean enable.
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, p0 + 2, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, guardRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += site
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchProfiloClassLoadTracer(cls: ClassDef): ClassDef {
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDisableAnalytics", "Z")
+        val m = findDirect(
+            cls,
+            "setInstance",
+            listOf("Lcom/facebook/profilo/logger/api/ProfiloClassLoadTracer;"),
+            "V"
+        )
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "ProfiloClassLoadTracer.setInstance"
         return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
     }
 }

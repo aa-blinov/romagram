@@ -11,24 +11,24 @@ A privacy-first mod for Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8
 
 ## Quick start
 
-Available downloads include the self-signed Romagram module/payload APK ([`romagram-0.3.3.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.3/romagram-0.3.3.apk)), the natively bytecode-patched full build ([`romagram-full-0.3.3.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.3/romagram-full-0.3.3.apk)) and the clone-package build ([`romagram-clone-0.3.3.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.3/romagram-clone-0.3.3.apk)) for Instagram 459.1.0.56.68 arm64-v8a. All release assets include the version number in their filenames. The full build is the ready-to-install option for package `com.instagram.android`; the clone build uses package `com.romagram.clone` and label `Romagram Clone` so it can be installed alongside the original-package build. Starting with 0.3.0, both full and clone builds embed Romagram directly via `:patcher` with no LSPatch, `liblspatch.so` or `assets/lspatch/origin.apk`. Since 0.3.1, the embedded `classes33.dex` payload is R8-shrunk and untouched DEX entries in `assets/dexopt/baseline.prof` are preserved. Starting with 0.3.2, `Disable Analytics` filters per event so Quick Promotion/NDX/NUX/consent state updates reach the server, own-APK signing info reports Meta's original certificate, and `assets/graphics/**` entries are stored compressed (`DEFLATED`). Starting with 0.3.3, `:patcher` remaps patched DEX entries in `assets/dexopt/baseline.prof` (preserving all 32/32 DEX profiles on the full build), short-circuits native Falco uploads (`FFSamplingBridgeJava.doUpload`), eliminates reflection on hot-path stubs (`X.06ot`, `X.04ol`, `X.07yx`), avoids redundant response buffer copies on the zero-parse fast path, and packs `DEFLATED` APK entries with `Deflater.BEST_COMPRESSION`. The module APK is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. To build the full patch yourself, you need your own arm64-v8a Instagram 459.1.0.56.68 APK and Java 21 (the `:patcher` subproject produces native builds; [LSPatch](https://github.com/JingMatrix/LSPatch) remains supported for `romagram-0.3.3.apk`).
+Available downloads include the self-signed Romagram module/payload APK ([`romagram-0.3.4.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.4/romagram-0.3.4.apk)), the natively bytecode-patched full build ([`romagram-full-0.3.4.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.4/romagram-full-0.3.4.apk)) and the clone-package build ([`romagram-clone-0.3.4.apk`](https://github.com/aa-blinov/romagram/releases/download/v0.3.4/romagram-clone-0.3.4.apk)) for Instagram 459.1.0.56.68 arm64-v8a. All release assets include the version number in their filenames. The full build is the ready-to-install option for package `com.instagram.android`; the clone build uses package `com.romagram.clone` and label `Romagram Clone` so it can be installed alongside the original-package build. Starting with 0.3.0, both full and clone builds embed Romagram directly via `:patcher` with no LSPatch, `liblspatch.so` or `assets/lspatch/origin.apk`. Since 0.3.1, the embedded `classes33.dex` payload is R8-shrunk and untouched DEX entries in `assets/dexopt/baseline.prof` are preserved. Starting with 0.3.2, `Disable Analytics` filters per event so Quick Promotion/NDX/NUX/consent state updates reach the server, own-APK signing info reports Meta's original certificate, and `assets/graphics/**` entries are stored compressed (`DEFLATED`). Starting with 0.3.3, `:patcher` remaps patched DEX entries in `assets/dexopt/baseline.prof` (preserving all 32/32 DEX profiles on the full build), short-circuits native Falco uploads (`FFSamplingBridgeJava.doUpload`), eliminates reflection on hot-path stubs (`X.06ot`, `X.04ol`, `X.07yx`), avoids redundant response buffer copies on the zero-parse fast path, and packs `DEFLATED` APK entries with `Deflater.BEST_COMPRESSION`. Starting with 0.3.4, `Background Saver` disables 24 background components by default, prevents Instagram from re-enabling them, escalates `onTrimMemory(UI_HIDDEN -> MODERATE)`, disables `ProfiloClassLoadTracer`, and adds an opt-in `Disable FBNS / MQTT` toggle for GMS/FCM devices (53/53 hooks). The module APK is not a standalone app: it has no launcher activity, cannot be installed or opened on its own, and contains no Instagram code. To build the full patch yourself, you need your own arm64-v8a Instagram 459.1.0.56.68 APK and Java 21 (the `:patcher` subproject produces native builds; [LSPatch](https://github.com/JingMatrix/LSPatch) remains supported for `romagram-0.3.4.apk`).
 
 ```bash
-# 1. Download romagram-full-0.3.3.apk for a ready natively patched build,
+# 1. Download romagram-full-0.3.4.apk for a ready natively patched build,
 #    or patch your own branded Instagram APK with :patcher (no LSPatch)
 ./gradlew :app:assembleNativePayload
 ./gradlew :patcher:run --args="work/instagram-459-romagram.apk app/build/outputs/apk/nativePayload/app-nativePayload.apk out/romagram-full-raw.apk"
 
-# 2. Optional LSPatch fallback using romagram-0.3.3.apk
+# 2. Optional LSPatch fallback using romagram-0.3.4.apk
 java -Xmx4g -jar lspatch.jar instagram-459-merged.apk \
-  -m romagram-0.3.3.apk -l 2 --injectdex -f -o out
+  -m romagram-0.3.4.apk -l 2 --injectdex -f -o out
 
 # 3a. Install the full build, or step 2 output, over an existing patched build
-adb install -r romagram-full-0.3.3.apk
+adb install -r romagram-full-0.3.4.apk
 
 # 3b. First install from stock Instagram: remove stock once, then install
 adb uninstall com.instagram.android
-adb install romagram-full-0.3.3.apk
+adb install romagram-full-0.3.4.apk
 ```
 
 ### Updating and removing old installs

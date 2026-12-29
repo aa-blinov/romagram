@@ -17,6 +17,8 @@ object RomagramPrefs {
     const val KEY_DISABLE_SWIPE = "pref_disable_swipe"
     const val KEY_EXTERNAL_BROWSER = "pref_external_browser"
     const val KEY_LINKIFY_COMMENTS = "pref_linkify_comments"
+    const val KEY_BACKGROUND_SAVER = "pref_background_saver"
+    const val KEY_DISABLE_FBNS_MQTT = "pref_disable_fbns_mqtt"
     const val KEY_FEED_QUALITY = "pref_feed_quality"
 
     const val KEY_CACHE_VERSION = "dexkit_cache_version_v2"
@@ -41,6 +43,8 @@ object RomagramPrefs {
         ToggleSpec(KEY_DISABLE_SWIPE, "Disable Swipe Nav", "Lock horizontal swipe between feed/camera/DM"),
         ToggleSpec(KEY_EXTERNAL_BROWSER, "External Browser", "Open links in system browser instead of IAB"),
         ToggleSpec(KEY_LINKIFY_COMMENTS, "Clickable Links", "Auto-linkify URLs in TextView comments"),
+        ToggleSpec(KEY_BACKGROUND_SAVER, "Background Saver", "Disable background prefetch, ML training, dumps and alarms", true),
+        ToggleSpec(KEY_DISABLE_FBNS_MQTT, "Disable FBNS / MQTT", "Stop :mqtt/:fbns push daemons (use FCM on GMS devices)", false),
     )
 
     @Volatile
@@ -71,6 +75,8 @@ object RomagramPrefs {
     @Volatile private var cachedDisableSwipe = false
     @Volatile private var cachedExternalBrowser = false
     @JvmField @Volatile var cachedLinkifyComments = false
+    @JvmField @Volatile var cachedBackgroundSaver = true
+    @JvmField @Volatile var cachedDisableFbnsMqtt = false
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -110,6 +116,8 @@ object RomagramPrefs {
             KEY_DISABLE_SWIPE -> cachedDisableSwipe = value
             KEY_EXTERNAL_BROWSER -> cachedExternalBrowser = value
             KEY_LINKIFY_COMMENTS -> cachedLinkifyComments = value
+            KEY_BACKGROUND_SAVER -> cachedBackgroundSaver = value
+            KEY_DISABLE_FBNS_MQTT -> cachedDisableFbnsMqtt = value
         }
     }
 
@@ -124,6 +132,8 @@ object RomagramPrefs {
     fun isDisableSwipeEnabled(): Boolean = cachedDisableSwipe
     fun isExternalBrowserEnabled(): Boolean = cachedExternalBrowser
     fun isLinkifyCommentsEnabled(): Boolean = cachedLinkifyComments
+    fun isBackgroundSaverEnabled(): Boolean = cachedBackgroundSaver
+    fun isDisableFbnsMqttEnabled(): Boolean = cachedDisableFbnsMqtt
     fun feedQuality(): FeedQuality = feedQualityEnumCache
 
     fun isEnabled(key: String, default: Boolean = false): Boolean =

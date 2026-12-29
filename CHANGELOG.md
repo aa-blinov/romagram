@@ -2,6 +2,21 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.3.4] — 2026-12-29
+
+### Added — Background Saver, optional FBNS/MQTT disable, re-enable guards and background memory trim
+
+- Added `BackgroundSaver` (`app/src/main/java/dev/romagram/mod/BackgroundSaver.kt`) with unit tests (`BackgroundSaverTest`) managing OS-level component enablement (`PackageManager.setComponentEnabledSetting(..., DONT_KILL_APP)`), pending `JobScheduler` cancellation and `stopService` cleanup for both `com.instagram.android` and `com.romagram.clone` (native and LSPatch modes).
+- Added **`Background Saver`** toggle (default `true`): disables 24 verified background components (feed/reels prefetch, `IgBgFetch`, `BackgroundSync`, `SchedulerNetworkChangeReceiver`, `Papaya` on-device ML training, `DumperUploadService`, background gallery scanner, `CCUJobService`, Lacrima `SCREEN_ON/OFF` receivers, analytics upload alarms, GMS Analytics, `AppZygoteWarmerService`, Ray-Ban/ACDC services and preloads receivers).
+- Added **`Disable FBNS / MQTT`** toggle (opt-in, default `false` so non-GMS devices keep push delivery): disables 4 `:mqtt`/`:fbns` daemon components (`FbnsService`, `InappFbnsService`, `FbnsInitBroadcastReceiver`, `IgPushSdkFbnsReceiverShim`) and eliminates the extra `:fbns` process (~163–171 MB RSS saved when enabled on GMS/FCM devices).
+- Added 8 new native bytecode patches in `classes3.dex` (total **53/53** sites across 43 classes, still 11 patched DEXs / 32/32 `baseline.prof` on full):
+  - `X.025z.A04` and `X.08n2.A0L`: block Instagram from re-enabling components currently disabled by `BackgroundSaver`.
+  - `X.01x5.A03`, `X.01x5.E9X`, `X.01x5.GpE`, `X.01xZ.A00`: early-return when `Disable FBNS / MQTT` is active.
+  - `InstagramAppShell.onTrimMemory`: escalates `TRIM_MEMORY_UI_HIDDEN` to `TRIM_MEMORY_MODERATE` when `Background Saver` is active so backgrounded memory trims proactively.
+  - `ProfiloClassLoadTracer.setInstance`: no-op when `Disable Analytics` is active.
+- Diagnostics now reports `bg disabled`, `jobs cancelled`, `bg trims` and `reenable blocked` counters.
+- Bumped module `versionCode` to 13 and `versionName` to `0.3.4`.
+
 ## [0.3.3] — 2026-12-29
 
 ### Changed — Full baseline profile remapping, Falco short-circuit, zero-reflection stubs and level-9 compression
