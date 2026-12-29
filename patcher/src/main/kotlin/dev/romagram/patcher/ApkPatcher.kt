@@ -26,6 +26,7 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.zip.CRC32
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -54,6 +55,7 @@ object ApkPatcher {
 
         val patcher = InstagramPatches()
         val patchedDexBytes = LinkedHashMap<String, ByteArray>()
+        val dexRemaps = LinkedHashMap<String, BaselineProfileFilter.DexRemap>()
         val hostClasses = HashSet<String>(131072)
 
         val hostZip = ZipFile(hostApk)
@@ -73,6 +75,7 @@ object ApkPatcher {
                 val needsPatch = dex.classes.any { it.type in patcher.targetClasses }
                 if (!needsPatch) continue
 
+                val (oldTypes, oldMethods) = extractDexTables(dex)
                 val pool = DexPool(dex.opcodes)
                 var countInDex = 0
                 for (cls in dex.classes) {
@@ -86,7 +89,25 @@ object ApkPatcher {
                 }
                 val outStore = MemoryDataStore(raw.size + 65536)
                 pool.writeTo(outStore)
-                patchedDexBytes[entry.name] = outStore.data.copyOf(outStore.size)
+                val patchedBytes = outStore.data.copyOf(outStore.size)
+                patchedDexBytes[entry.name] = patchedBytes
+
+                val patchedDex = DexBackedDexFile.fromInputStream(null, BufferedInputStream(patchedBytes.inputStream()))
+                val (newTypes, newMethods) = extractDexTables(patchedDex)
+                val newTypeMap = HashMap<String, Int>(newTypes.size * 2)
+                for (i in newTypes.indices) newTypeMap.putIfAbsent(newTypes[i], i)
+                val newMethodMap = HashMap<String, Int>(newMethods.size * 2)
+                for (i in newMethods.indices) newMethodMap.putIfAbsent(newMethods[i], i)
+                val newCrc = CRC32().apply { update(patchedBytes) }.value.toInt()
+                dexRemaps[entry.name] = BaselineProfileFilter.DexRemap(
+                    oldCrc32 = entry.crc.toInt(),
+                    newCrc32 = newCrc,
+                    oldTypeDescriptors = oldTypes,
+                    oldMethodKeys = oldMethods,
+                    newTypeIndexByDescriptor = newTypeMap,
+                    newMethodIndexByKey = newMethodMap,
+                    newNumMethodIds = newMethods.size
+                )
                 println("  Patched ${entry.name}: $countInDex class(es) (${raw.size / 1024} -> ${outStore.size / 1024} KiB)")
             }
 
@@ -108,16 +129,18 @@ object ApkPatcher {
                 .associate { it.name to it.crc.toInt() }
             val filteredProfile = zf.getEntry(BASELINE_PROF_PATH)?.let { entry ->
                 val rawProf = zf.getInputStream(entry).use { it.readBytes() }
-                BaselineProfileFilter.filterP010(rawProf, patchedDexBytes.keys, untouchedDexCrcs)
+                BaselineProfileFilter.remapAndFilterP010(rawProf, dexRemaps, untouchedDexCrcs)
             }
             if (filteredProfile != null) {
-                println("Filtered $BASELINE_PROF_PATH: kept ${filteredProfile.keptDexCount}/${filteredProfile.totalDexCount} DEX entries (${filteredProfile.bytes.size / 1024} KiB)")
+                val untouched = filteredProfile.keptDexCount - filteredProfile.remappedDexCount
+                println("Updated $BASELINE_PROF_PATH: kept ${filteredProfile.keptDexCount}/${filteredProfile.totalDexCount} DEX entries ($untouched untouched, ${filteredProfile.remappedDexCount} remapped, ${filteredProfile.bytes.size / 1024} KiB)")
             } else {
                 println("Dropped $BASELINE_PROF_PATH (missing or incompatible)")
             }
 
             outputApk.parentFile?.mkdirs()
             ZipOutputStream(FileOutputStream(outputApk)).use { zos ->
+                zos.setLevel(Deflater.BEST_COMPRESSION)
                 val entries = zf.entries()
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
@@ -403,6 +426,25 @@ object ApkPatcher {
         zos.putNextEntry(entry)
         zos.write(data)
         zos.closeEntry()
+    }
+
+    private fun extractDexTables(dex: DexBackedDexFile): Pair<Array<String>, Array<String>> {
+        val types = dex.typeSection
+        val typeDescs = Array(types.size) { i -> types[i] }
+        val methods = dex.methodSection
+        val methodKeys = Array(methods.size) { i ->
+            val m = methods[i]
+            buildString(64) {
+                append(m.definingClass)
+                append("->")
+                append(m.name)
+                append('(')
+                for (p in m.parameterTypes) append(p)
+                append(')')
+                append(m.returnType)
+            }
+        }
+        return typeDescs to methodKeys
     }
 
     private fun dexOrdinal(name: String): Int {

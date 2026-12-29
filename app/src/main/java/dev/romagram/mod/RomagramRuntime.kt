@@ -125,6 +125,8 @@ object RomagramRuntime {
     private val analytics2DroppedCount = AtomicInteger(0)
     private val analyticsEventsDroppedCount = AtomicInteger(0)
     private val analyticsEssentialAllowedCount = AtomicInteger(0)
+    private val falcoNativeDroppedCount = AtomicInteger(0)
+    @Volatile private var falcoNativeLogged = false
     @Volatile private var essentialAnalyticsUntilMs: Long = 0L
     private val allowEssentialLogging = ThreadLocal<Boolean?>()
     private val essentialEventLogged = java.util.Collections.synchronizedSet(HashSet<String>())
@@ -169,9 +171,6 @@ object RomagramRuntime {
     @Volatile private var cUhChecked = false
     @Volatile private var cUhA00: Field? = null
     @Volatile private var cUhA01: Field? = null
-    @Volatile private var vtA05: Field? = null
-    @Volatile private var vtChecked = false
-    @Volatile private var pkgWrapperA02: Field? = null
     @Volatile private var cachedSpoofedSigningInfo: Any? = null
     @Volatile private var spoofedSigningLogged = false
     @Volatile private var batchEmeMethod: Method? = null
@@ -409,6 +408,7 @@ object RomagramRuntime {
             "index queue: ${indexExecutor.queue.size}/4, " +
             "dedup hits: ${dedupHitCount.get()}, passthrough skips: ${passthroughSkippedCount.get()}, " +
             "prefilter fast-path: ${prefilterFastPathCount.get()}, analytics2 dropped: ${analytics2DroppedCount.get()}, " +
+            "falco native dropped: ${falcoNativeDroppedCount.get()}, " +
             "events dropped: ${analyticsEventsDroppedCount.get()}, essential allowed: ${analyticsEssentialAllowedCount.get()}, " +
             "trims: ${memoryTrimCount.get()}"
     }
@@ -879,36 +879,17 @@ object RomagramRuntime {
         return ANALYTICS_SINK_PIGEON
     }
 
-    private fun readAnalyticsEventName(event: Any?): String? {
-        if (event == null) return null
-        if (!vtChecked) {
-            synchronized(reflectionLock) {
-                if (!vtChecked) {
-                    vtA05 = findFieldSafe(event.javaClass, "A05")
-                    vtChecked = true
-                }
-            }
-        }
-        return try {
-            vtA05?.get(event) as? String
-        } catch (_: Throwable) {
-            null
-        }
-    }
-
     @JvmStatic
-    fun shouldAllowAnalyticsEvent(event: Any?): Boolean {
+    fun shouldAllowAnalyticsEventName(name: String?): Boolean {
         if (!RomagramPrefs.cachedDisableAnalytics) return true
-        val name = readAnalyticsEventName(event)
         if (AnalyticsEventFilter.isEssentialStateEvent(name)) return true
         analyticsEventsDroppedCount.incrementAndGet()
         return false
     }
 
     @JvmStatic
-    fun onAnalyticsEventQueued(event: Any?): Boolean {
+    fun onAnalyticsEventNameQueued(name: String?): Boolean {
         if (!RomagramPrefs.cachedDisableAnalytics) return true
-        val name = readAnalyticsEventName(event)
         if (!AnalyticsEventFilter.isEssentialStateEvent(name)) {
             analyticsEventsDroppedCount.incrementAndGet()
             return false
@@ -921,6 +902,18 @@ object RomagramRuntime {
                     Log.i(TAG, "Allowed essential state event: $name")
                 }
             }
+        }
+        return true
+    }
+
+    @JvmStatic
+    fun shouldShortCircuitFalcoUpload(): Boolean {
+        if (!RomagramPrefs.cachedDisableAnalytics) return false
+        if (SystemClock.elapsedRealtime() < essentialAnalyticsUntilMs) return false
+        falcoNativeDroppedCount.incrementAndGet()
+        if (!falcoNativeLogged) {
+            falcoNativeLogged = true
+            Log.i(TAG, "Falco native upload short-circuited")
         }
         return true
     }
@@ -946,12 +939,9 @@ object RomagramRuntime {
     }
 
     @JvmStatic
-    fun onSigningInfoResolved(wrapper: Any?, origResult: Any?): Any? {
-        if (wrapper == null || origResult == null) return origResult
+    fun onSigningInfoResolved(pkgName: String?, origResult: Any?): Any? {
+        if (pkgName == null || origResult == null) return origResult
         return try {
-            val field = pkgWrapperA02 ?: findFieldSafe(wrapper.javaClass, "A02")?.also { pkgWrapperA02 = it }
-                ?: return origResult
-            val pkgName = field.get(wrapper) as? String ?: return origResult
             if (pkgName != TARGET_PKG &&
                 pkgName != "com.romagram.clone" &&
                 (appContextRef == null || pkgName != appContextRef?.packageName)
@@ -1175,25 +1165,6 @@ object RomagramRuntime {
         var lastActivityAt: Long = createdAt
     }
 
-    private fun readRequestTarget(fl: Any?): Any? {
-        if (fl == null) return null
-        ensureFlFields(fl)
-        return try {
-            flA08?.get(fl)
-        } catch (_: Throwable) {
-            null
-        }
-    }
-
-    private fun classifyRequest(fl: Any?): EndpointClassifier.EndpointInfo {
-        val target = readRequestTarget(fl) ?: return EndpointClassifier.EndpointInfo.NONE
-        return when (target) {
-            is URI -> EndpointClassifier.classifyPath(target.rawPath)
-            is URL -> EndpointClassifier.classifyPath(target.path)
-            else -> EndpointClassifier.classifyUrl(target.toString())
-        }
-    }
-
     @JvmStatic
     fun onTigonError(owner: Any) {
         passthroughRing.remove(owner)
@@ -1207,7 +1178,7 @@ object RomagramRuntime {
     }
 
     @JvmStatic
-    fun onTigonChunk(owner: Any, fl: Any?, bb: ByteBuffer?): Boolean {
+    fun onTigonChunk(owner: Any, fl: Any?, uri: URI?, bb: ByteBuffer?): Boolean {
         if (adDispatchOwner.get() === owner) return false
         if (passthroughRing.contains(owner)) return false
         val now = SystemClock.elapsedRealtime()
@@ -1229,7 +1200,7 @@ object RomagramRuntime {
         if (remaining <= 0) return false
 
         if (state == null) {
-            val info = classifyRequest(fl)
+            val info = EndpointClassifier.classifyPath(uri?.rawPath)
             if (!info.isInteresting) {
                 markPassthrough(owner, now)
                 passthroughSkippedCount.incrementAndGet()
@@ -1295,7 +1266,7 @@ object RomagramRuntime {
     }
 
     @JvmStatic
-    fun onTigonComplete(owner: Any, fl: Any?) {
+    fun onTigonComplete(owner: Any, fl: Any?, uri: URI?) {
         if (adDispatchOwner.get() === owner) return
         passthroughRing.remove(owner)
         val state: ResponseBuffer
@@ -1308,7 +1279,7 @@ object RomagramRuntime {
         val originalLen = state.out.size()
         if (originalLen <= 0) return
         val originalBuf = state.out.internalBuffer()
-        val url = readRequestTarget(fl)?.toString() ?: ""
+        val url = uri?.toString() ?: ""
 
         if (!state.suppress) {
             if (state.indexable) {
@@ -1365,8 +1336,7 @@ object RomagramRuntime {
             }
             dispatchResponseBuffer(owner, fl, originalBuf, originalLen)
             if (needIndex) {
-                val copy = originalBuf.copyOf(originalLen)
-                indexRawBytesAsync(url, copy, copy.size, fl)
+                indexRawBytesAsync(url, originalBuf, originalLen, fl)
             }
             return
         }

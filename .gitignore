@@ -14,3 +14,5 @@ local.properties
 .vscode/
 dist/
 *.iml
+__pycache__/
+*.pyc

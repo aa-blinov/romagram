@@ -2,6 +2,18 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.3.3] — 2026-12-29
+
+### Changed — Full baseline profile remapping, Falco short-circuit, zero-reflection stubs and level-9 compression
+
+- Upgraded `BaselineProfileFilter` (`P010`) in `:patcher` with `remapAndFilterP010` and `DexRemap` so patched DEX entries keep their ART profile metadata instead of being dropped: method IDs (hot region + startup/post-startup bitmap bits) and delta-encoded class type IDs are remapped onto the rewritten DEX tables, inline caches are stripped to count 0, `<name>$romagram` companion methods inherit their original hot/startup/post-startup flags, and ZIP CRC32 + `numMethodIds` headers are updated. Added unit tests covering shifted IDs, inline caches (normal and megamorphic), companion propagation and CRC mismatches.
+- Added native Falco upload short-circuit (`FFSamplingBridgeJava.doUpload`, total **45/45** patch sites across 38 classes): when `Disable Analytics` is active outside the essential-event window, the bridge calls `sUploadCallback.GLW(null)` directly without copying the native `ByteBuffer` to `byte[]` or constructing Tigon requests. Diagnostics now reports `falco native dropped`.
+- Eliminated `Field.get` reflection on hot-path stubs by emitting direct `iget-object` reads in `InstagramPatches`: `X.06ot.EIz/Gw9/Gxg` pass `LX/02vt;.A05` (`String`), `X.07yx.A00` passes `LX/07yx;.A02` (`String`), and `X.04ol.A09/A03` pass `LX/04fl;.A08` (`URI`).
+- Removed the redundant `originalBuf.copyOf(originalLen)` allocation on the `onTigonComplete` zero-parse fast path (indexing reads `originalBuf` after synchronous `dispatchResponseBuffer` finishes and the buffer leaves `responseBuffers`).
+- Enabled `Deflater.BEST_COMPRESSION` (level 9) in `ApkPatcher` `ZipOutputStream` for `DEFLATED` APK entries (`STORED` entries remain `STORED`).
+- Ignored `__pycache__/` and `*.pyc` in `.gitignore`.
+- Bumped module `versionCode` to 12 and `versionName` to `0.3.3`.
+
 ## [0.3.2] — 2026-12-29
 
 ### Fixed — NDX/Quick Promotion persistence, native signature spoofing and APK size

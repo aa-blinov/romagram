@@ -2,7 +2,7 @@
 
 Romagram targets Instagram 459.1.0.56.68 (versionCode 386514807, arm64-v8a). The build has three artifacts, always published with versioned filenames: the Romagram module APK produced from this repository (`romagram-<version>.apk`), a full patched Instagram APK with package `com.instagram.android` (`romagram-full-<version>.apk`), and a clone patched APK with package `com.romagram.clone` and label `Romagram Clone` (`romagram-clone-<version>.apk`), each with a matching `.sha256` checksum file.
 
-`romagram-<version>.apk` is only the Romagram module/payload APK (package `dev.romagram.mod`, version 0.3.2, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. Starting with 0.3.0, `romagram-full-0.3.2.apk` and `romagram-clone-0.3.2.apk` are built natively with the `:patcher` Gradle subproject (no LSPatch, no `liblspatch.so`, no `assets/lspatch/origin.apk`). Since 0.3.1, the patcher consumes the R8-minified `nativePayload` APK (`app/build/outputs/apk/nativePayload/app-nativePayload.apk`) so `classes33.dex` shrinks to ~373 KiB while keeping `kotlin.*` names compatible with the host DEXs. Since 0.3.2, `ApkPatcher` also recompresses `STORED` entries under `assets/graphics/**` as `DEFLATED` to recover ~20 MiB of APKEditor bloat. `romagram-0.3.2.apk` remains available for optional LSPatch injection.
+`romagram-<version>.apk` is only the Romagram module/payload APK (package `dev.romagram.mod`, version 0.3.3, label `Romagram`). It has no launcher activity and cannot be installed or opened as a standalone app. It contains no Instagram code. Starting with 0.3.0, `romagram-full-0.3.3.apk` and `romagram-clone-0.3.3.apk` are built natively with the `:patcher` Gradle subproject (no LSPatch, no `liblspatch.so`, no `assets/lspatch/origin.apk`). Since 0.3.1, the patcher consumes the R8-minified `nativePayload` APK (`app/build/outputs/apk/nativePayload/app-nativePayload.apk`) so `classes33.dex` shrinks to ~373 KiB while keeping `kotlin.*` names compatible with the host DEXs. Since 0.3.2, `ApkPatcher` also recompresses `STORED` entries under `assets/graphics/**` as `DEFLATED` to recover ~20 MiB of APKEditor bloat. Starting with 0.3.3, `BaselineProfileFilter` remaps patched DEX entries in `assets/dexopt/baseline.prof` (32/32 on the full build) and `ZipOutputStream` uses `Deflater.BEST_COMPRESSION`. `romagram-0.3.3.apk` remains available for optional LSPatch injection.
 
 ## Requirements
 
@@ -55,7 +55,7 @@ Build the R8-shrunk payload APK first (`./gradlew :app:assembleNativePayload`), 
   --ks work/keystore/romagram-release.p12 --ks-key-alias romagram \
   --ks-pass file:work/keystore/romagram-release.password \
   --v2-signing-enabled true --v3-signing-enabled true \
-  --out out/romagram-full-0.3.2.apk out/romagram-full-aligned.apk
+  --out out/romagram-full-0.3.3.apk out/romagram-full-aligned.apk
 
 # Clone build (com.romagram.clone)
 ./gradlew :patcher:run --args="../work/instagram-459-clone-host.apk ../app/build/outputs/apk/nativePayload/app-nativePayload.apk ../out/romagram-clone-raw.apk"
@@ -64,7 +64,7 @@ Build the R8-shrunk payload APK first (`./gradlew :app:assembleNativePayload`), 
   --ks work/keystore/romagram-release.p12 --ks-key-alias romagram \
   --ks-pass file:work/keystore/romagram-release.password \
   --v2-signing-enabled true --v3-signing-enabled true \
-  --out out/romagram-clone-0.3.2.apk out/romagram-clone-aligned.apk
+  --out out/romagram-clone-0.3.3.apk out/romagram-clone-aligned.apk
 ```
 
 Omit `--key-pass` when using a single-line password file with `apksigner` (passing both `--ks-pass file:...` and `--key-pass file:...` causes it to read past EOF). Verify both APKs with `zipalign -c -P 16 -v 4` and `apksigner verify --verbose --print-certs`.

@@ -1,12 +1,14 @@
 package dev.romagram.patcher
 
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction12x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22c
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31i
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
@@ -71,6 +73,7 @@ class InstagramPatches {
         "LX/06ot;",
         "LX/08e1;",
         "LX/07yx;",
+        "Lcom/facebook/falco/sampling/FFSamplingBridgeJava;",
     )
 
     val expectedSites: Set<String> = setOf(
@@ -118,6 +121,7 @@ class InstagramPatches {
         "X.06ot.Gxg",
         "X.08e1.A02",
         "X.07yx.A00",
+        "FFSamplingBridgeJava.doUpload",
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -177,6 +181,7 @@ class InstagramPatches {
             "LX/06ot;" -> patchAnalyticsLogger(cls)
             "LX/08e1;" -> patchAnalyticsRequestBuilder(cls)
             "LX/07yx;" -> patchSigningInfoWrapper(cls)
+            "Lcom/facebook/falco/sampling/FFSamplingBridgeJava;" -> patchFalcoSamplingBridge(cls)
             else -> cls
         }
     }
@@ -465,10 +470,26 @@ class InstagramPatches {
         }
         appliedSites += "X.04ol.A08"
 
+        val flUriField = fieldRef("LX/04fl;", "A08", "Ljava/net/URI;")
         val m9 = findVirtual(cls, "A09", listOf("LX/04fl;", "Ljava/nio/ByteBuffer;"), "V")
-        val onChunk = methodRef(RUNTIME_CLASS, "onTigonChunk", listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/nio/ByteBuffer;"), "Z")
-        val (w9, r9) = renameAndStub(m9, localRegisters = 1) { b, origRef, p0, n ->
-            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 3, onChunk))
+        val onChunk = methodRef(
+            RUNTIME_CLASS,
+            "onTigonChunk",
+            listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/net/URI;", "Ljava/nio/ByteBuffer;"),
+            "Z"
+        )
+        // locals: v0=owner, v1=fl, v2=uri, v3=bb; p0=v4, p1=v5, p2=v6.
+        val (w9, r9) = renameAndStub(m9, localRegisters = 4) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 0, p0))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 1, p0 + 1))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, p0 + 1, b.getLabel("null_uri")))
+            b.addInstruction(BuilderInstruction22c(Opcode.IGET_OBJECT, 2, p0 + 1, flUriField))
+            b.addInstruction(BuilderInstruction10t(Opcode.GOTO, b.getLabel("call_hook")))
+            b.addLabel("null_uri")
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 2, 0))
+            b.addLabel("call_hook")
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 3, p0 + 2))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 4, onChunk))
             b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
             b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
             b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
@@ -479,9 +500,23 @@ class InstagramPatches {
         appliedSites += "X.04ol.A09"
 
         val m3 = findVirtual(cls, "A03", listOf("LX/04fl;"), "V")
-        val onComplete = methodRef(RUNTIME_CLASS, "onTigonComplete", listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), "V")
-        val (w3, r3) = renameAndStub(m3, localRegisters = 0) { b, origRef, p0, n ->
-            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, onComplete))
+        val onComplete = methodRef(
+            RUNTIME_CLASS,
+            "onTigonComplete",
+            listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/net/URI;"),
+            "V"
+        )
+        // locals: v0=owner, v1=fl, v2=uri; p0=v3, p1=v4.
+        val (w3, r3) = renameAndStub(m3, localRegisters = 3) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 0, p0))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 1, p0 + 1))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, p0 + 1, b.getLabel("null_uri")))
+            b.addInstruction(BuilderInstruction22c(Opcode.IGET_OBJECT, 2, p0 + 1, flUriField))
+            b.addInstruction(BuilderInstruction10t(Opcode.GOTO, b.getLabel("call_hook")))
+            b.addLabel("null_uri")
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 2, 0))
+            b.addLabel("call_hook")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 3, onComplete))
             b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
             b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
         }
@@ -740,8 +775,9 @@ class InstagramPatches {
 
     private fun patchAnalyticsLogger(cls: ClassDef): ClassDef {
         val flagRef = fieldRef(PREFS_CLASS, "cachedDisableAnalytics", "Z")
-        val allowRef = methodRef(RUNTIME_CLASS, "shouldAllowAnalyticsEvent", listOf("Ljava/lang/Object;"), "Z")
-        val queueRef = methodRef(RUNTIME_CLASS, "onAnalyticsEventQueued", listOf("Ljava/lang/Object;"), "Z")
+        val eventNameField = fieldRef("LX/02vt;", "A05", "Ljava/lang/String;")
+        val allowRef = methodRef(RUNTIME_CLASS, "shouldAllowAnalyticsEventName", listOf("Ljava/lang/String;"), "Z")
+        val queueRef = methodRef(RUNTIME_CLASS, "onAnalyticsEventNameQueued", listOf("Ljava/lang/String;"), "Z")
         val replace = LinkedHashMap<String, Method>()
         val add = ArrayList<Method>()
 
@@ -749,7 +785,13 @@ class InstagramPatches {
         val (wEiz, rEiz) = renameAndStub(mEiz, localRegisters = 1) { b, origRef, p0, n ->
             b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
             b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
-            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, allowRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, p0 + 1, b.getLabel("null_event")))
+            b.addInstruction(BuilderInstruction22c(Opcode.IGET_OBJECT, 0, p0 + 1, eventNameField))
+            b.addInstruction(BuilderInstruction10t(Opcode.GOTO, b.getLabel("check_name")))
+            b.addLabel("null_event")
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
+            b.addLabel("check_name")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 1, allowRef))
             b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
             b.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 0, b.getLabel("call_orig")))
             b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
@@ -768,7 +810,13 @@ class InstagramPatches {
             val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
                 b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
                 b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
-                b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, queueRef))
+                b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, p0 + 1, b.getLabel("null_event")))
+                b.addInstruction(BuilderInstruction22c(Opcode.IGET_OBJECT, 0, p0 + 1, eventNameField))
+                b.addInstruction(BuilderInstruction10t(Opcode.GOTO, b.getLabel("check_name")))
+                b.addLabel("null_event")
+                b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
+                b.addLabel("check_name")
+                b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 1, queueRef))
                 b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
                 b.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 0, b.getLabel("call_orig")))
                 b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
@@ -803,19 +851,20 @@ class InstagramPatches {
 
     private fun patchSigningInfoWrapper(cls: ClassDef): ClassDef {
         val m = findVirtual(cls, "A00", emptyList(), "LX/021A;")
+        val pkgNameField = fieldRef("LX/07yx;", "A02", "Ljava/lang/String;")
         val hookRef = methodRef(
             RUNTIME_CLASS,
             "onSigningInfoResolved",
-            listOf("Ljava/lang/Object;", "Ljava/lang/Object;"),
+            listOf("Ljava/lang/String;", "Ljava/lang/Object;"),
             "Ljava/lang/Object;"
         )
         val returnTypeRef = ImmutableTypeReference("LX/021A;")
-        // locals: v0 = this, v1 = result LX/021A;
+        // locals: v0 = pkgName (String), v1 = result LX/021A;
         val (w, r) = renameAndStub(m, localRegisters = 2) { b, origRef, p0, n ->
             b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
             b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 1))
             b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, b.getLabel("done")))
-            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 0, p0))
+            b.addInstruction(BuilderInstruction22c(Opcode.IGET_OBJECT, 0, p0, pkgNameField))
             b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 2, hookRef))
             b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 1))
             b.addInstruction(BuilderInstruction21c(Opcode.CHECK_CAST, 1, returnTypeRef))
@@ -824,5 +873,35 @@ class InstagramPatches {
         }
         appliedSites += "X.07yx.A00"
         return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchFalcoSamplingBridge(cls: ClassDef): ClassDef {
+        val m = findDirect(cls, "doUpload", listOf("Ljava/nio/ByteBuffer;", "Z", "Z"), "V")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDisableAnalytics", "Z")
+        val callbackField = fieldRef(
+            "Lcom/facebook/falco/sampling/FFSamplingBridgeJava;",
+            "sUploadCallback",
+            "LX/0tDe;"
+        )
+        val shortCircuitRef = methodRef(RUNTIME_CLASS, "shouldShortCircuitFalcoUpload", emptyList(), "Z")
+        val glwRef = methodRef("LX/0tDe;", "GLW", listOf("Ljava/io/InputStream;"), "V")
+        // locals: v0 = flag / callback, v1 = result / null InputStream; p0=v2, p1=v3, p2=v4.
+        val (w, r) = renameAndStub(m, localRegisters = 2) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_OBJECT, 0, callbackField))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, shortCircuitRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 1))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 1, 0))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_INTERFACE_RANGE, 0, 2, glwRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "FFSamplingBridgeJava.doUpload"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
     }
 }
