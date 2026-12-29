@@ -2,6 +2,16 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.3.2] — 2026-12-29
+
+### Fixed — NDX/Quick Promotion persistence, native signature spoofing and APK size
+
+- Added `AnalyticsEventFilter` (`app/src/main/java/dev/romagram/mod/AnalyticsEventFilter.kt`) with unit tests (`AnalyticsEventFilterTest`) allowlisting only server-state-mutating Quick Promotion, NDX, NUX, contact-import and consent events (`qp_action`, `qp_impression`, `qp_exposure`, `qp_click`, `qp_dismiss`, `ig_qp_*`, `ndx_*`, `ig_ndx_*`, `nux_*`, `ig_nux_*`, `ig_dynamic_onboarding*`, `contact_import_*`, `consent_*`, `ig_consent_*`, `privacy_flow_*`). Tracking, performance and ad-impression telemetry remain dropped.
+- Updated `RomagramRuntime` and added 4 native bytecode patch sites (`X.06ot.EIz`, `X.06ot.Gw9`, `X.06ot.Gxg`, `X.08e1.A02`) so `Disable Analytics` filters per event instead of dropping every batch: Instagram's "Set up on a new device" (`NDX`) dismissal now reaches Meta's server and no longer repeats on every launch. Non-essential batches stay blocked, `pigeon_nest` stays redirected to `127.0.0.1:9`, and Diagnostics now reports `events dropped` and `essential allowed` counters.
+- Added native pure-Java signature spoofing on `X.07yx.A00` (`RomagramRuntime.onSigningInfoResolved`, with explicit `check-cast LX/021A;`) returning Meta's original Instagram signing certificate (`CN=Kevin Systrom`, SHA-256 `Xz5Q9DVYPJrmJjAqcfc0AEQIen4sYK2s_CVCBamT4wU`) for the app's own package, restoring LSPatch `-l 2` parity for `AppIdentity`, `TrustedApp` and `PhoneId` checks. Total native patch sites: **44/44** across 37 classes.
+- Recompressed `STORED` entries under `assets/graphics/**` as `DEFLATED` in `ApkPatcher`, recovering ~20 MiB of APK size introduced by APKEditor.
+- Bumped module `versionCode` to 11 and `versionName` to `0.3.2`.
+
 ## [0.3.1] — 2026-12-28
 
 ### Changed — R8 native payload, ART baseline profile and hot-path optimization

@@ -13,6 +13,7 @@ import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 import dev.romagram.patcher.DexPatchPrimitives.PREFS_CLASS
 import dev.romagram.patcher.DexPatchPrimitives.RUNTIME_CLASS
 import dev.romagram.patcher.DexPatchPrimitives.addOrWrapSetImageResource
@@ -67,6 +68,9 @@ class InstagramPatches {
         "Lcom/instagram/analytics/analytics2/IgAnalytics2TaskBasedUploader;",
         "Lcom/instagram/analytics/analytics2/IGAnalytics2SimpleUploader;",
         "Lcom/instagram/api/tigon/IGTigonQuickPerformanceLogger;",
+        "LX/06ot;",
+        "LX/08e1;",
+        "LX/07yx;",
     )
 
     val expectedSites: Set<String> = setOf(
@@ -109,6 +113,11 @@ class InstagramPatches {
         "IgAnalytics2TaskBasedUploader.HxZ",
         "IGAnalytics2SimpleUploader.HxZ",
         "IGTigonQuickPerformanceLogger.withMarkers",
+        "X.06ot.EIz",
+        "X.06ot.Gw9",
+        "X.06ot.Gxg",
+        "X.08e1.A02",
+        "X.07yx.A00",
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -165,6 +174,9 @@ class InstagramPatches {
             "Lcom/instagram/analytics/analytics2/IGAnalytics2SimpleUploader;" ->
                 patchAnalytics2Uploader(cls, "IGAnalytics2SimpleUploader.HxZ")
             "Lcom/instagram/api/tigon/IGTigonQuickPerformanceLogger;" -> patchTigonQpl(cls)
+            "LX/06ot;" -> patchAnalyticsLogger(cls)
+            "LX/08e1;" -> patchAnalyticsRequestBuilder(cls)
+            "LX/07yx;" -> patchSigningInfoWrapper(cls)
             else -> cls
         }
     }
@@ -724,5 +736,93 @@ class InstagramPatches {
         }
         appliedSites += "IGTigonQuickPerformanceLogger.withMarkers"
         return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchAnalyticsLogger(cls: ClassDef): ClassDef {
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDisableAnalytics", "Z")
+        val allowRef = methodRef(RUNTIME_CLASS, "shouldAllowAnalyticsEvent", listOf("Ljava/lang/Object;"), "Z")
+        val queueRef = methodRef(RUNTIME_CLASS, "onAnalyticsEventQueued", listOf("Ljava/lang/Object;"), "Z")
+        val replace = LinkedHashMap<String, Method>()
+        val add = ArrayList<Method>()
+
+        val mEiz = findVirtual(cls, "EIz", listOf("LX/02vt;"), "Z")
+        val (wEiz, rEiz) = renameAndStub(mEiz, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, allowRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+        }
+        replace[methodKey(mEiz)] = wEiz
+        add += rEiz
+        appliedSites += "X.06ot.EIz"
+
+        for (name in listOf("Gw9", "Gxg")) {
+            val m = findVirtual(cls, name, listOf("LX/02vt;"), "V")
+            val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+                b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+                b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+                b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, queueRef))
+                b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+                b.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 0, b.getLabel("call_orig")))
+                b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+                b.addLabel("call_orig")
+                b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+                b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            }
+            replace[methodKey(m)] = w
+            add += r
+            appliedSites += "X.06ot.$name"
+        }
+
+        return replaceMethods(cls, replaceVirtual = replace, addDirect = add)
+    }
+
+    private fun patchAnalyticsRequestBuilder(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A02", listOf("LX/0iWZ;", "I", "I"), "LX/03lX;")
+        val enterRef = methodRef(RUNTIME_CLASS, "enterEssentialAnalyticsUpload", emptyList(), "Z")
+        val exitRef = methodRef(RUNTIME_CLASS, "exitEssentialAnalyticsUpload", listOf("Z"), "V")
+        // locals: v0 = prev flag (Z), v1 = result LX/03lX;
+        val (w, r) = renameAndStub(m, localRegisters = 2) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, enterRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 1))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 1, exitRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 1))
+        }
+        appliedSites += "X.08e1.A02"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchSigningInfoWrapper(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A00", emptyList(), "LX/021A;")
+        val hookRef = methodRef(
+            RUNTIME_CLASS,
+            "onSigningInfoResolved",
+            listOf("Ljava/lang/Object;", "Ljava/lang/Object;"),
+            "Ljava/lang/Object;"
+        )
+        val returnTypeRef = ImmutableTypeReference("LX/021A;")
+        // locals: v0 = this, v1 = result LX/021A;
+        val (w, r) = renameAndStub(m, localRegisters = 2) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 1))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, b.getLabel("done")))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 0, p0))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 2, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 1))
+            b.addInstruction(BuilderInstruction21c(Opcode.CHECK_CAST, 1, returnTypeRef))
+            b.addLabel("done")
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 1))
+        }
+        appliedSites += "X.07yx.A00"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
     }
 }

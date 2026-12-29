@@ -138,7 +138,12 @@ object ApkPatcher {
                         writeEntry(zos, name, replacement, entry.method)
                     } else {
                         val bytes = zf.getInputStream(entry).use { it.readBytes() }
-                        writeEntry(zos, name, bytes, entry.method)
+                        val targetMethod = if (name.startsWith("assets/graphics/") && entry.method == ZipEntry.STORED) {
+                            ZipEntry.DEFLATED
+                        } else {
+                            entry.method
+                        }
+                        writeEntry(zos, name, bytes, targetMethod)
                     }
                 }
                 // Match host classes32.dex compression mode for classes33.dex.

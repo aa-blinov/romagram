@@ -77,6 +77,8 @@ object RomagramRuntime {
     private val ANALYTICS_SINK_URI: URI = URI.create("$ANALYTICS_SINK_HOST/blocked")
 
     private const val DOWNLOAD_ICON_RES_ID = 2131234847
+    private const val ORIGINAL_IG_CERT_B64 =
+        "MIICTTCCAbagAwIBAgIETzHSyzANBgkqhkiG9w0BAQUFADBqMQswCQYDVQQGEwJVUzETMBEGA1UECBMKQ2FsaWZvcm5pYTEWMBQGA1UEBxMNU2FuIEZyYW5jaXNjbzEWMBQGA1UEChMNSW5zdGFncmFtIEluYzEWMBQGA1UEAxMNS2V2aW4gU3lzdHJvbTAgFw0xMjAyMDgwMTQxMzFaGA8yMTEyMDExNTAxNDEzMVowajELMAkGA1UEBhMCVVMxEzARBgNVBAgTCkNhbGlmb3JuaWExFjAUBgNVBAcTDVNhbiBGcmFuY2lzY28xFjAUBgNVBAoTDUluc3RhZ3JhbSBJbmMxFjAUBgNVBAMTDUtldmluIFN5c3Ryb20wgZ8wDQYJKoZIhvcNAQEBBQADgY0AMIGJAoGBAInrysAVZgtCpcCAv2lMUuKenfg6TJSWSwIso40rohV9jkZQlVx4eQasNEvbi30gKpIjFAPUjp4vDfPLkXz6m5dBMUyFBSZz1CrQDywlG+SmsBL7nVszExsOXKC5GThW3DEdxl3EX5fSYy5yvsK0lkrf1dMGddXTcvuvETWaevtVAgMBAAEwDQYJKoZIhvcNAQEFBQADgYEAKu/YRSa1cBkpZ7Z5poW83BLPQAMFiVlNBNiFz6ijETcvuT8sHIumNvBhrrhyB/WhrSb+WHR8MHFPHpuRirLgkNUlAwdlXuq1/t4eZAkxbF0pd5wDe1UPKbytQPpwyUe2FswF2qVTLA7MPs53OnHzcoekrDLyvX/u3oR8usVnGWk="
     private const val MAX_BUFFERED_BODY = 8_000_000
     private const val MAX_RESPONSE_BUFFERS = 8
     private const val MAX_RESPONSE_TOTAL_BYTES = 24_000_000L
@@ -121,6 +123,11 @@ object RomagramRuntime {
     private val passthroughSkippedCount = AtomicInteger(0)
     private val prefilterFastPathCount = AtomicInteger(0)
     private val analytics2DroppedCount = AtomicInteger(0)
+    private val analyticsEventsDroppedCount = AtomicInteger(0)
+    private val analyticsEssentialAllowedCount = AtomicInteger(0)
+    @Volatile private var essentialAnalyticsUntilMs: Long = 0L
+    private val allowEssentialLogging = ThreadLocal<Boolean?>()
+    private val essentialEventLogged = java.util.Collections.synchronizedSet(HashSet<String>())
     private val memoryTrimCount = AtomicInteger(0)
 
     // Response pipeline state
@@ -162,6 +169,11 @@ object RomagramRuntime {
     @Volatile private var cUhChecked = false
     @Volatile private var cUhA00: Field? = null
     @Volatile private var cUhA01: Field? = null
+    @Volatile private var vtA05: Field? = null
+    @Volatile private var vtChecked = false
+    @Volatile private var pkgWrapperA02: Field? = null
+    @Volatile private var cachedSpoofedSigningInfo: Any? = null
+    @Volatile private var spoofedSigningLogged = false
     @Volatile private var batchEmeMethod: Method? = null
     @Volatile private var batchE5AMethod: Method? = null
     @Volatile private var batchUnlockMethod: Method? = null
@@ -397,6 +409,7 @@ object RomagramRuntime {
             "index queue: ${indexExecutor.queue.size}/4, " +
             "dedup hits: ${dedupHitCount.get()}, passthrough skips: ${passthroughSkippedCount.get()}, " +
             "prefilter fast-path: ${prefilterFastPathCount.get()}, analytics2 dropped: ${analytics2DroppedCount.get()}, " +
+            "events dropped: ${analyticsEventsDroppedCount.get()}, essential allowed: ${analyticsEssentialAllowedCount.get()}, " +
             "trims: ${memoryTrimCount.get()}"
     }
 
@@ -853,12 +866,124 @@ object RomagramRuntime {
     @JvmStatic
     fun overrideAnalyticsUrl(pigeon: Boolean, kind: String): String? {
         if (!RomagramPrefs.isDisableAnalyticsEnabled()) return null
-        logTelemetryBlocked(kind, if (pigeon) "pigeon_nest" else "logging_client_events")
+        if (!pigeon) {
+            // Keep the real logging_client_events URL so essential QP/NDX/NUX/consent
+            // batches can flush. Non-essential events and batches are dropped before upload.
+            return null
+        }
+        logTelemetryBlocked(kind, "pigeon_nest")
         if (!analyticsBlockLogged) {
             analyticsBlockLogged = true
             Log.i(TAG, "Analytics endpoints redirected to local sink")
         }
-        return if (pigeon) ANALYTICS_SINK_PIGEON else ANALYTICS_SINK_EVENTS
+        return ANALYTICS_SINK_PIGEON
+    }
+
+    private fun readAnalyticsEventName(event: Any?): String? {
+        if (event == null) return null
+        if (!vtChecked) {
+            synchronized(reflectionLock) {
+                if (!vtChecked) {
+                    vtA05 = findFieldSafe(event.javaClass, "A05")
+                    vtChecked = true
+                }
+            }
+        }
+        return try {
+            vtA05?.get(event) as? String
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    @JvmStatic
+    fun shouldAllowAnalyticsEvent(event: Any?): Boolean {
+        if (!RomagramPrefs.cachedDisableAnalytics) return true
+        val name = readAnalyticsEventName(event)
+        if (AnalyticsEventFilter.isEssentialStateEvent(name)) return true
+        analyticsEventsDroppedCount.incrementAndGet()
+        return false
+    }
+
+    @JvmStatic
+    fun onAnalyticsEventQueued(event: Any?): Boolean {
+        if (!RomagramPrefs.cachedDisableAnalytics) return true
+        val name = readAnalyticsEventName(event)
+        if (!AnalyticsEventFilter.isEssentialStateEvent(name)) {
+            analyticsEventsDroppedCount.incrementAndGet()
+            return false
+        }
+        essentialAnalyticsUntilMs = SystemClock.elapsedRealtime() + 45_000L
+        analyticsEssentialAllowedCount.incrementAndGet()
+        if (name != null) {
+            synchronized(essentialEventLogged) {
+                if (essentialEventLogged.size < 40 && essentialEventLogged.add(name)) {
+                    Log.i(TAG, "Allowed essential state event: $name")
+                }
+            }
+        }
+        return true
+    }
+
+    @JvmStatic
+    fun enterEssentialAnalyticsUpload(): Boolean {
+        val prev = allowEssentialLogging.get() == true
+        if (RomagramPrefs.cachedDisableAnalytics &&
+            SystemClock.elapsedRealtime() < essentialAnalyticsUntilMs
+        ) {
+            allowEssentialLogging.set(true)
+        }
+        return prev
+    }
+
+    @JvmStatic
+    fun exitEssentialAnalyticsUpload(prev: Boolean) {
+        if (prev) {
+            allowEssentialLogging.set(true)
+        } else {
+            allowEssentialLogging.set(null)
+        }
+    }
+
+    @JvmStatic
+    fun onSigningInfoResolved(wrapper: Any?, origResult: Any?): Any? {
+        if (wrapper == null || origResult == null) return origResult
+        return try {
+            val field = pkgWrapperA02 ?: findFieldSafe(wrapper.javaClass, "A02")?.also { pkgWrapperA02 = it }
+                ?: return origResult
+            val pkgName = field.get(wrapper) as? String ?: return origResult
+            if (pkgName != TARGET_PKG &&
+                pkgName != "com.romagram.clone" &&
+                (appContextRef == null || pkgName != appContextRef?.packageName)
+            ) {
+                return origResult
+            }
+            var spoofed = cachedSpoofedSigningInfo
+            if (spoofed == null || spoofed.javaClass !== origResult.javaClass) {
+                synchronized(reflectionLock) {
+                    spoofed = cachedSpoofedSigningInfo
+                    if (spoofed == null || spoofed!!.javaClass !== origResult.javaClass) {
+                        val der = android.util.Base64.decode(ORIGINAL_IG_CERT_B64, android.util.Base64.DEFAULT)
+                        val sig = android.content.pm.Signature(der)
+                        val ctor = origResult.javaClass.getDeclaredConstructor(
+                            List::class.java,
+                            Boolean::class.javaPrimitiveType,
+                            Boolean::class.javaPrimitiveType
+                        ).apply { isAccessible = true }
+                        spoofed = ctor.newInstance(java.util.Collections.singletonList(sig), false, false)
+                        cachedSpoofedSigningInfo = spoofed
+                    }
+                }
+            }
+            if (!spoofedSigningLogged) {
+                spoofedSigningLogged = true
+                Log.i(TAG, "Spoofed own APK signing info for $pkgName")
+            }
+            spoofed ?: origResult
+        } catch (t: Throwable) {
+            Log.w(TAG, "Signing info spoof fallback: ${t.javaClass.simpleName}: ${t.message}")
+            origResult
+        }
     }
 
     private fun logTelemetryBlocked(kind: String, endpoint: String) {
@@ -894,7 +1019,15 @@ object RomagramRuntime {
         } ?: return
         val host = uri.host
         if (host == "127.0.0.1") return
-        if (!TelemetryUrlFilter.isTelemetryUri(host, uri.rawPath)) return
+        val rawPath = uri.rawPath
+        if (!TelemetryUrlFilter.isTelemetryUri(host, rawPath)) return
+        if (allowEssentialLogging.get() == true &&
+            SystemClock.elapsedRealtime() < essentialAnalyticsUntilMs &&
+            (rawPath == "/logging_client_events" || rawPath == "/api/v1/logging_client_events")
+        ) {
+            logTelemetryBlocked("essential-analytics", rawPath)
+            return
+        }
         try {
             flA08?.set(fl, ANALYTICS_SINK_URI)
             flA09?.set(fl, ANALYTICS_SINK_URI)
@@ -941,6 +1074,7 @@ object RomagramRuntime {
     @JvmStatic
     fun onAnalytics2Upload(callback: Any?): Boolean {
         if (!RomagramPrefs.cachedDisableAnalytics || callback == null) return false
+        if (SystemClock.elapsedRealtime() < essentialAnalyticsUntilMs) return false
         if (!cUhChecked) {
             synchronized(reflectionLock) {
                 if (!cUhChecked) {
