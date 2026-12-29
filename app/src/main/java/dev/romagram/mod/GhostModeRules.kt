@@ -14,6 +14,12 @@ object GhostModeRules {
         "send_shh_mode_replay",
     )
 
+    private val DIRECT_VIEW_ONCE_MUTATIONS = setOf(
+        "send_visual_item_seen_marker",
+        "send_visual_item_replayed_marker",
+        "send_shh_mode_replay",
+    )
+
     private val DIRECT_SCREENSHOT_MUTATIONS = setOf(
         "send_disappearing_mode_screenshot",
         "send_shh_mode_screenshot",
@@ -24,9 +30,11 @@ object GhostModeRules {
         type: String?,
         ghostDirect: Boolean,
         ghostScreenshot: Boolean,
+        directViewOnce: Boolean = false,
     ): Boolean {
         if (type.isNullOrEmpty()) return false
         if (ghostDirect && type in DIRECT_SEEN_MUTATIONS) return true
+        if (directViewOnce && type in DIRECT_VIEW_ONCE_MUTATIONS) return true
         if (ghostScreenshot && type in DIRECT_SCREENSHOT_MUTATIONS) return true
         return false
     }

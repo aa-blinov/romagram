@@ -4,12 +4,15 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.Application
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.media.MediaScannerConnection
 import android.net.Uri
@@ -21,10 +24,12 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.text.Layout
 import android.text.Spanned
 import android.text.style.URLSpan
 import android.text.util.Linkify
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -87,6 +92,8 @@ object RomagramRuntime {
     private const val TRIM_LEVEL_RUNNING_LOW = 10
     private const val MAX_CACHED_MEDIA = 300
     private const val MAX_USER_DIRECTORY = 4000
+    private const val MAX_AVATAR_DIRECTORY = 2000
+    private const val ANTI_DELETE_FILE = "romagram_direct_deleted.json"
 
     private val FILENAME_UNSAFE_REGEX = Regex("[^A-Za-z0-9._-]")
     private val IG_IMAGE_URL_FIELDS = arrayOf("A0F", "A0E", "A0D")
@@ -138,8 +145,15 @@ object RomagramRuntime {
     private val metaAiHiddenCount = AtomicInteger(0)
     private val confirmPromptCount = AtomicInteger(0)
     private val ghostBlockedCount = AtomicInteger(0)
+    private val copyTextCount = AtomicInteger(0)
+    private val hdAvatarOpenedCount = AtomicInteger(0)
+    private val autoplayBlockedCount = AtomicInteger(0)
+    private val exactTimestampsFormattedCount = AtomicInteger(0)
+    private val directAntiDeleteCount = AtomicInteger(0)
+    private val directViewOnceUnlockedCount = AtomicInteger(0)
     @Volatile private var ghostOnlineLogged = false
     @Volatile private var ghostLiveSeenLogged = false
+    @Volatile private var autoplayBlockedLogged = false
     private val confirmDialogShowing = AtomicBoolean(false)
     @Volatile private var bgTrimEscalatedLogged = false
     @Volatile private var searchCtrlVhField: Field? = null
@@ -182,6 +196,41 @@ object RomagramRuntime {
     // Download cache state
     private val mediaCache = MediaCache(MAX_CACHED_MEDIA)
     private val userDirectory = UserDirectory(MAX_USER_DIRECTORY)
+    private val avatarDirectory = AvatarDirectory(MAX_AVATAR_DIRECTORY)
+    private val directAntiDeleteStore = DirectAntiDeleteStore(500)
+    @Volatile private var antiDeleteLoaded = false
+
+    // UX / Direct view tracking state (bounded / weak)
+    private val copyListenerAttached = BoundedIdentitySet(512)
+    private val avatarThumbByView = java.util.Collections.synchronizedMap(WeakHashMap<View, String>())
+    private val avatarListenerAttached = BoundedIdentitySet(128)
+    private val visualViewerListenerAttached = BoundedIdentitySet(64)
+    private val visualMediaByController = java.util.Collections.synchronizedMap(WeakHashMap<Any, Pair<String?, String?>>())
+    @Volatile private var setUrlParamImageField: Field? = null
+    @Volatile private var imageUrlGetUrlMethod: Method? = null
+    @Volatile private var avatarChildField: Field? = null
+    @Volatile private var textLayoutGetMethod: Method? = null
+    @Volatile private var textLayoutA11yMethod: Method? = null
+    @Volatile private var directStoreReflectionReady = false
+    @Volatile private var dsA0fMethod: Method? = null
+    @Volatile private var dsA09Field: Field? = null
+    @Volatile private var dsA0CField: Field? = null
+    @Volatile private var threadEntryA0IMethod: Method? = null
+    @Volatile private var msgA0FMethod: Method? = null
+    @Volatile private var msgA2AMethod: Method? = null
+    @Volatile private var msgTextField: Field? = null
+    @Volatile private var userHelperA01Method: Method? = null
+    @Volatile private var updateEventCtor: Constructor<*>? = null
+    @Volatile private var updateEventTypeReplace: Any? = null
+    @Volatile private var busPublishMethod: Method? = null
+    @Volatile private var visualFieldsReady = false
+    @Volatile private var visualItemPhotoField: Field? = null
+    @Volatile private var visualItemMediaField: Field? = null
+    @Volatile private var visualItemVideoUrlField: Field? = null
+    @Volatile private var visualItemR5Field: Field? = null
+    @Volatile private var visualCtrlActivityField: Field? = null
+    @Volatile private var visualCtrlRootField: Field? = null
+    @Volatile private var visualCtrlContentField: Field? = null
 
     // Menu injection state
     private val mediaMenuInjectedLists = BoundedIdentitySet(256)
@@ -453,6 +502,13 @@ object RomagramRuntime {
             "meta ai hidden: ${metaAiHiddenCount.get()}, " +
             "confirm prompts: ${confirmPromptCount.get()}, " +
             "ghost blocked: ${ghostBlockedCount.get()}, " +
+            "copied: ${copyTextCount.get()}, " +
+            "hd avatar: ${hdAvatarOpenedCount.get()}, " +
+            "autoplay blocked: ${autoplayBlockedCount.get()}, " +
+            "exact timestamps: ${exactTimestampsFormattedCount.get()}, " +
+            "anti-delete: ${directAntiDeleteCount.get()}, " +
+            "view-once unlocked: ${directViewOnceUnlockedCount.get()}, " +
+            "avatars: ${avatarDirectory.size()}/$MAX_AVATAR_DIRECTORY, " +
             "trims: ${memoryTrimCount.get()}"
     }
 
@@ -494,6 +550,7 @@ object RomagramRuntime {
                 bgExecutor.execute {
                     BackgroundSaver.apply(app)
                     BrandAssets.preload()
+                    loadAntiDeleteStoreLocked(app)
                 }
             }
             Log.i(TAG, "Native embedded runtime initialized (pkg=${app.packageName}, mainProcess=$mainProcess)")
@@ -546,6 +603,7 @@ object RomagramRuntime {
                 ) {
                     mediaCache.trimTo(40)
                     userDirectory.trimTo(1000)
+                    avatarDirectory.trimTo(500)
                     transformDedupCache.clear()
                     BrandAssets.trimMemory()
                 }
@@ -561,6 +619,7 @@ object RomagramRuntime {
                 memoryTrimCount.incrementAndGet()
                 mediaCache.trimTo(20)
                 userDirectory.trimTo(500)
+                avatarDirectory.trimTo(200)
                 transformDedupCache.clear()
                 BrandAssets.trimMemory()
             }
@@ -853,15 +912,470 @@ object RomagramRuntime {
 
     @JvmStatic
     fun onIgTextViewSetText(tv: TextView, text: CharSequence?) {
-        if (!RomagramPrefs.isLinkifyCommentsEnabled()) return
-        if (tv is EditText || text == null || text.length < 12) return
-        if (!text.contains("http://") && !text.contains("https://")) return
-        if (text is Spanned && text.getSpans(0, text.length, URLSpan::class.java).isNotEmpty()) return
-        tv.linksClickable = true
-        Linkify.addLinks(tv, Linkify.WEB_URLS)
-        if (!linkifyLogged) {
-            linkifyLogged = true
-            Log.i(TAG, "Linkified IgTextView with URL")
+        if (tv is EditText || text == null) return
+        if (RomagramPrefs.cachedLinkifyComments && text.length >= 12) {
+            if (text.contains("http://") || text.contains("https://")) {
+                if (!(text is Spanned && text.getSpans(0, text.length, URLSpan::class.java).isNotEmpty())) {
+                    tv.linksClickable = true
+                    Linkify.addLinks(tv, Linkify.WEB_URLS)
+                    if (!linkifyLogged) {
+                        linkifyLogged = true
+                        Log.i(TAG, "Linkified IgTextView with URL")
+                    }
+                }
+            }
+        }
+        if (RomagramPrefs.cachedCopyText) {
+            attachCopyListenerIfEligible(tv, text)
+        }
+    }
+
+    private fun safeResEntryName(view: View?): String? {
+        if (view == null) return null
+        val id = view.id
+        if (id == View.NO_ID || id == 0) return null
+        return try {
+            view.resources.getResourceEntryName(id)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun copyTextToClipboard(ctx: Context, text: String, source: String) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return
+        try {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+            cm.setPrimaryClip(ClipData.newPlainText("Romagram", cleaned))
+            copyTextCount.incrementAndGet()
+            val msg = if (isRussianLocale(ctx)) "Скопировано" else "Copied"
+            Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+            Log.i(TAG, "Copied text [$source] (${cleaned.length} chars)")
+        } catch (t: Throwable) {
+            Log.w(TAG, "Copy text failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    private fun attachCopyListenerIfEligible(tv: TextView, text: CharSequence) {
+        if (copyListenerAttached.contains(tv)) return
+        if (!UxFeatureRules.shouldAttachLongPressCopy(tv.javaClass.name, safeResEntryName(tv), text)) return
+        if (!copyListenerAttached.addIfAbsent(tv)) return
+        tv.isLongClickable = true
+        tv.setOnLongClickListener { v ->
+            val current = (v as? TextView)?.text?.toString() ?: return@setOnLongClickListener false
+            if (current.isBlank()) return@setOnLongClickListener false
+            try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
+            copyTextToClipboard(v.context, current, "textview")
+            true
+        }
+    }
+
+    @JvmStatic
+    fun onIgTextLayoutViewSetLayout(view: View?, layout: Layout?) {
+        if (view == null || layout == null || !RomagramPrefs.cachedCopyText) return
+        if (copyListenerAttached.contains(view)) return
+        if (!copyListenerAttached.addIfAbsent(view)) return
+        view.isLongClickable = true
+        view.setOnLongClickListener { v ->
+            val text = try {
+                val m = textLayoutGetMethod ?: findMethodSafe(v.javaClass, "getTextLayout")?.also { textLayoutGetMethod = it }
+                val l = m?.invoke(v) as? Layout
+                l?.text?.toString()
+                    ?: run {
+                        val m2 = textLayoutA11yMethod
+                            ?: findMethodSafe(v.javaClass, "getTextForAccessibility")?.also { textLayoutA11yMethod = it }
+                        (m2?.invoke(v) as? CharSequence)?.toString()
+                    }
+            } catch (_: Throwable) {
+                null
+            }
+            if (text.isNullOrBlank()) return@setOnLongClickListener false
+            try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
+            copyTextToClipboard(v.context, text, "textlayout")
+            true
+        }
+    }
+
+    private fun extractImageUrlString(imageUrlObj: Any?): String? {
+        if (imageUrlObj == null) return null
+        if (imageUrlObj is String) return imageUrlObj
+        return try {
+            val m = imageUrlGetUrlMethod ?: findMethodSafe(imageUrlObj.javaClass, "getUrl")?.also {
+                imageUrlGetUrlMethod = it
+            }
+            m?.invoke(imageUrlObj) as? String
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    @JvmStatic
+    fun onIgImageViewSetUrl(view: View?, urlParams: Any?) {
+        if (view == null || urlParams == null || !RomagramPrefs.cachedHdAvatar) return
+        val clsName = view.javaClass.name
+        if (!clsName.contains("CircularImageView") && !clsName.contains("CornerPunchedImageView")) return
+        val parentView = view.parent as? View
+        if (!UxFeatureRules.isProfileAvatarView(clsName, safeResEntryName(view), safeResEntryName(parentView))) return
+        val imageUrlObj = try {
+            val f = setUrlParamImageField ?: findFieldSafe(urlParams.javaClass, "A05")?.also {
+                setUrlParamImageField = it
+            }
+            f?.get(urlParams)
+        } catch (_: Throwable) {
+            null
+        } ?: return
+        onProfileAvatarBound(view, imageUrlObj)
+    }
+
+    @JvmStatic
+    fun onProfileAvatarBound(view: View?, imageUrlObj: Any?) {
+        if (view == null || !RomagramPrefs.cachedHdAvatar) return
+        val url = extractImageUrlString(imageUrlObj) ?: return
+        if (!url.startsWith("http")) return
+        avatarThumbByView[view] = url
+        attachAvatarLongClick(view, view)
+        if (view.javaClass.name.contains("ReelAvatarWithBadgeView")) {
+            val child = try {
+                val f = avatarChildField ?: findFieldSafe(view.javaClass, "A01")?.also { avatarChildField = it }
+                f?.get(view) as? View
+            } catch (_: Throwable) {
+                null
+            }
+            if (child != null) {
+                avatarThumbByView[child] = url
+                attachAvatarLongClick(child, view)
+            }
+        }
+    }
+
+    private fun attachAvatarLongClick(target: View, fallbackOwner: View) {
+        if (avatarListenerAttached.contains(target)) return
+        if (!avatarListenerAttached.addIfAbsent(target)) return
+        target.isLongClickable = true
+        target.setOnLongClickListener { v ->
+            val act = (v.context as? Activity) ?: currentActivity?.get() ?: return@setOnLongClickListener false
+            val thumb = avatarThumbByView[v] ?: avatarThumbByView[fallbackOwner] ?: return@setOnLongClickListener false
+            try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
+            openHdAvatarViewer(act, thumb)
+            true
+        }
+    }
+
+    private fun findVisibleUsernameOnScreen(activity: Activity): String? {
+        val decor = activity.window?.decorView ?: return null
+        val queue = java.util.ArrayDeque<View>()
+        queue.add(decor)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 220) {
+            val cur = queue.removeFirst()
+            visited++
+            if (cur.visibility != View.VISIBLE) continue
+            val name = safeResEntryName(cur)
+            if (cur is TextView && name != null && (name.contains("action_bar_title") || name.contains("action_bar_large_title"))) {
+                val t = cur.text?.toString()?.trim()
+                if (!t.isNullOrEmpty() && !t.contains(' ')) return t
+            }
+            if (cur is ViewGroup) {
+                for (i in 0 until cur.childCount) queue.add(cur.getChildAt(i))
+            }
+        }
+        return null
+    }
+
+    private fun openHdAvatarViewer(activity: Activity, thumbUrl: String) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val visibleUser = findVisibleUsernameOnScreen(activity)
+        val hdUrl = avatarDirectory.lookupByThumbPath(urlPathKey(thumbUrl))
+            ?: avatarDirectory.lookupByUsername(visibleUser)
+            ?: thumbUrl
+        hdAvatarOpenedCount.incrementAndGet()
+        Log.i(TAG, "HD avatar viewer opened (user=${visibleUser ?: "unknown"}, hd=${hdUrl != thumbUrl})")
+
+        val ru = isRussianLocale(activity)
+        val imgView = ImageView(activity).apply {
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(0xFF000000.toInt())
+            val size = dpFor(activity, 320)
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, size)
+        }
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(if (visibleUser != null) "@$visibleUser" else if (ru) "Фото профиля (HD)" else "Profile Photo (HD)")
+            .setView(imgView)
+            .setPositiveButton(if (ru) "Скачать" else "Download") { _, _ ->
+                val base = (visibleUser ?: "avatar").replace(FILENAME_UNSAFE_REGEX, "_").ifEmpty { "avatar" }
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val fileName = "${base}_avatar_${stamp}.jpg"
+                val appCtx = activity.applicationContext
+                downloadExecutor.execute {
+                    val ok = downloadToDownloads(appCtx, hdUrl, fileName, false)
+                    mainHandler.post {
+                        val msg = if (ok) {
+                            if (ru) "Аватарка сохранена в Downloads/Romagram" else "Avatar saved to Downloads/Romagram"
+                        } else {
+                            if (ru) "Не удалось скачать аватарку" else "Failed to download avatar"
+                        }
+                        Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .setNegativeButton(if (ru) "Закрыть" else "Close", null)
+            .create()
+        dialog.show()
+
+        downloadExecutor.execute {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(hdUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 15000
+                    instanceFollowRedirects = true
+                }
+                conn.connect()
+                if (conn.responseCode in 200..299) {
+                    val bytes = conn.inputStream.use { it.readBytes() }
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    if (bmp != null) {
+                        mainHandler.post {
+                            if (dialog.isShowing) imgView.setImageBitmap(bmp)
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "HD avatar load failed: ${t.javaClass.simpleName}: ${t.message}")
+            } finally {
+                try { conn?.disconnect() } catch (_: Throwable) {}
+            }
+        }
+    }
+
+    @JvmStatic
+    fun onAutoplayBlocked() {
+        autoplayBlockedCount.incrementAndGet()
+        if (!autoplayBlockedLogged) {
+            autoplayBlockedLogged = true
+            Log.i(TAG, "Feed video autoplay blocked")
+        }
+    }
+
+    @JvmStatic
+    fun formatExactTimestamp(timestampSec: Double, nowSec: Double): String? {
+        if (!RomagramPrefs.cachedExactTimestamps) return null
+        val ctx = appContextRef
+        val locs = ctx?.resources?.configuration?.locales
+        val locale = if (locs != null && !locs.isEmpty) locs.get(0) else Locale.getDefault()
+        val formatted = UxFeatureRules.formatExactTimestamp(timestampSec, nowSec, locale) ?: return null
+        exactTimestampsFormattedCount.incrementAndGet()
+        return formatted
+    }
+
+    private fun loadAntiDeleteStoreLocked(ctx: Context) {
+        if (antiDeleteLoaded) return
+        synchronized(reflectionLock) {
+            if (antiDeleteLoaded) return
+            try {
+                val f = File(ctx.filesDir, ANTI_DELETE_FILE)
+                if (f.isFile && f.length() in 1..2_000_000L) {
+                    directAntiDeleteStore.loadFromJsonString(f.readText(Charsets.UTF_8))
+                }
+            } catch (_: Throwable) {
+            }
+            antiDeleteLoaded = true
+        }
+    }
+
+    private fun persistAntiDeleteStoreAsync(ctx: Context) {
+        val snapshot = directAntiDeleteStore.toJsonString()
+        bgExecutor.execute {
+            try {
+                val f = File(ctx.filesDir, ANTI_DELETE_FILE)
+                f.writeText(snapshot, Charsets.UTF_8)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun ensureDirectStoreReflection(store: Any) {
+        if (directStoreReflectionReady) return
+        synchronized(reflectionLock) {
+            if (directStoreReflectionReady) return
+            val cl = store.javaClass.classLoader
+            val threadKeyCls = loadHostClass("com.instagram.model.direct.DirectThreadKey", cl)
+            val threadEntryCls = loadHostClass("X.02Il", cl)
+            val msgCls = loadHostClass("X.02Qa", cl)
+            val msgBaseCls = loadHostClass("X.08p7", cl)
+            val sessionCls = loadHostClass("com.instagram.common.session.UserSession", cl)
+            val userHelperCls = loadHostClass("X.02jb", cl)
+            val selfUserCls = loadHostClass("X.02gr", cl)
+            val updateEventCls = loadHostClass("X.00EL", cl)
+            val eventTypeCls = loadHostClass("X.05EI", cl)
+            val busCls = loadHostClass("X.04sp", cl)
+            if (threadKeyCls != null) {
+                dsA0fMethod = findMethodSafe(store.javaClass, "A0f", threadKeyCls)
+            }
+            dsA09Field = findFieldSafe(store.javaClass, "A09")
+            dsA0CField = findFieldSafe(store.javaClass, "A0C")
+            threadEntryA0IMethod = findMethodSafe(threadEntryCls, "A0I", String::class.java)
+            msgA0FMethod = findMethodSafe(msgCls, "A0F", String::class.java)
+            if (selfUserCls != null) {
+                msgA2AMethod = findMethodSafe(msgCls, "A2A", selfUserCls)
+            }
+            msgTextField = findFieldSafe(msgBaseCls, "A18")
+            if (sessionCls != null) {
+                userHelperA01Method = findMethodSafe(userHelperCls, "A01", sessionCls)
+            }
+            if (updateEventCls != null && eventTypeCls != null && threadKeyCls != null) {
+                updateEventCtor = updateEventCls.getDeclaredConstructor(
+                    eventTypeCls,
+                    threadKeyCls,
+                    List::class.java,
+                    List::class.java,
+                    List::class.java,
+                    Boolean::class.javaPrimitiveType
+                ).apply { isAccessible = true }
+                updateEventTypeReplace = findFieldSafe(eventTypeCls, "A0B")?.get(null)
+            }
+            busPublishMethod = findMethodSafe(busCls, "Ghh", Any::class.java)
+            directStoreReflectionReady = true
+        }
+    }
+
+    @JvmStatic
+    fun onDirectMessageRemove(store: Any?, threadKey: Any?, messageId: String?, clientContext: String?): Boolean {
+        if (!RomagramPrefs.cachedDirectAntiDelete || store == null || threadKey == null) return false
+        val id = messageId ?: return false
+        return try {
+            ensureDirectStoreReflection(store)
+            val entry = dsA0fMethod?.invoke(store, threadKey) ?: return false
+            val msg = threadEntryA0IMethod?.invoke(entry, id) ?: return false
+            val session = dsA0CField?.get(store)
+            val selfUser = if (session != null) userHelperA01Method?.invoke(null, session) else null
+            if (selfUser != null && msgA2AMethod?.invoke(msg, selfUser) == true) {
+                // Allow removing our own unsent messages normally.
+                return false
+            }
+            val oldText = try { msgTextField?.get(msg) as? String } catch (_: Throwable) { null }
+            val ru = isRussianLocale(appContextRef)
+            val marked = DirectFeatureRules.markDeletedText(oldText, ru)
+            if (marked != oldText) {
+                msgA0FMethod?.invoke(msg, marked)
+            }
+            directAntiDeleteStore.record(id, threadKey.toString(), oldText)
+            appContextRef?.let { persistAntiDeleteStoreAsync(it) }
+            val ctor = updateEventCtor
+            val eventType = updateEventTypeReplace
+            val bus = dsA09Field?.get(store)
+            val publish = busPublishMethod
+            if (ctor != null && eventType != null && bus != null && publish != null) {
+                val ev = ctor.newInstance(
+                    eventType,
+                    threadKey,
+                    null,
+                    null,
+                    java.util.Collections.singletonList(msg),
+                    false
+                )
+                publish.invoke(bus, ev)
+            }
+            directAntiDeleteCount.incrementAndGet()
+            Log.i(TAG, "Kept unsent Direct message (id=${id.take(12)})")
+            true
+        } catch (t: Throwable) {
+            Log.w(TAG, "Anti-delete fallback: ${t.javaClass.simpleName}: ${t.message}")
+            false
+        }
+    }
+
+    @JvmStatic
+    fun rewriteViewOnceMode(mode: String?): String? {
+        if (!RomagramPrefs.cachedDirectViewOnce) return mode
+        val rewritten = DirectFeatureRules.rewriteViewOnceMode(mode)
+        if (rewritten != mode) {
+            directViewOnceUnlockedCount.incrementAndGet()
+        }
+        return rewritten
+    }
+
+    private fun ensureVisualFields(visualItem: Any, controller: Any) {
+        if (visualFieldsReady) return
+        synchronized(reflectionLock) {
+            if (visualFieldsReady) return
+            val viCls = visualItem.javaClass
+            visualItemPhotoField = findFieldSafe(viCls, "A04")
+            visualItemMediaField = findFieldSafe(viCls, "A09")
+            visualItemR5Field = findFieldSafe(viCls, "A07")
+            val r5Cls = loadHostClass("X.01r5", viCls.classLoader)
+            visualItemVideoUrlField = findFieldSafe(r5Cls, "A0G")
+            val cCls = controller.javaClass
+            visualCtrlActivityField = findFieldSafe(cCls, "A0F")
+            visualCtrlRootField = findFieldSafe(cCls, "rootView")
+            visualCtrlContentField = findFieldSafe(cCls, "contentView")
+            visualFieldsReady = true
+        }
+    }
+
+    @JvmStatic
+    fun onDirectVisualMessageBound(msg: Any?, visualItem: Any?, controller: Any?) {
+        if (!RomagramPrefs.cachedDirectViewOnce || visualItem == null || controller == null) return
+        try {
+            ensureVisualFields(visualItem, controller)
+            val photoUrl = extractImageUrlString(visualItemPhotoField?.get(visualItem))
+            val r5 = visualItemR5Field?.get(visualItem)
+            val videoUrl = (visualItemVideoUrlField?.get(r5) as? String)?.takeIf { it.startsWith("http") }
+            if (photoUrl.isNullOrEmpty() && videoUrl.isNullOrEmpty()) return
+            visualMediaByController[controller] = photoUrl to videoUrl
+            val root = (visualCtrlContentField?.get(controller) as? View)
+                ?: (visualCtrlRootField?.get(controller) as? View)
+                ?: return
+            if (visualViewerListenerAttached.addIfAbsent(root)) {
+                root.isLongClickable = true
+                root.setOnLongClickListener { v ->
+                    val pair = visualMediaByController[controller] ?: return@setOnLongClickListener false
+                    val act = (visualCtrlActivityField?.get(controller) as? Activity)
+                        ?: (v.context as? Activity)
+                        ?: currentActivity?.get()
+                        ?: return@setOnLongClickListener false
+                    val entry = MediaEntry(
+                        key = "visual_${System.currentTimeMillis()}",
+                        username = "direct_visual",
+                        aliases = emptySet(),
+                        fullName = "",
+                        caption = "",
+                        mediaType = if (pair.second != null) 2 else 1,
+                        imageUrl = pair.first,
+                        videoUrl = pair.second,
+                        slides = listOf(MediaSlide(pair.first, pair.second)),
+                        matchPaths = emptySet(),
+                        order = 0L,
+                        addedAt = System.currentTimeMillis()
+                    )
+                    try { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } catch (_: Throwable) {}
+                    startMediaDownload(act, entry, entry.slides)
+                    true
+                }
+            }
+            // Also index into mediaCache for the standard download button flow.
+            val paths = LinkedHashSet<String>()
+            if (!photoUrl.isNullOrEmpty()) paths.add(urlPathKey(photoUrl))
+            if (!videoUrl.isNullOrEmpty()) paths.add(urlPathKey(videoUrl))
+            mediaCache.putAll(listOf(
+                MediaEntry(
+                    key = "dv_${paths.firstOrNull()?.hashCode() ?: System.identityHashCode(visualItem)}",
+                    username = "direct_visual",
+                    aliases = emptySet(),
+                    fullName = "",
+                    caption = "",
+                    mediaType = if (videoUrl != null) 2 else 1,
+                    imageUrl = photoUrl,
+                    videoUrl = videoUrl,
+                    slides = listOf(MediaSlide(photoUrl, videoUrl)),
+                    matchPaths = paths,
+                    order = 0L,
+                    addedAt = System.currentTimeMillis()
+                )
+            ))
+        } catch (t: Throwable) {
+            Log.w(TAG, "Direct visual bind failed: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
@@ -926,7 +1440,8 @@ object RomagramRuntime {
         if (!GhostModeRules.shouldBlockDirectMutationType(
                 type = type,
                 ghostDirect = RomagramPrefs.cachedGhostDirect,
-                ghostScreenshot = RomagramPrefs.cachedGhostScreenshot
+                ghostScreenshot = RomagramPrefs.cachedGhostScreenshot,
+                directViewOnce = RomagramPrefs.cachedDirectViewOnce
             )
         ) {
             return false
@@ -1976,7 +2491,7 @@ object RomagramRuntime {
         try {
             indexExecutor.execute {
                 try {
-                    val added = MediaIndexer.indexParsedDocs(url, docs, mediaCache, userDirectory)
+                    val added = MediaIndexer.indexParsedDocs(url, docs, mediaCache, userDirectory, avatarDirectory)
                     if (added > 0) {
                         val path = url.substringAfter("i.instagram.com", "").substringBefore('?')
                         Log.i(TAG, "Indexed $added media reference(s) from $path (cache=${mediaCache.size()})")
@@ -1995,7 +2510,7 @@ object RomagramRuntime {
         try {
             indexExecutor.execute {
                 try {
-                    val added = MediaIndexer.indexRawBytes(url, bytes, length, mediaCache, userDirectory)
+                    val added = MediaIndexer.indexRawBytes(url, bytes, length, mediaCache, userDirectory, avatarDirectory)
                     if (added > 0) {
                         val path = url.substringAfter("i.instagram.com", "").substringBefore('?')
                         Log.i(TAG, "Indexed $added media reference(s) from $path (cache=${mediaCache.size()})")

@@ -124,4 +124,28 @@ class MediaIndexerTest {
         assertEquals(1, cache.size())
         assertEquals("3", cache.snapshotDescending()[0].key)
     }
+
+    @Test
+    fun avatarDirectoryIndexesHdUrlsByUsernameUserIdAndThumbPath() {
+        val json = """
+            {
+              "user": {
+                "pk": "777",
+                "username": "Alice_HD",
+                "profile_pic_url": "https://cdn.ig/thumb.jpg?stp=s150",
+                "hd_profile_pic_url_info": {"url": "https://cdn.ig/hd_full.jpg?stp=s1080"}
+              }
+            }
+        """.trimIndent()
+        val avatars = AvatarDirectory(10)
+        val cache = MediaCache(10)
+        val users = UserDirectory(10)
+        val raw = JSONObject(json).toString().toByteArray(Charsets.UTF_8)
+        MediaIndexer.indexRawBytes("https://i.instagram.com/api/v1/users/777/info/", raw, raw.size, cache, users, avatars)
+        assertEquals("https://cdn.ig/hd_full.jpg?stp=s1080", avatars.lookupByUsername("alice_hd"))
+        assertEquals("https://cdn.ig/hd_full.jpg?stp=s1080", avatars.lookupByUserId("777"))
+        assertEquals("https://cdn.ig/hd_full.jpg?stp=s1080", avatars.lookupByThumbPath("https://cdn.ig/thumb.jpg"))
+        avatars.trimTo(0)
+        assertEquals(0, avatars.size())
+    }
 }

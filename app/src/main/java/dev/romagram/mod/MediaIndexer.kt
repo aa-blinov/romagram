@@ -114,6 +114,73 @@ class MediaCache(private val maxSize: Int = 300) {
     }
 }
 
+/** Bounded LRU directory mapping usernames, user IDs and thumbnail paths to HD avatar URLs. */
+class AvatarDirectory(private val maxSize: Int = 2000) {
+    private val byUsername = lruMap()
+    private val byUserId = lruMap()
+    private val byThumbPath = lruMap()
+
+    private fun lruMap() = object : LinkedHashMap<String, String>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+            size > maxSize
+    }
+
+    @Synchronized
+    fun putAll(
+        usernames: Map<String, String>,
+        userIds: Map<String, String>,
+        thumbPaths: Map<String, String>
+    ) {
+        for ((k, v) in usernames) byUsername[k] = v
+        for ((k, v) in userIds) byUserId[k] = v
+        for ((k, v) in thumbPaths) byThumbPath[k] = v
+    }
+
+    @Synchronized
+    fun lookupByUsername(username: String?): String? {
+        if (username.isNullOrEmpty()) return null
+        return byUsername[username.lowercase(Locale.US)]
+    }
+
+    @Synchronized
+    fun lookupByUserId(userId: String?): String? {
+        if (userId.isNullOrEmpty()) return null
+        return byUserId[userId]
+    }
+
+    @Synchronized
+    fun lookupByThumbPath(pathKey: String?): String? {
+        if (pathKey.isNullOrEmpty()) return null
+        return byThumbPath[pathKey]
+    }
+
+    @Synchronized
+    fun size(): Int = byUsername.size
+
+    @Synchronized
+    fun trimTo(limit: Int) {
+        val target = limit.coerceAtLeast(0)
+        trimMap(byUsername, target)
+        trimMap(byUserId, target)
+        trimMap(byThumbPath, target)
+    }
+
+    private fun trimMap(map: LinkedHashMap<String, String>, target: Int) {
+        val it = map.entries.iterator()
+        while (map.size > target && it.hasNext()) {
+            it.next()
+            it.remove()
+        }
+    }
+
+    @Synchronized
+    fun clear() {
+        byUsername.clear()
+        byUserId.clear()
+        byThumbPath.clear()
+    }
+}
+
 /**
  * Pure-JVM media indexer and candidate scorer. Skips heavy non-user JSON
  * subtrees, batches UserDirectory writes to a single lock per response, and
@@ -132,17 +199,56 @@ object MediaIndexer {
     fun normalizeCaption(caption: String): String =
         if (caption.isEmpty()) "" else caption.replace(WHITESPACE_REGEX, " ").trim().lowercase(Locale.US)
 
+    private fun avatarPathKey(url: String): String {
+        val q = url.indexOf('?')
+        val h = url.indexOf('#')
+        val end = when {
+            q >= 0 && h >= 0 -> minOf(q, h)
+            q >= 0 -> q
+            h >= 0 -> h
+            else -> url.length
+        }
+        return if (end == url.length) url else url.substring(0, end)
+    }
+
+    private fun bestHdAvatarUrl(node: JSONObject): String? {
+        val hdInfoUrl = node.optJSONObject("hd_profile_pic_url_info")?.optString("url", "")
+        if (!hdInfoUrl.isNullOrEmpty() && hdInfoUrl.startsWith("http")) return hdInfoUrl
+        val hdVersions = node.optJSONArray("hd_profile_pic_versions")
+        if (hdVersions != null) {
+            var best: String? = null
+            var bestArea = -1L
+            for (i in 0 until hdVersions.length()) {
+                val o = hdVersions.optJSONObject(i) ?: continue
+                val u = o.optString("url", "")
+                if (u.isEmpty() || !u.startsWith("http")) continue
+                val area = o.optInt("width", 0).toLong() * o.optInt("height", 0).toLong()
+                if (area > bestArea) {
+                    bestArea = area
+                    best = u
+                }
+            }
+            if (best != null) return best
+        }
+        val pic = node.optString("profile_pic_url", "")
+        return if (pic.startsWith("http")) pic else null
+    }
+
     fun indexParsedDocs(
         url: String,
         docs: List<JSONObject>,
         mediaCache: MediaCache,
-        userDirectory: UserDirectory
+        userDirectory: UserDirectory,
+        avatarDirectory: AvatarDirectory? = null
     ): Int {
         if (docs.isEmpty()) return 0
         val directorySource = isDirectorySource(url)
         val localUsers = HashMap<String, String>()
+        val avatarByUser = if (avatarDirectory != null) HashMap<String, String>() else null
+        val avatarById = if (avatarDirectory != null) HashMap<String, String>() else null
+        val avatarByThumb = if (avatarDirectory != null) HashMap<String, String>() else null
         for (i in docs.indices) {
-            collectUsers(docs[i], localUsers)
+            collectUsers(docs[i], localUsers, avatarByUser, avatarById, avatarByThumb)
         }
         val found = ArrayList<MediaEntry>()
         for (i in docs.indices) {
@@ -150,6 +256,15 @@ object MediaIndexer {
         }
         if (localUsers.isNotEmpty() && (directorySource || found.isNotEmpty())) {
             userDirectory.putAll(localUsers)
+        }
+        if (avatarDirectory != null &&
+            (!avatarByUser.isNullOrEmpty() || !avatarById.isNullOrEmpty() || !avatarByThumb.isNullOrEmpty())
+        ) {
+            avatarDirectory.putAll(
+                avatarByUser ?: emptyMap(),
+                avatarById ?: emptyMap(),
+                avatarByThumb ?: emptyMap()
+            )
         }
         if (found.isNotEmpty()) {
             mediaCache.putAll(found)
@@ -162,13 +277,17 @@ object MediaIndexer {
         bytes: ByteArray,
         length: Int,
         mediaCache: MediaCache,
-        userDirectory: UserDirectory
+        userDirectory: UserDirectory,
+        avatarDirectory: AvatarDirectory? = null
     ): Int {
         if (length <= 0) return 0
         val text = String(bytes, 0, length, Charsets.UTF_8)
         val textLen = text.length
         val directorySource = isDirectorySource(url)
         val localUsers = HashMap<String, String>()
+        val avatarByUser = if (avatarDirectory != null) HashMap<String, String>() else null
+        val avatarById = if (avatarDirectory != null) HashMap<String, String>() else null
+        val avatarByThumb = if (avatarDirectory != null) HashMap<String, String>() else null
         val found = ArrayList<MediaEntry>()
         var pos = 0
         while (pos <= textLen) {
@@ -178,7 +297,8 @@ object MediaIndexer {
                 val hasMediaHints = containsRange(text, pos, end, "\"image_versions2\"") ||
                     containsRange(text, pos, end, "\"video_versions\"") ||
                     containsRange(text, pos, end, "\"carousel_media\"")
-                val hasUserHint = directorySource && containsRange(text, pos, end, "\"username\"")
+                val hasUserHint = (directorySource && containsRange(text, pos, end, "\"username\"")) ||
+                    (avatarDirectory != null && containsRange(text, pos, end, "\"hd_profile_pic_url_info\""))
                 if (hasMediaHints || hasUserHint) {
                     val line = if (pos == 0 && end == textLen) text else text.substring(pos, end)
                     val root = try {
@@ -188,7 +308,7 @@ object MediaIndexer {
                         pos = nl + 1
                         continue
                     }
-                    collectUsers(root, localUsers)
+                    collectUsers(root, localUsers, avatarByUser, avatarById, avatarByThumb)
                     if (hasMediaHints) {
                         walkMedia(root, "", "", localUsers, userDirectory, found)
                     }
@@ -199,6 +319,15 @@ object MediaIndexer {
         }
         if (localUsers.isNotEmpty()) {
             userDirectory.putAll(localUsers)
+        }
+        if (avatarDirectory != null &&
+            (!avatarByUser.isNullOrEmpty() || !avatarById.isNullOrEmpty() || !avatarByThumb.isNullOrEmpty())
+        ) {
+            avatarDirectory.putAll(
+                avatarByUser ?: emptyMap(),
+                avatarById ?: emptyMap(),
+                avatarByThumb ?: emptyMap()
+            )
         }
         if (found.isNotEmpty()) {
             mediaCache.putAll(found)
@@ -229,16 +358,35 @@ object MediaIndexer {
         else -> false
     }
 
-    private fun collectUsers(node: Any?, localUsers: HashMap<String, String>) {
+    private fun collectUsers(
+        node: Any?,
+        localUsers: HashMap<String, String>,
+        avatarByUser: HashMap<String, String>? = null,
+        avatarById: HashMap<String, String>? = null,
+        avatarByThumb: HashMap<String, String>? = null
+    ) {
         when (node) {
             is JSONObject -> {
                 val un = node.optString("username", "")
+                val hdUrl = if (avatarByUser != null) bestHdAvatarUrl(node) else null
                 if (un.isNotEmpty() && !un.startsWith("http")) {
                     for (i in USER_ID_KEYS.indices) {
                         val v = node.optString(USER_ID_KEYS[i], "")
                         if (v.isNotEmpty() && v != "0" && !localUsers.containsKey(v)) {
                             localUsers[v] = un
                         }
+                        if (hdUrl != null && v.isNotEmpty() && v != "0") {
+                            avatarById?.put(v, hdUrl)
+                        }
+                    }
+                    if (hdUrl != null) {
+                        avatarByUser?.put(un.lowercase(Locale.US), hdUrl)
+                    }
+                }
+                if (hdUrl != null) {
+                    val thumb = node.optString("profile_pic_url", "")
+                    if (thumb.startsWith("http")) {
+                        avatarByThumb?.put(avatarPathKey(thumb), hdUrl)
                     }
                 }
                 val keys = node.keys()
@@ -247,7 +395,7 @@ object MediaIndexer {
                     if (shouldSkipUserSubtree(key)) continue
                     val value = node.opt(key)
                     if (value is JSONObject || value is JSONArray) {
-                        collectUsers(value, localUsers)
+                        collectUsers(value, localUsers, avatarByUser, avatarById, avatarByThumb)
                     }
                 }
             }
@@ -256,7 +404,7 @@ object MediaIndexer {
                 for (i in 0 until len) {
                     val value = node.opt(i)
                     if (value is JSONObject || value is JSONArray) {
-                        collectUsers(value, localUsers)
+                        collectUsers(value, localUsers, avatarByUser, avatarById, avatarByThumb)
                     }
                 }
             }

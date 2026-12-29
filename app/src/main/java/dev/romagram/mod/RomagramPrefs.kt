@@ -25,6 +25,12 @@ object RomagramPrefs {
     const val KEY_HIDE_META_AI = "pref_hide_meta_ai"
     const val KEY_CONFIRM_LIKE = "pref_confirm_like"
     const val KEY_CONFIRM_DIRECT_CALL = "pref_confirm_direct_call"
+    const val KEY_COPY_TEXT = "pref_copy_text"
+    const val KEY_HD_AVATAR = "pref_hd_avatar"
+    const val KEY_DISABLE_AUTOPLAY = "pref_disable_autoplay"
+    const val KEY_EXACT_TIMESTAMPS = "pref_exact_timestamps"
+    const val KEY_DIRECT_ANTI_DELETE = "pref_direct_anti_delete"
+    const val KEY_DIRECT_VIEW_ONCE = "pref_direct_view_once"
     const val KEY_FEED_QUALITY = "pref_feed_quality"
 
     const val KEY_CACHE_VERSION = "dexkit_cache_version_v2"
@@ -57,6 +63,12 @@ object RomagramPrefs {
         ToggleSpec(KEY_HIDE_META_AI, "Hide Meta AI", "Hide Meta AI button, ring and prompts in Search and Direct", false),
         ToggleSpec(KEY_CONFIRM_LIKE, "Confirm Like", "Ask confirmation before liking posts (tap and double-tap)", false),
         ToggleSpec(KEY_CONFIRM_DIRECT_CALL, "Confirm Direct Call", "Ask confirmation before starting audio or video calls in Direct", false),
+        ToggleSpec(KEY_COPY_TEXT, "Copy Captions & Bio", "Long-press captions, comments and profile bio to copy text", false),
+        ToggleSpec(KEY_HD_AVATAR, "HD Profile Picture", "Long-press a profile avatar to view and download in full HD", false),
+        ToggleSpec(KEY_DISABLE_AUTOPLAY, "Disable Video Autoplay", "Stop feed videos and Reels from autoplaying while scrolling", false),
+        ToggleSpec(KEY_EXACT_TIMESTAMPS, "Exact Post Dates", "Show exact date and time instead of relative timestamps", false),
+        ToggleSpec(KEY_DIRECT_ANTI_DELETE, "Direct: Keep Deleted", "Keep messages unsent by others and mark them as deleted", false),
+        ToggleSpec(KEY_DIRECT_VIEW_ONCE, "Direct: Unlimited View Once", "Keep disappearing photos and videos replayable and downloadable", false),
     )
 
     @Volatile
@@ -95,6 +107,12 @@ object RomagramPrefs {
     @JvmField @Volatile var cachedHideMetaAi = false
     @JvmField @Volatile var cachedConfirmLike = false
     @JvmField @Volatile var cachedConfirmDirectCall = false
+    @JvmField @Volatile var cachedCopyText = false
+    @JvmField @Volatile var cachedHdAvatar = false
+    @JvmField @Volatile var cachedDisableAutoplay = false
+    @JvmField @Volatile var cachedExactTimestamps = false
+    @JvmField @Volatile var cachedDirectAntiDelete = false
+    @JvmField @Volatile var cachedDirectViewOnce = false
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -142,6 +160,12 @@ object RomagramPrefs {
             KEY_HIDE_META_AI -> cachedHideMetaAi = value
             KEY_CONFIRM_LIKE -> cachedConfirmLike = value
             KEY_CONFIRM_DIRECT_CALL -> cachedConfirmDirectCall = value
+            KEY_COPY_TEXT -> cachedCopyText = value
+            KEY_HD_AVATAR -> cachedHdAvatar = value
+            KEY_DISABLE_AUTOPLAY -> cachedDisableAutoplay = value
+            KEY_EXACT_TIMESTAMPS -> cachedExactTimestamps = value
+            KEY_DIRECT_ANTI_DELETE -> cachedDirectAntiDelete = value
+            KEY_DIRECT_VIEW_ONCE -> cachedDirectViewOnce = value
         }
     }
 
@@ -164,6 +188,12 @@ object RomagramPrefs {
     fun isHideMetaAiEnabled(): Boolean = cachedHideMetaAi
     fun isConfirmLikeEnabled(): Boolean = cachedConfirmLike
     fun isConfirmDirectCallEnabled(): Boolean = cachedConfirmDirectCall
+    fun isCopyTextEnabled(): Boolean = cachedCopyText
+    fun isHdAvatarEnabled(): Boolean = cachedHdAvatar
+    fun isDisableAutoplayEnabled(): Boolean = cachedDisableAutoplay
+    fun isExactTimestampsEnabled(): Boolean = cachedExactTimestamps
+    fun isDirectAntiDeleteEnabled(): Boolean = cachedDirectAntiDelete
+    fun isDirectViewOnceEnabled(): Boolean = cachedDirectViewOnce
     fun feedQuality(): FeedQuality = feedQualityEnumCache
 
     fun isEnabled(key: String, default: Boolean = false): Boolean =

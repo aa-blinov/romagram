@@ -11,8 +11,8 @@ android {
         applicationId = "dev.romagram.mod"
         minSdk = 28
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.3.4"
+        versionCode = 14
+        versionName = "0.3.5"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

@@ -2,6 +2,26 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.3.5] - 2026-12-29
+
+### Added - Full Ghost Mode, Clean Feed, Hide Meta AI, UX/QOL suite, Direct enhancements, and anchor auto-resolver
+
+- **UX / QOL suite** (`UxFeatureRules.kt`, `UxFeatureRulesTest.kt`):
+  - **`Copy Captions & Bio`** (`pref_copy_text`): long-press captions (`IgTextLayoutView.setTextLayout`), comments, and profile bios (`IgTextView.setText`) to copy text to clipboard with haptic feedback and localized toast.
+  - **`HD Profile Picture`** (`pref_hd_avatar`): adds `AvatarDirectory` in `MediaIndexer` indexing `hd_profile_pic_url_info` / `hd_profile_pic_versions` by username, user ID, and thumbnail path; long-press profile avatars (`ReelAvatarWithBadgeView` / `CircularImageView`) to open a full HD viewer with Download.
+  - **`Disable Video Autoplay`** (`pref_disable_autoplay`): suppresses feed video and Reels autoplay on `X.03kU.A0K` and `X.03kU.A0A`.
+  - **`Exact Post Dates`** (`pref_exact_timestamps`): replaces relative timestamps in `X.03ea.A0A` with locale-aware exact date and time (`dd.MM.yyyy HH:mm` / `MMM d, yyyy, HH:mm`).
+- **Direct enhancements** (`DirectFeatureRules.kt`, `DirectFeatureRulesTest.kt`):
+  - **`Direct: Keep Deleted`** (`pref_direct_anti_delete`): intercepts `DirectThreadStoreImpl.Gtl` for incoming messages unsent by others, marks them `[Deleted]` / `[Удалено]`, refreshes the thread UI via `X.04sp.Ghh`, and persists metadata in a bounded LRU store (`filesDir/romagram_direct_deleted.json`).
+  - **`Direct: Unlimited View Once`** (`pref_direct_view_once`): disables local expiry (`X.01ZB.A01`), rewrites `once`/`replayable` modes to `permanent` (`X.02Qa.A0u`), blocks visual seen/replay mutations via `GhostModeRules`, indexes `/api/v1/direct_v2/{inbox,threads}/` media, and adds long-press download on `DirectVisualMessageViewerController.A09`.
+- **Previously committed feature pack and Ghost Mode completion included in `0.3.5`**:
+  - `Clean Feed`, `Hide Meta AI`, `Confirm Like`, `Confirm Direct Call`, `Ghost: Screenshot`, `Ghost: Online`, Direct visual/voice/replay mutation blocking (`X.05kt.A0H`), REST/Tigon Ghost blocking (`X.08e6.A0G`, `X.04fl`), and live preview seen blocking (`X.0Rja.A00`).
+  - Redesigned bilingual landing page (`site/`) in Meta / Instagram Prism Editorial style with dynamic GitHub Releases version sync.
+- **Anchor auto-resolver** (`PatchAnchors.kt`, `AnchorResolver.kt`, `AnchorResolverTest.kt`):
+  - Declarative structural anchors (strings, external refs, constants, field counts, method signatures) covering all 61 hooked classes and 76 patch sites without relying on obfuscated names.
+  - Added `--verify-anchors <host-apk>` and `--resolve-anchors <host-apk>` CLI modes to `:patcher`; verified `61/61 EXACT_UNIQUE` across 258,995 classes / 32 DEXs in ~3.5s.
+- Bumped module `versionCode` to 14 and `versionName` to `0.3.5`.
+
 ## [0.3.4] — 2026-12-29
 
 ### Added — Background Saver, optional FBNS/MQTT disable, re-enable guards and background memory trim

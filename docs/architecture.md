@@ -11,11 +11,16 @@ Romagram ships as a native embedded bytecode-patched Instagram build (via the `:
 | `patcher/.../ApkPatcher.kt` | Direct APK/DEX patcher using `dexlib2`: patches affected host DEXs, builds reachability-pruned `classes33.dex` with `Lsecondary/dex32/Canary;`, forbids reachable Xposed/DexKit references, filters `assets/dexopt/baseline.prof` for untouched DEXs, updates `dextricks` `metadata.txt` SHA-1s and `dex_manifest.txt`, and strips stale signatures/profm |
 | `patcher/.../BaselineProfileFilter.kt` | Filters ART `P010` baseline profiles so untouched DEX entries matching host ZIP CRC32 stay intact (`STORED`) |
 | `patcher/.../DexPatchPrimitives.kt` | Bytecode rewriting helpers: `renameAndStub`, `injectBeforeConstructorReturn`, `addOrWrapSetImageResource` (with inlined resource-ID guard) and `buildCanaryClass` |
-| `patcher/.../InstagramPatches.kt` | All 39 verified bytecode patch sites across 34 classes for Instagram 459.1.0.56.68 (versionCode 386514807), including `Carousel Start First`, Analytics2 batch drop, Tigon QPL short-circuit and inlined `cachedLinkifyComments` guard |
+| `patcher/.../InstagramPatches.kt` | All 76 verified bytecode patch sites across 61 classes for Instagram 459.1.0.56.68 (versionCode 386514807), including `Carousel Start First`, Analytics2 batch drop, Tigon QPL short-circuit, full Ghost Mode, Clean Feed, Hide Meta AI, Like/Call confirmation, UX/QOL hooks, and Direct Anti-Delete / View Once |
+| `patcher/.../PatchAnchors.kt` | Declarative structural anchor specifications (strings, external refs, constants, field counts, method signatures) covering all 61 hooked classes and 76 patch sites without relying on obfuscated names |
+| `patcher/.../AnchorResolver.kt` | Single-pass multi-DEX anchor matcher powering `--verify-anchors` and `--resolve-anchors` for porting Romagram to newer Instagram builds |
+| `app/.../UxFeatureRules.kt` | Pure-JVM rules for long-press caption/comment/bio copying, profile avatar view detection, and locale-aware exact post date formatting |
+| `app/.../DirectFeatureRules.kt` | Pure-JVM rules and bounded persistent LRU store (`DirectAntiDeleteStore`) for Direct Anti-Delete and View Once mode rewriting |
+| `app/.../GhostModeRules.kt` | Pure-JVM matcher for Ghost Mode Direct mutation types (`X.05kt.A0H`) and REST/Tigon Ghost paths |
 | `app/.../TelemetryUrlFilter.kt` | Pure-JVM zero-allocation telemetry host and path classifier used on `X.04fl` |
 | `app/.../EndpointClassifier.kt` | Pure-JVM zero-allocation `/api/v1/` classifier with pre-allocated singleton results for ad and indexable endpoints |
 | `app/.../ResponsePipeline.kt` | Pure-JVM `ExposedByteArrayOutputStream` (with `Adler32`), lazy `AdFilter`, `ResponseTransformer` (single-line fast path, ASCII marker prefilter and parsed-doc reuse), and `TransformDedupCache` |
-| `app/.../MediaIndexer.kt` | Pure-JVM single-pass user/media indexer, LRU `MediaCache` and `UserDirectory`, and pre-normalized download scoring |
+| `app/.../MediaIndexer.kt` | Pure-JVM single-pass user/media indexer, LRU `MediaCache`, `UserDirectory` and `AvatarDirectory`, and pre-normalized download scoring |
 | `app/.../FeedQuality.kt` | Feed post quality levels, `Arrays.fill` padding and allocation-free JSON candidate rewriter |
 | `app/.../Bounds.kt` | `BoundedIdentitySet` identity-keyed guard set and lock-free `IdentityRingCache` for hot passthrough checks |
 | `app/.../RomagramPrefs.kt` | Toggle keys, defaults, metadata, hot-path immutable snapshot plus lock-free typed flags and SharedPreferences access inside Instagram's data directory |

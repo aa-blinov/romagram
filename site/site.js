@@ -79,6 +79,10 @@
       fGhostShotD: "Suppresses screenshot notifications in Direct disappearing and Vanish mode threads.",
       fGhostOnlineT: "Ghost: Online",
       fGhostOnlineD: "Hides online and active status by blocking the DGW presence stream.",
+      fAntiDeleteT: "Direct: Keep Deleted",
+      fAntiDeleteD: "Keeps messages unsent by others locally and marks them as deleted instead of removing them.",
+      fViewOnceT: "Direct: Unlimited View Once",
+      fViewOnceD: "Keeps disappearing photos and videos replayable, suppresses seen and replay signals, and adds long-press download.",
       fAnalyticsT: "Disable Analytics",
       fAnalyticsD: "Blocks telemetry endpoints, Analytics2 batches, native Falco uploads, MQTT analytics, and crash pings while letting essential onboarding and consent state through.",
       fRemoveAdsT: "Remove Ads",
@@ -101,10 +105,18 @@
       fBrowserD: "Opens web links in your system browser instead of the in-app browser.",
       fLinksT: "Clickable Links",
       fLinksD: "Turns plain URLs inside comments and text views into tappable links.",
+      fCopyTextT: "Copy Captions and Bio",
+      fCopyTextD: "Long-press captions, comments, and profile bios to copy text straight to the clipboard.",
+      fHdAvatarT: "HD Profile Picture",
+      fHdAvatarD: "Long-press any profile avatar to view it in full HD and save it to Downloads/Romagram.",
+      fExactDatesT: "Exact Post Dates",
+      fExactDatesD: "Replaces relative post timestamps with exact local date and time.",
       fDownloadT: "One-Tap Downloads",
       fDownloadD: "Adds a native Download item to post, Reel, and Story menus, saving files through MediaStore to Downloads/Romagram.",
       fFeedQualityT: "Feed Post Quality",
       fFeedQualityD: "Select Auto (untouched), 480p data saver, 720p balanced, or 1080p high quality per post.",
+      fNoAutoplayT: "Disable Video Autoplay",
+      fNoAutoplayD: "Stops feed videos and Reels from autoplaying while scrolling to save data and battery.",
       fUploadT: "High Quality Upload",
       fUploadD: "Raises client video transcode bitrate from 9 Mbps to 12 Mbps. Instagram servers may still re-encode published videos.",
       fBgSaverT: "Background Saver",
@@ -224,6 +236,10 @@
       fGhostShotD: "Подавляет уведомления о скриншотах в исчезающих чатах и режиме Vanish.",
       fGhostOnlineT: "Ghost: Online",
       fGhostOnlineD: "Скрывает статус «в сети», блокируя поток присутствия DGW.",
+      fAntiDeleteT: "Direct: Keep Deleted",
+      fAntiDeleteD: "Сохраняет сообщения, которые удалил собеседник, и помечает их как удалённые.",
+      fViewOnceT: "Direct: Unlimited View Once",
+      fViewOnceD: "Оставляет исчезающие фото и видео доступными для повторного просмотра и скачивания по долгому нажатию.",
       fAnalyticsT: "Disable Analytics",
       fAnalyticsD: "Блокирует эндпоинты телеметрии, пакеты Analytics2, выгрузки Falco, аналитику MQTT и пинги сбоев, пропуская только важные события онбординга и согласий.",
       fRemoveAdsT: "Remove Ads",
@@ -246,10 +262,18 @@
       fBrowserD: "Открывает ссылки в системном браузере вместо встроенного окна Instagram.",
       fLinksT: "Clickable Links",
       fLinksD: "Делает обычные URL-адреса в комментариях и текстовых блоках кликабельными.",
+      fCopyTextT: "Copy Captions and Bio",
+      fCopyTextD: "Копирует подписи к постам, комментарии и биографию профиля по долгому нажатию.",
+      fHdAvatarT: "HD Profile Picture",
+      fHdAvatarD: "Открывает аватарку профиля в полном HD по долгому нажатию с кнопкой сохранения в Downloads/Romagram.",
+      fExactDatesT: "Exact Post Dates",
+      fExactDatesD: "Показывает точную дату и время публикации вместо относительного времени.",
       fDownloadT: "Загрузка в одно касание",
       fDownloadD: "Добавляет пункт «Скачать» в меню постов, Reels и историй. Сохраняет файлы через MediaStore в Downloads/Romagram.",
       fFeedQualityT: "Качество постов в ленте",
       fFeedQualityD: "Выбор Auto (без изменений), 480p (экономия трафика), 720p (баланс) или 1080p (высокое качество).",
+      fNoAutoplayT: "Disable Video Autoplay",
+      fNoAutoplayD: "Отключает автозапуск видео и Reels в ленте при прокрутке для экономии батареи и трафика.",
       fUploadT: "High Quality Upload",
       fUploadD: "Поднимает битрейт перекодирования видео на телефоне с 9 до 12 Мбит/с. Серверы Instagram всё равно могут сжать итоговый ролик.",
       fBgSaverT: "Background Saver",
@@ -335,7 +359,7 @@
   }
 
   var currentLang = initialLang();
-  var currentVersion = document.documentElement.getAttribute("data-version") || "0.3.4";
+  var currentVersion = document.documentElement.getAttribute("data-version") || "0.3.5";
 
   function formatTemplate(text) {
     return String(text).replace(/\{version\}/g, currentVersion);

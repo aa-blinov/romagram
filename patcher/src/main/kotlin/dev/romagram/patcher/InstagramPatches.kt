@@ -93,6 +93,14 @@ class InstagramPatches {
         "LX/05kt;",
         "LX/0Rja;",
         "LX/07fp;",
+        "Lcom/instagram/ui/widget/textview/IgTextLayoutView;",
+        "Lcom/instagram/reels/ui/views/reelavatar/view/shared/ReelAvatarWithBadgeView;",
+        "LX/03kU;",
+        "LX/03ea;",
+        "Lcom/instagram/direct/store/impl/DirectThreadStoreImpl;",
+        "LX/01ZB;",
+        "LX/02Qa;",
+        "Linstagram/features/direct/visual/internal/DirectVisualMessageViewerController;",
     )
 
     val expectedSites: Set<String> = setOf(
@@ -162,6 +170,16 @@ class InstagramPatches {
         "X.08e6.A0G",
         "X.0Rja.A00",
         "X.07fp.A04",
+        "IgTextLayoutView.setTextLayout",
+        "ReelAvatarWithBadgeView.setSingleAvatarUrlAndVisibility",
+        "IgImageView.setUrl",
+        "X.03kU.A0K",
+        "X.03kU.A0A",
+        "X.03ea.A0A",
+        "DirectThreadStoreImpl.Gtl",
+        "X.01ZB.A01",
+        "X.02Qa.A0u",
+        "DirectVisualMessageViewerController.A09",
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -186,10 +204,15 @@ class InstagramPatches {
                 appliedSites += "IgSimpleImageView.setImageResource"
                 addOrWrapSetImageResource(cls)
             }
-            "Lcom/instagram/common/ui/widget/imageview/IgImageView;" -> {
-                appliedSites += "IgImageView.setImageResource"
-                addOrWrapSetImageResource(cls)
-            }
+            "Lcom/instagram/common/ui/widget/imageview/IgImageView;" -> patchIgImageView(cls)
+            "Lcom/instagram/ui/widget/textview/IgTextLayoutView;" -> patchIgTextLayoutView(cls)
+            "Lcom/instagram/reels/ui/views/reelavatar/view/shared/ReelAvatarWithBadgeView;" -> patchReelAvatarView(cls)
+            "LX/03kU;" -> patchFeedVideoAutoplay(cls)
+            "LX/03ea;" -> patchExactTimestamp(cls)
+            "Lcom/instagram/direct/store/impl/DirectThreadStoreImpl;" -> patchDirectAntiDelete(cls)
+            "LX/01ZB;" -> patchDirectViewOnceExpired(cls)
+            "LX/02Qa;" -> patchDirectViewOnceMode(cls)
+            "Linstagram/features/direct/visual/internal/DirectVisualMessageViewerController;" -> patchDirectVisualViewer(cls)
             "LX/01ga;" -> patchGhostStories(cls)
             "LX/03Yu;" -> patchGhostTyping(cls)
             "LX/0Arh;" -> patchGhostDirect(cls)
@@ -380,7 +403,8 @@ class InstagramPatches {
         val hookRef = methodRef(RUNTIME_CLASS, "onIgTextViewSetText", listOf("Landroid/widget/TextView;", "Ljava/lang/CharSequence;"), "V")
         val hideMetaAiFlag = fieldRef(PREFS_CLASS, "cachedHideMetaAi", "Z")
         val linkifyFlag = fieldRef(PREFS_CLASS, "cachedLinkifyComments", "Z")
-        // locals: v0 = cached flags; skip Kotlin dispatch completely when both toggles are off.
+        val copyFlag = fieldRef(PREFS_CLASS, "cachedCopyText", "Z")
+        // locals: v0 = cached flags; skip Kotlin dispatch completely when all toggles are off.
         val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
             b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, hideMetaAiFlag))
             b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
@@ -389,7 +413,10 @@ class InstagramPatches {
             b.addLabel("call_orig")
             b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
             b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, linkifyFlag))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 0, b.getLabel("call_after")))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, copyFlag))
             b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("done")))
+            b.addLabel("call_after")
             b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, hookRef))
             b.addLabel("done")
             b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
@@ -1392,5 +1419,254 @@ class InstagramPatches {
         }
         appliedSites += "X.07fp.A04"
         return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchIgImageView(cls: ClassDef): ClassDef {
+        appliedSites += "IgImageView.setImageResource"
+        val withIcon = addOrWrapSetImageResource(cls)
+        val m = findVirtual(withIcon, "setUrl", listOf("LX/01nS;"), "V")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedHdAvatar", "Z")
+        val hookRef = methodRef(
+            RUNTIME_CLASS,
+            "onIgImageViewSetUrl",
+            listOf("Landroid/view/View;", "Ljava/lang/Object;"),
+            "V"
+        )
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("done")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, hookRef))
+            b.addLabel("done")
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "IgImageView.setUrl"
+        return replaceMethods(withIcon, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchIgTextLayoutView(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "setTextLayout", listOf("Landroid/text/Layout;"), "V")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedCopyText", "Z")
+        val hookRef = methodRef(
+            RUNTIME_CLASS,
+            "onIgTextLayoutViewSetLayout",
+            listOf("Landroid/view/View;", "Landroid/text/Layout;"),
+            "V"
+        )
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("done")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, hookRef))
+            b.addLabel("done")
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "IgTextLayoutView.setTextLayout"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchReelAvatarView(cls: ClassDef): ClassDef {
+        val m = findVirtual(
+            cls,
+            "setSingleAvatarUrlAndVisibility",
+            listOf("Lcom/instagram/common/typedurl/ImageUrl;", "LX/0LFw;"),
+            "V"
+        )
+        val flagRef = fieldRef(PREFS_CLASS, "cachedHdAvatar", "Z")
+        val hookRef = methodRef(
+            RUNTIME_CLASS,
+            "onProfileAvatarBound",
+            listOf("Landroid/view/View;", "Ljava/lang/Object;"),
+            "V"
+        )
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("done")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, hookRef))
+            b.addLabel("done")
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "ReelAvatarWithBadgeView.setSingleAvatarUrlAndVisibility"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchFeedVideoAutoplay(cls: ClassDef): ClassDef {
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDisableAutoplay", "Z")
+        val hookRef = methodRef(RUNTIME_CLASS, "onAutoplayBlocked", emptyList(), "V")
+
+        val mk = findVirtual(cls, "A0K", emptyList(), "V")
+        val (wk, rk) = renameAndStub(mk, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.03kU.A0K"
+
+        val ma = findDirect(cls, "A0A", listOf("LX/03kU;", "LX/05jM;"), "V")
+        val (wa, ra) = renameAndStub(ma, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(ma), p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.03kU.A0A"
+
+        return replaceMethods(
+            cls,
+            replaceVirtual = mapOf(methodKey(mk) to wk),
+            replaceDirect = mapOf(methodKey(ma) to wa),
+            addDirect = listOf(rk, ra)
+        )
+    }
+
+    private fun patchExactTimestamp(cls: ClassDef): ClassDef {
+        val m = findDirect(
+            cls,
+            "A0A",
+            listOf(
+                "Landroid/content/res/Resources;",
+                "LX/07kT;",
+                "LX/03ea;",
+                "Ljava/lang/Integer;",
+                "D",
+                "D",
+                "Z",
+                "Z",
+                "Z",
+                "Z"
+            ),
+            "Ljava/lang/String;"
+        )
+        val flagRef = fieldRef(PREFS_CLASS, "cachedExactTimestamps", "Z")
+        val hookRef = methodRef(RUNTIME_CLASS, "formatExactTimestamp", listOf("D", "D"), "Ljava/lang/String;")
+        // p0=v1 Res, v2 07kT, v3 03ea, v4 Int, v5..v6 d, v7..v8 d2, v9..v12 ZZZZ
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 4, 4, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+        }
+        appliedSites += "X.03ea.A0A"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchDirectAntiDelete(cls: ClassDef): ClassDef {
+        val m = findVirtual(
+            cls,
+            "Gtl",
+            listOf(
+                "Lcom/instagram/model/direct/DirectThreadKey;",
+                "Ljava/lang/Integer;",
+                "Ljava/lang/String;",
+                "Ljava/lang/String;",
+                "Z"
+            ),
+            "V"
+        )
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDirectAntiDelete", "Z")
+        val hookRef = methodRef(
+            RUNTIME_CLASS,
+            "onDirectMessageRemove",
+            listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/String;", "Ljava/lang/String;"),
+            "Z"
+        )
+        // locals: v0=this, v1=threadKey, v2=msgId, v3=clientCtx; p0=v4
+        val (w, r) = renameAndStub(m, localRegisters = 4) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 0, p0))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 1, p0 + 1))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 2, p0 + 3))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 3, p0 + 4))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 4, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "DirectThreadStoreImpl.Gtl"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchDirectViewOnceExpired(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A01", emptyList(), "Z")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDirectViewOnce", "Z")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+        }
+        appliedSites += "X.01ZB.A01"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchDirectViewOnceMode(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A0u", emptyList(), "Ljava/lang/String;")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDirectViewOnce", "Z")
+        val hookRef = methodRef(RUNTIME_CLASS, "rewriteViewOnceMode", listOf("Ljava/lang/String;"), "Ljava/lang/String;")
+        // locals: v0 = result String, v1 = flag
+        val (w, r) = renameAndStub(m, localRegisters = 2) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 1, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, b.getLabel("done")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addLabel("done")
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+        }
+        appliedSites += "X.02Qa.A0u"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchDirectVisualViewer(cls: ClassDef): ClassDef {
+        val m = findDirect(
+            cls,
+            "A09",
+            listOf(
+                "LX/02Qa;",
+                "LX/0mLC;",
+                "Linstagram/features/direct/visual/internal/DirectVisualMessageViewerController;"
+            ),
+            "V"
+        )
+        val flagRef = fieldRef(PREFS_CLASS, "cachedDirectViewOnce", "Z")
+        val hookRef = methodRef(
+            RUNTIME_CLASS,
+            "onDirectVisualMessageBound",
+            listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;"),
+            "V"
+        )
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("done")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 3, hookRef))
+            b.addLabel("done")
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "DirectVisualMessageViewerController.A09"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
     }
 }

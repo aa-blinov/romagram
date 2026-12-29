@@ -51,9 +51,26 @@ class GhostModeRulesTest {
     fun allowsOrdinaryDirectMutations() {
         for (type in listOf(null, "", "send_text_message", "send_reaction", "send_voice_media", "like_message")) {
             assertFalse(
-                GhostModeRules.shouldBlockDirectMutationType(type, ghostDirect = true, ghostScreenshot = true)
+                GhostModeRules.shouldBlockDirectMutationType(type, ghostDirect = true, ghostScreenshot = true, directViewOnce = true)
             )
         }
+    }
+
+    @Test
+    fun blocksVisualSeenAndReplayWhenDirectViewOnceEnabled() {
+        val viewOnceMutations = listOf(
+            "send_visual_item_seen_marker",
+            "send_visual_item_replayed_marker",
+            "send_shh_mode_replay",
+        )
+        for (type in viewOnceMutations) {
+            assertTrue(
+                GhostModeRules.shouldBlockDirectMutationType(type, ghostDirect = false, ghostScreenshot = false, directViewOnce = true)
+            )
+        }
+        assertFalse(
+            GhostModeRules.shouldBlockDirectMutationType("send_thread_seen_marker", ghostDirect = false, ghostScreenshot = false, directViewOnce = true)
+        )
     }
 
     @Test

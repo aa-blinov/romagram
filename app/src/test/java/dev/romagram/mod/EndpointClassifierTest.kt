@@ -44,6 +44,8 @@ class EndpointClassifierTest {
             "/api/v1/tags/cat/sections/",
             "/api/v1/highlights/123/highlights_tray/",
             "/api/v1/reels/media/",
+            "/api/v1/direct_v2/inbox/",
+            "/api/v1/direct_v2/threads/12345/",
         )
         for (path in paths) {
             val info = EndpointClassifier.classifyPath(path)
@@ -60,7 +62,7 @@ class EndpointClassifierTest {
             "",
             "/v/t51.2885-15/image.jpg",
             "/graphql/query",
-            "/api/v1/direct_v2/inbox/",
+            "/api/v1/direct_v2/threads/broadcast/activity/",
             "/api/v1/notifications/badge/",
             "/api/v1/ads/other/",
             "/api/v1/",

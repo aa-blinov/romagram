@@ -15,6 +15,12 @@
     public static boolean cachedHideMetaAi;
     public static boolean cachedConfirmLike;
     public static boolean cachedConfirmDirectCall;
+    public static boolean cachedCopyText;
+    public static boolean cachedHdAvatar;
+    public static boolean cachedDisableAutoplay;
+    public static boolean cachedExactTimestamps;
+    public static boolean cachedDirectAntiDelete;
+    public static boolean cachedDirectViewOnce;
     public static *;
 }
 -keep class dev.romagram.mod.SettingsDialog { *; }

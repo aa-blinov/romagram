@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-version="0.3.4">
+<html lang="en" data-version="0.3.5">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,7 +29,7 @@
     "name": "Romagram",
     "operatingSystem": "Android",
     "applicationCategory": "UtilitiesApplication",
-    "softwareVersion": "0.3.4",
+    "softwareVersion": "0.3.5",
     "license": "https://opensource.org/licenses/MIT",
     "codeRepository": "https://github.com/aa-blinov/romagram",
     "description": "Open-source Android mod for Instagram without root. Blocks ads and analytics, strips suggested posts and Meta AI, adds Ghost Mode, one-tap media downloads, confirmation prompts, and background battery saving."
@@ -44,7 +44,7 @@
       <a class="brand" href="#top" aria-label="Romagram home" data-i18n-aria-label="brandAria">
         <img src="assets/app-icon-96.webp" width="32" height="32" decoding="async" alt="">
         <span>Romagram</span>
-        <span class="brand-ver" data-version-label>v0.3.4</span>
+        <span class="brand-ver" data-version-label>v0.3.5</span>
       </a>
 
       <div class="nav-links" id="nav-links" data-nav-links>
@@ -60,7 +60,7 @@
           <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="true">EN</button>
           <button type="button" class="lang-btn" data-lang-btn="ru" aria-pressed="false">RU</button>
         </div>
-        <a class="btn btn-dark btn-nav" data-release-asset="full" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.4/romagram-full-0.3.4.apk" data-i18n="navDownload">Download APK</a>
+        <a class="btn btn-dark btn-nav" data-release-asset="full" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.5/romagram-full-0.3.5.apk" data-i18n="navDownload">Download APK</a>
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
           <span class="nav-toggle-label" data-i18n="navMenu">Menu</span>
           <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i></span>
@@ -76,8 +76,8 @@
         <h1 data-i18n="heroTitle">Take back control of Instagram.</h1>
         <p class="hero-lede" data-i18n="heroLede">Open-source Android mod for Instagram without root. Blocks ads and tracking, strips suggested clutter and Meta AI, adds Ghost Mode, one-tap downloads, safety prompts, and background battery saving.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.4/romagram-full-0.3.4.apk" data-release-asset="full" data-i18n="downloadFull">Download Full APK</a>
-          <a class="btn btn-secondary btn-large" data-release-asset="clone" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.4/romagram-clone-0.3.4.apk" data-i18n="downloadClone">Download Clone APK</a>
+          <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.5/romagram-full-0.3.5.apk" data-release-asset="full" data-i18n="downloadFull">Download Full APK</a>
+          <a class="btn btn-secondary btn-large" data-release-asset="clone" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.5/romagram-clone-0.3.5.apk" data-i18n="downloadClone">Download Clone APK</a>
         </div>
         <p class="hero-note">
           <span data-i18n="heroNote">Self-signed open-source APK, not affiliated with Meta or Instagram. Modifying the app carries account risk, so use a secondary account.</span>
@@ -222,7 +222,7 @@
     <section class="section-band wrap" id="all-features" aria-labelledby="all-features-heading">
       <div class="section-head">
         <h2 id="all-features-heading" data-i18n="allTitle">Complete list of advantages</h2>
-        <p data-i18n="allSub">All toggles and built-in improvements included in Romagram 0.3.4, with honest default states.</p>
+        <p data-i18n="allSub">All toggles and built-in improvements included in Romagram 0.3.5, with honest default states.</p>
       </div>
 
       <div class="spec-grid">
@@ -235,6 +235,8 @@
             <li><strong data-i18n="fGhostLiveT">Ghost: Live</strong><span data-i18n="fGhostLiveD">Blocks live viewer heartbeat requests and live preview seen state (xig_ig_live_write_seen_state).</span></li>
             <li><strong data-i18n="fGhostShotT">Ghost: Screenshot</strong><span data-i18n="fGhostShotD">Suppresses screenshot notifications in Direct disappearing and Vanish mode threads.</span></li>
             <li><strong data-i18n="fGhostOnlineT">Ghost: Online</strong><span data-i18n="fGhostOnlineD">Hides online and active status by blocking the DGW presence stream.</span></li>
+            <li><strong data-i18n="fAntiDeleteT">Direct: Keep Deleted</strong><span data-i18n="fAntiDeleteD">Keeps messages unsent by others locally and marks them as deleted instead of removing them.</span></li>
+            <li><strong data-i18n="fViewOnceT">Direct: Unlimited View Once</strong><span data-i18n="fViewOnceD">Keeps disappearing photos and videos replayable, suppresses seen and replay signals, and adds long-press download.</span></li>
             <li><strong data-i18n="fAnalyticsT">Disable Analytics</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fAnalyticsD">Blocks telemetry endpoints, Analytics2 batches, native Falco uploads, MQTT analytics, and crash pings while letting essential onboarding and consent state through.</span></li>
           </ul>
         </div>
@@ -258,6 +260,9 @@
             <li><strong data-i18n="fSwipeT">Disable Swipe Nav</strong><span data-i18n="fSwipeD">Locks accidental horizontal swipes between feed, camera, and Direct.</span></li>
             <li><strong data-i18n="fBrowserT">External Browser</strong><span data-i18n="fBrowserD">Opens web links in your system browser instead of the in-app browser.</span></li>
             <li><strong data-i18n="fLinksT">Clickable Links</strong><span data-i18n="fLinksD">Turns plain URLs inside comments and text views into tappable links.</span></li>
+            <li><strong data-i18n="fCopyTextT">Copy Captions and Bio</strong><span data-i18n="fCopyTextD">Long-press captions, comments, and profile bios to copy text straight to the clipboard.</span></li>
+            <li><strong data-i18n="fHdAvatarT">HD Profile Picture</strong><span data-i18n="fHdAvatarD">Long-press any profile avatar to view it in full HD and save it to Downloads/Romagram.</span></li>
+            <li><strong data-i18n="fExactDatesT">Exact Post Dates</strong><span data-i18n="fExactDatesD">Replaces relative post timestamps with exact local date and time.</span></li>
           </ul>
         </div>
 
@@ -266,6 +271,7 @@
           <ul class="spec-list">
             <li><strong data-i18n="fDownloadT">One-Tap Downloads</strong><span data-i18n="fDownloadD">Adds a native Download item to post, Reel, and Story menus, saving files through MediaStore to Downloads/Romagram.</span></li>
             <li><strong data-i18n="fFeedQualityT">Feed Post Quality</strong><span data-i18n="fFeedQualityD">Select Auto (untouched), 480p data saver, 720p balanced, or 1080p high quality per post.</span></li>
+            <li><strong data-i18n="fNoAutoplayT">Disable Video Autoplay</strong><span data-i18n="fNoAutoplayD">Stops feed videos and Reels from autoplaying while scrolling to save data and battery.</span></li>
             <li><strong data-i18n="fUploadT">High Quality Upload</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fUploadD">Raises client video transcode bitrate from 9 Mbps to 12 Mbps. Instagram servers may still re-encode published videos.</span></li>
             <li><strong data-i18n="fBgSaverT">Background Saver</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fBgSaverD">Disables 24 background prefetch, ML training, and dump components, blocks re-enabling, and trims memory more aggressively when backgrounded.</span></li>
             <li><strong data-i18n="fFbnsT">Disable FBNS and MQTT</strong><span data-i18n="fFbnsD">Opt-in for Google Play devices using FCM. Stops background push daemons to reduce idle RAM usage.</span></li>
@@ -286,27 +292,27 @@
           <article class="build-card build-card-primary">
             <p class="build-tag" data-i18n="buildFullTag">Replaces Instagram</p>
             <h3>Full APK</h3>
-            <p class="build-file" data-release-filename="full">romagram-full-0.3.4.apk</p>
+            <p class="build-file" data-release-filename="full">romagram-full-0.3.5.apk</p>
             <p class="build-desc" data-i18n="buildFullDesc">Uses package com.instagram.android so system links and share targets work as expected.</p>
             <ul class="build-points">
               <li data-i18n="bf1">Remove stock Instagram once before first install</li>
               <li data-i18n="bf2">Update later in place without losing your login</li>
               <li data-i18n="bf3">Self-signed with the Romagram Release key</li>
             </ul>
-            <a class="btn btn-primary" data-release-asset="full" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.4/romagram-full-0.3.4.apk" data-i18n="downloadFull">Download Full APK</a>
+            <a class="btn btn-primary" data-release-asset="full" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.5/romagram-full-0.3.5.apk" data-i18n="downloadFull">Download Full APK</a>
           </article>
 
           <article class="build-card">
             <p class="build-tag" data-i18n="buildCloneTag">Side by side</p>
             <h3>Clone APK</h3>
-            <p class="build-file" data-release-filename="clone">romagram-clone-0.3.4.apk</p>
+            <p class="build-file" data-release-filename="clone">romagram-clone-0.3.5.apk</p>
             <p class="build-desc" data-i18n="buildCloneDesc">Uses package com.romagram.clone with the label Romagram Clone to coexist with official Instagram.</p>
             <ul class="build-points">
               <li data-i18n="bc1">No need to uninstall stock Instagram</li>
               <li data-i18n="bc2">Separate app icon, storage, and login session</li>
               <li data-i18n="bc3">Practical for testing with a secondary account</li>
             </ul>
-            <a class="btn btn-secondary" data-release-asset="clone" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.4/romagram-clone-0.3.4.apk" data-i18n="downloadClone">Download Clone APK</a>
+            <a class="btn btn-secondary" data-release-asset="clone" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.5/romagram-clone-0.3.5.apk" data-i18n="downloadClone">Download Clone APK</a>
           </article>
         </div>
       </div>
@@ -323,8 +329,8 @@
           <h3 data-i18n="step1Title">Download an APK</h3>
           <p data-i18n="step1Text">Pick the Full build to replace Instagram, or Clone to keep both apps installed.</p>
           <div class="step-links">
-            <a class="inline-link" data-release-asset="full" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.4/romagram-full-0.3.4.apk" data-i18n="step1FullLink">romagram-full-0.3.4.apk</a>
-            <a class="inline-link" data-release-asset="clone" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.4/romagram-clone-0.3.4.apk" data-i18n="step1CloneLink">romagram-clone-0.3.4.apk</a>
+            <a class="inline-link" data-release-asset="full" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.5/romagram-full-0.3.5.apk" data-i18n="step1FullLink">romagram-full-0.3.5.apk</a>
+            <a class="inline-link" data-release-asset="clone" href="https://github.com/aa-blinov/romagram/releases/download/v0.3.5/romagram-clone-0.3.5.apk" data-i18n="step1CloneLink">romagram-clone-0.3.5.apk</a>
           </div>
         </article>
 
@@ -380,7 +386,7 @@
         </div>
         <div class="disclaimer-copy">
           <p data-i18n="disc1">Independent, self-signed project, not affiliated with Meta Platforms, Inc., Instagram, or Google. Android's unknown developer warning is expected during installation.</p>
-          <p data-i18n="disc2">romagram-full-0.3.4.apk and romagram-clone-0.3.4.apk are patched builds provided as-is without warranty. Modifying Instagram may violate its Terms of Service and risk a permanent ban, so use a secondary account.</p>
+          <p data-i18n="disc2">romagram-full-0.3.5.apk and romagram-clone-0.3.5.apk are patched builds provided as-is without warranty. Modifying Instagram may violate its Terms of Service and risk a permanent ban, so use a secondary account.</p>
         </div>
       </div>
     </section>

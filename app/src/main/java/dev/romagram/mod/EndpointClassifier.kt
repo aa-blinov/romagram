@@ -69,6 +69,15 @@ object EndpointClassifier {
                 } else {
                     EndpointInfo.INDEX_ONLY
                 }
+            } else if (s.startsWith("direct_v2/", start)) {
+                val sub = start + 10
+                if ((s.startsWith("threads/", sub) && !s.startsWith("threads/broadcast/", sub)) ||
+                    s.startsWith("inbox/", sub)
+                ) {
+                    EndpointInfo.INDEX_ONLY
+                } else {
+                    EndpointInfo.NONE
+                }
             } else {
                 EndpointInfo.NONE
             }
