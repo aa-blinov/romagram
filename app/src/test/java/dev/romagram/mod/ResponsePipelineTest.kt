@@ -149,8 +149,96 @@ class ResponsePipelineTest {
         cache.put(req3, 10, 3L, true, FeedQuality.AUTO, false, payload, payload.size, nowMs = 3000L)
         assertEquals(2, cache.size())
         assertNull(cache.takeIfMatching(req1, 10, 1L, true, FeedQuality.AUTO, nowMs = 3001L))
+
+        // cleanFeed flag differentiates cache entries.
+        cache.clear()
+        cache.put(req1, 40, 333L, true, FeedQuality.AUTO, false, payload, payload.size, nowMs = 4000L, cleanFeed = true)
+        assertNull(cache.takeIfMatching(req1, 40, 333L, true, FeedQuality.AUTO, nowMs = 4100L, cleanFeed = false))
+        assertEquals(1, cache.size())
+        assertNotNull(cache.takeIfMatching(req1, 40, 333L, true, FeedQuality.AUTO, nowMs = 4100L, cleanFeed = true))
         cache.clear()
         assertEquals(0, cache.size())
+    }
+
+    @Test
+    fun cleanFeedRemovesJunkButPreservesOrganicPostsAndDemarcators() {
+        val raw = """{"feed_items":[""" +
+            """{"media_or_ad":{"pk":"organic_1"}},""" +
+            """{"media_or_ad":{"pk":"organic_2","inventory_source":"media_or_ad"}},""" +
+            """{"media_or_ad":{"pk":"organic_3","inventory_source":"following"}},""" +
+            """{"media_or_ad":{"pk":"organic_4","inventory_source":"connected"}},""" +
+            """{"media_or_ad":{"pk":"organic_5","inventory_source":"favorites"}},""" +
+            """{"end_of_feed_demarcator":{"id":"eof_1"}},""" +
+            """{"follow_requests":{"count":2}},""" +
+            """{"explore_story":{"id":"exp_1"}},""" +
+            """{"suggested_users":{"id":"su_1"}},""" +
+            """{"threads_in_feed_unit":{"id":"th_1"}},""" +
+            """{"text_post_app_thread":{"id":"tp_1"}},""" +
+            """{"clips_netego":{"id":"cn_1"}},""" +
+            """{"bloks_netego":{"id":"bn_1"}},""" +
+            """{"separator_header":{"id":"sh_1"}},""" +
+            """{"media_or_ad":{"pk":"rec_1","inventory_source":"recommended_explore_grid_cover_model"}},""" +
+            """{"media_or_ad":{"pk":"rec_2","is_eof":true}},""" +
+            """{"media_or_ad":{"pk":"rec_3","feed_recs_hide_reasons":[]}},""" +
+            """{"media_or_ad":{"pk":"ad_1","ad_id":"999"}}""" +
+            """]}"""
+
+        // cleanFeed = true, stripAds = false: removes 10 junk items, keeps 7 organic/demarcator + 1 ad.
+        val docCleanOnly = JSONObject(raw)
+        assertEquals(10, AdFilter.filterResponseDoc("timeline", docCleanOnly, stripAds = false, cleanFeed = true))
+        assertEquals(8, docCleanOnly.getJSONArray("feed_items").length())
+
+        // Both enabled: removes 1 ad + 10 junk items, keeps 7 organic/demarcator items.
+        val bytes = raw.toByteArray(Charsets.UTF_8)
+        val outBoth = ResponseTransformer.transform(
+            kind = "timeline",
+            stripAds = true,
+            quality = FeedQuality.AUTO,
+            bytes = bytes,
+            length = bytes.size,
+            collectParsedDocs = true,
+            cleanFeed = true
+        )
+        assertTrue(outBoth.changed)
+        assertEquals(bytes.size, outBoth.length)
+        assertEquals(1, outBoth.removedAds)
+        assertEquals(10, outBoth.removedCleanFeed)
+        val keptItems = JSONObject(String(outBoth.bytes, 0, outBoth.length, Charsets.UTF_8)).getJSONArray("feed_items")
+        assertEquals(7, keptItems.length())
+
+        // cleanFeed = false leaves suggested/Threads items untouched.
+        val outAdsOnly = ResponseTransformer.transform(
+            kind = "timeline",
+            stripAds = true,
+            quality = FeedQuality.AUTO,
+            bytes = bytes,
+            length = bytes.size,
+            collectParsedDocs = false,
+            cleanFeed = false
+        )
+        assertTrue(outAdsOnly.changed)
+        assertEquals(1, outAdsOnly.removedAds)
+        assertEquals(0, outAdsOnly.removedCleanFeed)
+        assertEquals(17, JSONObject(String(outAdsOnly.bytes, 0, outAdsOnly.length, Charsets.UTF_8)).getJSONArray("feed_items").length())
+
+        // NDJSON body with Clean Feed preserves byte length and newline count.
+        val ndjson = """{"feed_items":[{"media_or_ad":{"pk":"1"}},{"suggested_users":{"id":"s1"}}]}""" + "\n" +
+            """{"feed_items":[{"threads_in_feed_unit":{"id":"t1"}},{"media_or_ad":{"pk":"2"}}]}""" + "\n"
+        val ndBytes = ndjson.toByteArray(Charsets.UTF_8)
+        val ndOut = ResponseTransformer.transform(
+            kind = "timeline",
+            stripAds = false,
+            quality = FeedQuality.AUTO,
+            bytes = ndBytes,
+            length = ndBytes.size,
+            collectParsedDocs = false,
+            cleanFeed = true
+        )
+        assertTrue(ndOut.changed)
+        assertEquals(ndBytes.size, ndOut.length)
+        assertEquals(0, ndOut.removedAds)
+        assertEquals(2, ndOut.removedCleanFeed)
+        assertEquals(2, ndOut.bytes.count { it == '\n'.code.toByte() })
     }
 
     @Test

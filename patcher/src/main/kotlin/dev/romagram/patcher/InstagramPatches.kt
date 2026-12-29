@@ -83,6 +83,13 @@ class InstagramPatches {
         "LX/025z;",
         "LX/08n2;",
         "Lcom/facebook/profilo/logger/api/ProfiloClassLoadTracer;",
+        "Lcom/instagram/ui/widget/search/SearchController;",
+        "Lcom/instagram/igds/components/search/IgdsInlineSearchBox;",
+        "LX/02s6;",
+        "LX/00N4;",
+        "LX/01Ql;",
+        "LX/07BT;",
+        "LX/0OGD;",
     )
 
     val expectedSites: Set<String> = setOf(
@@ -139,6 +146,15 @@ class InstagramPatches {
         "X.025z.A04",
         "X.08n2.A0L",
         "ProfiloClassLoadTracer.setInstance",
+        "SearchController.<init>",
+        "IgdsInlineSearchBox.setHint",
+        "IgdsInlineSearchBox.setHints",
+        "IgdsInlineSearchBox.A07",
+        "X.02s6.A02",
+        "X.00N4.A08",
+        "X.01Ql.Ffz",
+        "X.07BT.<init>",
+        "X.0OGD.A04",
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -204,6 +220,13 @@ class InstagramPatches {
             "LX/025z;" -> patchComponentEnableHelper(cls, "A04", "X.025z.A04")
             "LX/08n2;" -> patchComponentEnableHelper(cls, "A0L", "X.08n2.A0L")
             "Lcom/facebook/profilo/logger/api/ProfiloClassLoadTracer;" -> patchProfiloClassLoadTracer(cls)
+            "Lcom/instagram/ui/widget/search/SearchController;" -> patchSearchController(cls)
+            "Lcom/instagram/igds/components/search/IgdsInlineSearchBox;" -> patchInlineSearchBox(cls)
+            "LX/02s6;" -> patchDirectCallStart(cls)
+            "LX/00N4;" -> patchFeedDoubleTapLike(cls)
+            "LX/01Ql;" -> patchFeedUfiLike(cls)
+            "LX/07BT;" -> patchDirectSearchModel(cls)
+            "LX/0OGD;" -> patchDirectSearchComposeAlt(cls)
             else -> cls
         }
     }
@@ -338,10 +361,22 @@ class InstagramPatches {
             listOf("Ljava/lang/CharSequence;", "Landroid/widget/TextView\$BufferType;"),
             "V"
         )
+        val filterRef = methodRef(
+            RUNTIME_CLASS,
+            "filterIgTextViewText",
+            listOf("Landroid/widget/TextView;", "Ljava/lang/CharSequence;"),
+            "Ljava/lang/CharSequence;"
+        )
         val hookRef = methodRef(RUNTIME_CLASS, "onIgTextViewSetText", listOf("Landroid/widget/TextView;", "Ljava/lang/CharSequence;"), "V")
+        val hideMetaAiFlag = fieldRef(PREFS_CLASS, "cachedHideMetaAi", "Z")
         val linkifyFlag = fieldRef(PREFS_CLASS, "cachedLinkifyComments", "Z")
-        // locals: v0 = cached flag; skip Kotlin dispatch completely when Linkify is off.
+        // locals: v0 = cached flags; skip Kotlin dispatch completely when both toggles are off.
         val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, hideMetaAiFlag))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, filterRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, p0 + 1))
+            b.addLabel("call_orig")
             b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
             b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, linkifyFlag))
             b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("done")))
@@ -1034,6 +1069,233 @@ class InstagramPatches {
             b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
         }
         appliedSites += "ProfiloClassLoadTracer.setInstance"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchSearchController(cls: ClassDef): ClassDef {
+        val targetRef = methodRef(RUNTIME_CLASS, "onSearchControllerInit", listOf("Ljava/lang/Object;"), "V")
+        val replace = LinkedHashMap<String, Method>()
+        for (m in cls.directMethods) {
+            if (m.name == "<init>") {
+                replace[methodKey(m)] = injectBeforeConstructorReturn(m, targetRef)
+            }
+        }
+        if (replace.isEmpty()) throw IllegalStateException("No <init> found on ${cls.type}")
+        appliedSites += "SearchController.<init>"
+        return replaceMethods(cls, replaceDirect = replace)
+    }
+
+    private fun patchInlineSearchBox(cls: ClassDef): ClassDef {
+        val flagRef = fieldRef(PREFS_CLASS, "cachedHideMetaAi", "Z")
+        val replace = LinkedHashMap<String, Method>()
+        val add = ArrayList<Method>()
+
+        val mHint = findVirtual(cls, "setHint", listOf("Ljava/lang/String;"), "V")
+        val filterHintRef = methodRef(
+            RUNTIME_CLASS,
+            "filterSearchHint",
+            listOf("Landroid/view/View;", "Ljava/lang/String;"),
+            "Ljava/lang/String;"
+        )
+        val (wHint, rHint) = renameAndStub(mHint, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, filterHintRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, p0 + 1))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        replace[methodKey(mHint)] = wHint
+        add += rHint
+        appliedSites += "IgdsInlineSearchBox.setHint"
+
+        val mHints = findVirtual(cls, "setHints", listOf("Ljava/util/List;"), "V")
+        val filterHintsRef = methodRef(
+            RUNTIME_CLASS,
+            "filterSearchHints",
+            listOf("Landroid/view/View;", "Ljava/util/List;"),
+            "Ljava/util/List;"
+        )
+        val (wHints, rHints) = renameAndStub(mHints, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, 2, filterHintsRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, p0 + 1))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        replace[methodKey(mHints)] = wHints
+        add += rHints
+        appliedSites += "IgdsInlineSearchBox.setHints"
+
+        val mAction = findVirtual(cls, "A07", listOf("Landroid/view/View\$OnClickListener;", "I", "I"), "V")
+        val hideActionRef = methodRef(
+            RUNTIME_CLASS,
+            "shouldHideSearchCustomAction",
+            listOf("Landroid/view/View;", "I", "I"),
+            "Z"
+        )
+        // locals: v0 = flag/this, v1 = iconResId, v2 = descResId; p0=v3, p1=v4, p2=v5, p3=v6
+        val (wAction, rAction) = renameAndStub(mAction, localRegisters = 3) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE_OBJECT, 0, p0))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE, 1, p0 + 2))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE, 2, p0 + 3))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 3, hideActionRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        replace[methodKey(mAction)] = wAction
+        add += rAction
+        appliedSites += "IgdsInlineSearchBox.A07"
+
+        return replaceMethods(cls, replaceVirtual = replace, addDirect = add)
+    }
+
+    private fun patchDirectCallStart(cls: ClassDef): ClassDef {
+        val flagRef = fieldRef(PREFS_CLASS, "cachedConfirmDirectCall", "Z")
+        val m = findVirtual(
+            cls,
+            "A02",
+            listOf(
+                "LX/09TM;",
+                "LX/0T9g;",
+                "Lcom/instagram/model/rtc/cowatch/RtcStartCoWatchPlaybackArguments;",
+                "Z"
+            ),
+            "V"
+        )
+        val hookRef = methodRef(
+            RUNTIME_CLASS,
+            "onDirectCallStart",
+            listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;", "Z"),
+            "Z"
+        )
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, n, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.02s6.A02"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchFeedDoubleTapLike(cls: ClassDef): ClassDef {
+        val flagRef = fieldRef(PREFS_CLASS, "cachedConfirmLike", "Z")
+        val m = findVirtual(
+            cls,
+            "A08",
+            listOf("Landroid/view/View;", "LX/06ym;", "LX/0LOd;", "LX/05vE;", "I"),
+            "V"
+        )
+        val hookRef = methodRef(
+            RUNTIME_CLASS,
+            "onFeedDoubleTapLike",
+            listOf(
+                "Ljava/lang/Object;",
+                "Landroid/view/View;",
+                "Ljava/lang/Object;",
+                "Ljava/lang/Object;",
+                "Ljava/lang/Object;",
+                "I"
+            ),
+            "Z"
+        )
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, n, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.00N4.A08"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchFeedUfiLike(cls: ClassDef): ClassDef {
+        val flagRef = fieldRef(PREFS_CLASS, "cachedConfirmLike", "Z")
+        val m = findVirtual(
+            cls,
+            "Ffz",
+            listOf("LX/06ym;", "LX/05vE;", "Ljava/lang/String;", "Lkotlin/jvm/functions/Function0;", "I"),
+            "V"
+        )
+        val hookRef = methodRef(
+            RUNTIME_CLASS,
+            "onFeedUfiLike",
+            listOf(
+                "Ljava/lang/Object;",
+                "Ljava/lang/Object;",
+                "Ljava/lang/Object;",
+                "Ljava/lang/String;",
+                "Ljava/lang/Object;",
+                "I"
+            ),
+            "Z"
+        )
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, n, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.01Ql.Ffz"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchDirectSearchModel(cls: ClassDef): ClassDef {
+        val targetRef = methodRef(RUNTIME_CLASS, "onDirectSearchModelInit", listOf("Ljava/lang/Object;"), "V")
+        val replace = LinkedHashMap<String, Method>()
+        for (m in cls.directMethods) {
+            if (m.name == "<init>") {
+                replace[methodKey(m)] = injectBeforeConstructorReturn(m, targetRef)
+            }
+        }
+        if (replace.isEmpty()) throw IllegalStateException("No <init> found on ${cls.type}")
+        appliedSites += "X.07BT.<init>"
+        return replaceMethods(cls, replaceDirect = replace)
+    }
+
+    private fun patchDirectSearchComposeAlt(cls: ClassDef): ClassDef {
+        val flagRef = fieldRef(PREFS_CLASS, "cachedHideMetaAi", "Z")
+        val m = findDirect(
+            cls,
+            "A04",
+            listOf("LX/1nbA;", "LX/070a;", "LX/06Tn;", "LX/0AGr;", "LX/0I7S;", "I", "I"),
+            "V"
+        )
+        val hookRef = methodRef(RUNTIME_CLASS, "onDirectSearchAltModel", listOf("Ljava/lang/Object;"), "V")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 3, 1, hookRef))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.0OGD.A04"
         return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
     }
 }

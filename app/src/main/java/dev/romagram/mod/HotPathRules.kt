@@ -112,9 +112,26 @@ object ResponseRewriteRules {
     private val SUF_AD_MEDIA_ITEMS = "ad_media_items\"".toByteArray(Charsets.US_ASCII)
     private val SUF_NETEGO_MEDIA_ITEMS = "netego_media_items\"".toByteArray(Charsets.US_ASCII)
 
+    // Precomputed O(1) first-byte buckets for every Clean Feed marker key
+    // checked by AdFilter.isCleanFeedJunkEntry() so zero-parse fast path stays exact.
+    private val CLEAN_FEED_BUCKETS: Array<Array<ByteArray>?> = run {
+        val grouped = HashMap<Int, ArrayList<ByteArray>>()
+        val allKeys = LinkedHashSet<String>(AdFilter.cleanFeedKeysForTest().size + 3)
+        allKeys.addAll(AdFilter.cleanFeedKeysForTest())
+        allKeys.add("inventory_source")
+        allKeys.add("is_eof")
+        allKeys.add("feed_recs_hide_reasons")
+        for (key in allKeys) {
+            val suf = "$key\"".toByteArray(Charsets.US_ASCII)
+            val b0 = suf[0].toInt() and 0x7f
+            grouped.getOrPut(b0) { ArrayList() }.add(suf)
+        }
+        Array(128) { idx -> grouped[idx]?.toTypedArray() }
+    }
+
     /**
-     * Single-pass byte scanner checking both active ad markers (for [kind]) and
-     * feed-quality candidate markers in one sweep over [bytes].
+     * Single-pass byte scanner checking active ad markers (for [kind]),
+     * Clean Feed markers (for timeline), and feed-quality candidate markers in one sweep.
      */
     fun mayChange(
         kind: String?,
@@ -122,6 +139,15 @@ object ResponseRewriteRules {
         checkQuality: Boolean,
         bytes: ByteArray,
         length: Int = bytes.size
+    ): Boolean = mayChange(kind, stripAds, checkQuality, bytes, length, cleanFeed = false)
+
+    fun mayChange(
+        kind: String?,
+        stripAds: Boolean,
+        checkQuality: Boolean,
+        bytes: ByteArray,
+        length: Int = bytes.size,
+        cleanFeed: Boolean
     ): Boolean {
         if (stripAds && (kind == "tray" || kind == "reels_media_stream")) return true
         val adMode = if (stripAds) {
@@ -134,7 +160,8 @@ object ResponseRewriteRules {
         } else {
             0
         }
-        if (adMode == 0 && !checkQuality) return false
+        val checkCleanFeed = cleanFeed && kind == "timeline"
+        if (adMode == 0 && !checkQuality && !checkCleanFeed) return false
 
         val len = minOf(length, bytes.size)
         val lastQuote = len - 3
@@ -166,6 +193,17 @@ object ResponseRewriteRules {
                     if (b1 == CH_A && matchesAt(bytes, start, len, SUF_AD_MEDIA_ITEMS)) return true
                     if (b1 == CH_N && matchesAt(bytes, start, len, SUF_NETEGO_MEDIA_ITEMS)) return true
                 }
+                if (checkCleanFeed) {
+                    val idx = b1.toInt()
+                    if (idx in 0..127) {
+                        val bucket = CLEAN_FEED_BUCKETS[idx]
+                        if (bucket != null) {
+                            for (k in bucket.indices) {
+                                if (matchesAt(bytes, start, len, bucket[k])) return true
+                            }
+                        }
+                    }
+                }
                 if (checkQuality) {
                     if (b1 == CH_I) {
                         if (matchesAt(bytes, start, len, SUF_IMAGE_VERSIONS) ||
@@ -180,6 +218,9 @@ object ResponseRewriteRules {
         }
         return false
     }
+
+    fun cleanFeedMayChange(kind: String?, bytes: ByteArray, length: Int = bytes.size): Boolean =
+        mayChange(kind, stripAds = false, checkQuality = false, bytes = bytes, length = length, cleanFeed = true)
 
     fun qualityMayChange(text: String): Boolean = containsAny(text, QUALITY_MARKERS)
 

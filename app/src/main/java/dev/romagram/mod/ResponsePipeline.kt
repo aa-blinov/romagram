@@ -50,15 +50,159 @@ object AdFilter {
     private val CLIPS_KEYS = arrayOf("items", "items_with_ads")
     private val ASYNC_AD_KEYS = arrayOf("ad_media_items", "netego_media_items")
 
-    fun filterResponseDoc(kind: String, obj: JSONObject): Int = when (kind) {
-        "timeline" -> filterTimelineDoc(obj)
-        "tray" -> filterTrayDoc(obj)
-        "reels_media_stream" -> filterReelsMediaStreamDoc(obj)
-        "injected_reels" -> filterInjectedReelsDoc(obj)
-        "clips" -> filterClipsDoc(obj)
-        "explore" -> filterExploreDoc(obj)
-        "async_ads" -> filterAsyncAdsDoc(obj)
-        else -> 0
+    // Exact non-organic feed_items[*] keys verified from X.C08rm.unsafeParseFromJson
+    // and X.C05eq in Instagram 459.1.0.56.68. Intentionally keeps end_of_feed_demarcator,
+    // end_of_favorites_demarcator, end_of_exclusive_content_demarcator and follow_requests.
+    private val CLEAN_FEED_ITEM_KEYS: Set<String> = linkedSetOf(
+        // Suggested & explore wrappers
+        "explore_story",
+        "suggested_users",
+        "suggested_businesses",
+        "suggested_hashtags",
+        "suggested_top_accounts",
+        "suggested_producers",
+        "suggested_producers_v2",
+        "suggested_close_friends",
+        "suggested_shops",
+        "suggested_igd_channels",
+        "tya_suggestions_in_feed_unit",
+        "follow_chain_users",
+        "tagged_edge_story",
+        "mixed_unconnected",
+        "suggested_guides",
+        "suggested_shopping_lives",
+        "suggested_shareable_lists",
+        // Threads / Text App cards
+        "threads_in_feed_unit",
+        "threads_in_feed_unit_muse",
+        "tifu_in_explore",
+        "text_post_app_thread",
+        "text_app_communities_in_feed_unit",
+        "text_app_communities_to_join_in_feed_unit",
+        "text_app_community_intro_cards_unit",
+        "text_app_discovery_topics_unit",
+        "text_app_follow_bundle_unit",
+        "text_app_live_chat_in_feed_unit",
+        "text_app_sport_game_in_feed_unit",
+        "text_app_suggested_users_kickstart_unit",
+        "text_app_topical_interest_unit",
+        "text_app_trend_unit",
+        "text_app_verticals_in_feed_unit",
+        "eof_tifu",
+        // Netego, upsells, surveys, pivots & separators
+        "clips_netego",
+        "bloks_netego",
+        "stories_netego",
+        "business_conversion_netego",
+        "gizmo_netego",
+        "qp_native_netego",
+        "netego_igd_channels",
+        "ad4ad",
+        "in_feed_survey",
+        "intent_aware_ad_pivot",
+        "stand_alone_multi_ad_pivot",
+        "fb_upsell_non_user",
+        "fb_upsell_stale_user",
+        "invite_from_fb",
+        "simple_action",
+        "simple_banner",
+        "shopping_recommendation_unit",
+        "alternative_topic_nudge",
+        "take_a_break_nudge",
+        "vibes_in_feed_unit",
+        "memu_in_feed_unit",
+        "hatch_immersive_in_feed_unit",
+        "rings_creator_in_feed",
+        "parental_awareness_in_feed",
+        "immersive_segue_item",
+        "group_set",
+        "product_pivots",
+        "scroll_break",
+        "scroll_pivot",
+        "separator",
+        "separator_header",
+    )
+
+    private val CLEAN_FEED_KEYS_ARRAY: Array<String> = CLEAN_FEED_ITEM_KEYS.toTypedArray()
+
+    internal fun cleanFeedKeysForTest(): Set<String> = CLEAN_FEED_ITEM_KEYS
+
+    fun isRecommendedInventorySource(src: String?): Boolean {
+        if (src.isNullOrEmpty()) return false
+        return src.startsWith("recommended_") ||
+            src.startsWith("suggested_") ||
+            src.startsWith("explore_") ||
+            src.startsWith("unconnected") ||
+            src == "mixed_unconnected" ||
+            src == "coauthored_post_unconnected" ||
+            src.startsWith("clips_")
+    }
+
+    private fun isRecommendedMedia(obj: JSONObject?): Boolean {
+        if (obj == null) return false
+        if (obj.optBoolean("is_eof", false)) return true
+        if (obj.has("feed_recs_hide_reasons") && !obj.isNull("feed_recs_hide_reasons")) return true
+        return isRecommendedInventorySource(obj.optString("inventory_source", ""))
+    }
+
+    fun isCleanFeedJunkEntry(entry: JSONObject): Boolean {
+        for (i in CLEAN_FEED_KEYS_ARRAY.indices) {
+            val key = CLEAN_FEED_KEYS_ARRAY[i]
+            if (entry.has(key) && !entry.isNull(key)) return true
+        }
+        if (isRecommendedMedia(entry)) return true
+        val mediaOrAd = entry.optJSONObject("media_or_ad")
+        if (mediaOrAd != null && isRecommendedMedia(mediaOrAd)) return true
+        return false
+    }
+
+    fun filterResponseDoc(
+        kind: String,
+        obj: JSONObject,
+        stripAds: Boolean = true,
+        cleanFeed: Boolean = false
+    ): Int {
+        if (kind == "timeline") {
+            return filterTimelineDoc(obj, stripAds, cleanFeed)
+        }
+        if (!stripAds) return 0
+        return when (kind) {
+            "tray" -> filterTrayDoc(obj)
+            "reels_media_stream" -> filterReelsMediaStreamDoc(obj)
+            "injected_reels" -> filterInjectedReelsDoc(obj)
+            "clips" -> filterClipsDoc(obj)
+            "explore" -> filterExploreDoc(obj)
+            "async_ads" -> filterAsyncAdsDoc(obj)
+            else -> 0
+        }
+    }
+
+    internal fun filterTimelineDocDetailed(
+        obj: JSONObject,
+        stripAds: Boolean,
+        cleanFeed: Boolean
+    ): Long {
+        if (!stripAds && !cleanFeed) return 0L
+        val items = obj.optJSONArray("feed_items") ?: return 0L
+        val len = items.length()
+        var removedAds = 0
+        var removedClean = 0
+        var kept: JSONArray? = null
+        for (i in 0 until len) {
+            val item = items.optJSONObject(i)
+            val isAd = item != null && stripAds && (isAdEntry(item) || item.has("stories_netego"))
+            val isJunk = item != null && !isAd && cleanFeed && isCleanFeedJunkEntry(item)
+            if (isAd || isJunk) {
+                if (kept == null) {
+                    kept = copyPrefix(items, i)
+                }
+                if (isAd) removedAds++ else removedClean++
+            } else if (kept != null) {
+                kept.put(item ?: items.opt(i))
+            }
+        }
+        if (kept != null) obj.put("feed_items", kept)
+        return (removedAds.toLong() shl 32) or (removedClean.toLong() and 0xffffffffL)
     }
 
     fun isAdMarked(obj: JSONObject?): Boolean {
@@ -112,25 +256,9 @@ object AdFilter {
         return false
     }
 
-    private fun filterTimelineDoc(obj: JSONObject): Int {
-        val items = obj.optJSONArray("feed_items") ?: return 0
-        val len = items.length()
-        var removed = 0
-        var kept: JSONArray? = null
-        for (i in 0 until len) {
-            val item = items.optJSONObject(i)
-            val drop = item != null && (isAdEntry(item) || item.has("stories_netego"))
-            if (drop) {
-                if (kept == null) {
-                    kept = copyPrefix(items, i)
-                }
-                removed++
-            } else if (kept != null) {
-                kept.put(item ?: items.opt(i))
-            }
-        }
-        if (kept != null) obj.put("feed_items", kept)
-        return removed
+    private fun filterTimelineDoc(obj: JSONObject, stripAds: Boolean, cleanFeed: Boolean): Int {
+        val packed = filterTimelineDocDetailed(obj, stripAds, cleanFeed)
+        return (packed ushr 32).toInt() + packed.toInt()
     }
 
     private fun filterTrayDoc(obj: JSONObject): Int {
@@ -297,7 +425,8 @@ object ResponseTransformer {
         val changed: Boolean,
         val removedAds: Int,
         val qualityChanges: Int,
-        val parsedDocs: List<JSONObject>
+        val parsedDocs: List<JSONObject>,
+        val removedCleanFeed: Int = 0
     )
 
     fun transform(
@@ -306,7 +435,8 @@ object ResponseTransformer {
         quality: FeedQuality,
         bytes: ByteArray,
         length: Int,
-        collectParsedDocs: Boolean
+        collectParsedDocs: Boolean,
+        cleanFeed: Boolean = false
     ): TransformOutput {
         if (length <= 0) {
             return TransformOutput(bytes, length, false, 0, 0, emptyList())
@@ -314,7 +444,7 @@ object ResponseTransformer {
         // When we do not need parsed JSONObjects for media indexing, skip UTF-8
         // decoding and JSON parsing completely if raw ASCII markers are absent.
         if (!collectParsedDocs) {
-            if (!ResponseRewriteRules.mayChange(kind, stripAds, quality != FeedQuality.AUTO, bytes, length)) {
+            if (!ResponseRewriteRules.mayChange(kind, stripAds, quality != FeedQuality.AUTO, bytes, length, cleanFeed)) {
                 return TransformOutput(bytes, length, false, 0, 0, emptyList())
             }
         }
@@ -347,6 +477,7 @@ object ResponseTransformer {
         }
 
         var removedTotal = 0
+        var removedCleanTotal = 0
         var qualityChanged = 0
         var changed = false
         val parsedDocs = if (collectParsedDocs) ArrayList<JSONObject>(if (singleLine) 1 else 4) else null
@@ -363,11 +494,22 @@ object ResponseTransformer {
                 return TransformOutput(bytes, length, false, 0, 0, emptyList())
             }
             parsedDocs?.add(obj)
-            if (stripAds && kind != null) {
-                val removed = AdFilter.filterResponseDoc(kind, obj)
-                if (removed > 0) {
-                    removedTotal = removed
-                    changed = true
+            if (kind != null && (stripAds || (cleanFeed && kind == "timeline"))) {
+                if (kind == "timeline") {
+                    val packed = AdFilter.filterTimelineDocDetailed(obj, stripAds, cleanFeed)
+                    val ra = (packed ushr 32).toInt()
+                    val rc = packed.toInt()
+                    if (ra > 0 || rc > 0) {
+                        removedTotal = ra
+                        removedCleanTotal = rc
+                        changed = true
+                    }
+                } else {
+                    val removed = AdFilter.filterResponseDoc(kind, obj, stripAds, false)
+                    if (removed > 0) {
+                        removedTotal = removed
+                        changed = true
+                    }
                 }
             }
             if (quality != FeedQuality.AUTO) {
@@ -394,7 +536,7 @@ object ResponseTransformer {
                 null
             }
             return if (padded != null) {
-                TransformOutput(padded, padded.size, true, removedTotal, qualityChanged, parsedDocs ?: emptyList())
+                TransformOutput(padded, padded.size, true, removedTotal, qualityChanged, parsedDocs ?: emptyList(), removedCleanTotal)
             } else {
                 TransformOutput(bytes, length, false, 0, 0, parsedDocs ?: emptyList())
             }
@@ -421,11 +563,22 @@ object ResponseTransformer {
                 }
                 parsedDocs?.add(obj)
                 var lineChanged = false
-                if (stripAds && kind != null) {
-                    val removed = AdFilter.filterResponseDoc(kind, obj)
-                    if (removed > 0) {
-                        removedTotal += removed
-                        lineChanged = true
+                if (kind != null && (stripAds || (cleanFeed && kind == "timeline"))) {
+                    if (kind == "timeline") {
+                        val packed = AdFilter.filterTimelineDocDetailed(obj, stripAds, cleanFeed)
+                        val ra = (packed ushr 32).toInt()
+                        val rc = packed.toInt()
+                        if (ra > 0 || rc > 0) {
+                            removedTotal += ra
+                            removedCleanTotal += rc
+                            lineChanged = true
+                        }
+                    } else {
+                        val removed = AdFilter.filterResponseDoc(kind, obj, stripAds, false)
+                        if (removed > 0) {
+                            removedTotal += removed
+                            lineChanged = true
+                        }
                     }
                 }
                 if (quality != FeedQuality.AUTO) {
@@ -455,7 +608,7 @@ object ResponseTransformer {
             null
         }
         return if (padded != null) {
-            TransformOutput(padded, padded.size, true, removedTotal, qualityChanged, parsedDocs ?: emptyList())
+            TransformOutput(padded, padded.size, true, removedTotal, qualityChanged, parsedDocs ?: emptyList(), removedCleanTotal)
         } else {
             TransformOutput(bytes, length, false, 0, 0, parsedDocs ?: emptyList())
         }
@@ -486,6 +639,7 @@ class TransformDedupCache(
         val checksum: Long,
         val stripAds: Boolean,
         val quality: FeedQuality,
+        val cleanFeed: Boolean,
         val unchanged: Boolean,
         val outputBytes: ByteArray?,
         val outputLength: Int,
@@ -508,7 +662,8 @@ class TransformDedupCache(
         unchanged: Boolean,
         outputBytes: ByteArray?,
         outputLength: Int,
-        nowMs: Long
+        nowMs: Long,
+        cleanFeed: Boolean = false
     ) {
         pruneExpiredLocked(nowMs)
         val storedBytes = if (unchanged) null else outputBytes
@@ -528,6 +683,7 @@ class TransformDedupCache(
             checksum = checksum,
             stripAds = stripAds,
             quality = quality,
+            cleanFeed = cleanFeed,
             unchanged = unchanged,
             outputBytes = storedBytes,
             outputLength = outputLength,
@@ -544,14 +700,16 @@ class TransformDedupCache(
         checksum: Long,
         stripAds: Boolean,
         quality: FeedQuality,
-        nowMs: Long
+        nowMs: Long,
+        cleanFeed: Boolean = false
     ): Hit? {
         pruneExpiredLocked(nowMs)
         val entry = map[requestKey] ?: return null
         if (entry.originalLength != originalLength ||
             entry.checksum != checksum ||
             entry.stripAds != stripAds ||
-            entry.quality != quality
+            entry.quality != quality ||
+            entry.cleanFeed != cleanFeed
         ) {
             return null
         }

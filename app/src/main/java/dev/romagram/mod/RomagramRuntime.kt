@@ -77,6 +77,7 @@ object RomagramRuntime {
     private val ANALYTICS_SINK_URI: URI = URI.create("$ANALYTICS_SINK_HOST/blocked")
 
     private const val DOWNLOAD_ICON_RES_ID = 2131234847
+    private const val SEARCH_STRING_RES_ID = 2131984243
     private const val ORIGINAL_IG_CERT_B64 =
         "MIICTTCCAbagAwIBAgIETzHSyzANBgkqhkiG9w0BAQUFADBqMQswCQYDVQQGEwJVUzETMBEGA1UECBMKQ2FsaWZvcm5pYTEWMBQGA1UEBxMNU2FuIEZyYW5jaXNjbzEWMBQGA1UEChMNSW5zdGFncmFtIEluYzEWMBQGA1UEAxMNS2V2aW4gU3lzdHJvbTAgFw0xMjAyMDgwMTQxMzFaGA8yMTEyMDExNTAxNDEzMVowajELMAkGA1UEBhMCVVMxEzARBgNVBAgTCkNhbGlmb3JuaWExFjAUBgNVBAcTDVNhbiBGcmFuY2lzY28xFjAUBgNVBAoTDUluc3RhZ3JhbSBJbmMxFjAUBgNVBAMTDUtldmluIFN5c3Ryb20wgZ8wDQYJKoZIhvcNAQEBBQADgY0AMIGJAoGBAInrysAVZgtCpcCAv2lMUuKenfg6TJSWSwIso40rohV9jkZQlVx4eQasNEvbi30gKpIjFAPUjp4vDfPLkXz6m5dBMUyFBSZz1CrQDywlG+SmsBL7nVszExsOXKC5GThW3DEdxl3EX5fSYy5yvsK0lkrf1dMGddXTcvuvETWaevtVAgMBAAEwDQYJKoZIhvcNAQEFBQADgYEAKu/YRSa1cBkpZ7Z5poW83BLPQAMFiVlNBNiFz6ijETcvuT8sHIumNvBhrrhyB/WhrSb+WHR8MHFPHpuRirLgkNUlAwdlXuq1/t4eZAkxbF0pd5wDe1UPKbytQPpwyUe2FswF2qVTLA7MPs53OnHzcoekrDLyvX/u3oR8usVnGWk="
     private const val MAX_BUFFERED_BODY = 8_000_000
@@ -133,7 +134,35 @@ object RomagramRuntime {
     private val memoryTrimCount = AtomicInteger(0)
     private val bgTrimEscalatedCount = AtomicInteger(0)
     private val componentReenableBlockedCount = AtomicInteger(0)
+    private val cleanFeedRemovedCount = AtomicInteger(0)
+    private val metaAiHiddenCount = AtomicInteger(0)
+    private val confirmPromptCount = AtomicInteger(0)
+    private val confirmDialogShowing = AtomicBoolean(false)
     @Volatile private var bgTrimEscalatedLogged = false
+    @Volatile private var searchCtrlVhField: Field? = null
+    @Volatile private var searchVhBtnField: Field? = null
+    @Volatile private var searchVhShareField: Field? = null
+    @Volatile private var searchVhEditField: Field? = null
+    @Volatile private var searchFieldsReady = false
+    @Volatile private var directCallOrigMethod: Method? = null
+    @Volatile private var directCallFragField: Field? = null
+    @Volatile private var feedDoubleTapOrigMethod: Method? = null
+    @Volatile private var feedDoubleTapFragField: Field? = null
+    @Volatile private var feedDoubleTapSessionField: Field? = null
+    @Volatile private var feedUfiOrigMethod: Method? = null
+    @Volatile private var feedUfiFragField: Field? = null
+    @Volatile private var feedUfiSessionField: Field? = null
+    @Volatile private var likeCheckReady = false
+    @Volatile private var likeStoreGetMethod: Method? = null
+    @Volatile private var likeStoreIsLikedMethod: Method? = null
+    @Volatile private var likeMediaKeyMethod: Method? = null
+    @Volatile private var directSearchFieldsReady = false
+    @Volatile private var dsModelA01: Field? = null
+    @Volatile private var dsModelA06: Field? = null
+    @Volatile private var dsModelA07: Field? = null
+    @Volatile private var dsModelA09: Field? = null
+    @Volatile private var dsModelA0A: Field? = null
+    @Volatile private var dsAltA01: Field? = null
 
     // Response pipeline state
     private val responseBuffers = LinkedHashMap<Any, ResponseBuffer>()
@@ -417,6 +446,9 @@ object RomagramRuntime {
             "jobs cancelled: ${BackgroundSaver.lastStats?.cancelledJobs ?: 0}, " +
             "bg trims: ${bgTrimEscalatedCount.get()}, " +
             "reenable blocked: ${componentReenableBlockedCount.get()}, " +
+            "clean feed removed: ${cleanFeedRemovedCount.get()}, " +
+            "meta ai hidden: ${metaAiHiddenCount.get()}, " +
+            "confirm prompts: ${confirmPromptCount.get()}, " +
             "trims: ${memoryTrimCount.get()}"
     }
 
@@ -795,6 +827,27 @@ object RomagramRuntime {
     }
 
     @JvmStatic
+    fun filterIgTextViewText(tv: TextView, text: CharSequence?): CharSequence? {
+        if (!RomagramPrefs.cachedHideMetaAi || tv is EditText || text == null) return text
+        if (!isMetaAiSearchPlaceholder(text)) return text
+        metaAiHiddenCount.incrementAndGet()
+        return localizedSearchHint(tv.context)
+    }
+
+    private fun isMetaAiSearchPlaceholder(text: CharSequence): Boolean {
+        val len = text.length
+        if (len < 8 || len > 48) return false
+        val trimmed = text.toString().trim()
+        return trimmed.equals("Ask Meta AI", ignoreCase = true) ||
+            trimmed.equals("Ask Meta AI or Search", ignoreCase = true) ||
+            trimmed.equals("Search or ask Meta AI", ignoreCase = true) ||
+            trimmed.startsWith("Ask Meta AI or ", ignoreCase = true) ||
+            trimmed.startsWith("Search or ask Meta AI", ignoreCase = true) ||
+            trimmed.startsWith("Спроси Meta AI", ignoreCase = true) ||
+            trimmed.startsWith("Поиск или Meta AI", ignoreCase = true)
+    }
+
+    @JvmStatic
     fun onIgTextViewSetText(tv: TextView, text: CharSequence?) {
         if (!RomagramPrefs.isLinkifyCommentsEnabled()) return
         if (tv is EditText || text == null || text.length < 12) return
@@ -1150,6 +1203,343 @@ object RomagramRuntime {
         return false
     }
 
+    // --- Hide Meta AI & confirmation prompts -----------------------------
+
+    private fun isRussianLocale(ctx: Context?): Boolean {
+        val locales = ctx?.resources?.configuration?.locales
+        val lang = if (locales != null && !locales.isEmpty) locales.get(0).language else Locale.getDefault().language
+        return lang.equals("ru", ignoreCase = true)
+    }
+
+    private fun localizedSearchHint(ctx: Context?): String =
+        if (isRussianLocale(ctx)) "Поиск" else "Search"
+
+    private fun isMetaAiText(text: String?): Boolean {
+        if (text.isNullOrEmpty()) return false
+        return text.contains("meta ai", ignoreCase = true) ||
+            text.contains("ask meta", ignoreCase = true) ||
+            text.contains("спроси meta", ignoreCase = true)
+    }
+
+    private fun isMetaAiResName(name: String?): Boolean {
+        if (name.isNullOrEmpty()) return false
+        val lower = name.lowercase(Locale.US)
+        return lower.contains("meta_ai") ||
+            lower.contains("gen_ai") ||
+            lower.contains("genai") ||
+            lower.contains("ai_agent")
+    }
+
+    private fun ensureSearchFields(controller: Any) {
+        if (searchFieldsReady) return
+        synchronized(reflectionLock) {
+            if (searchFieldsReady) return
+            val vhField = findFieldSafe(controller.javaClass, "viewHolder")
+            searchCtrlVhField = vhField
+            val vh = try { vhField?.get(controller) } catch (_: Throwable) { null }
+            if (vh != null) {
+                searchVhBtnField = findFieldSafe(vh.javaClass, "A0E")
+                searchVhShareField = findFieldSafe(vh.javaClass, "A0F")
+                searchVhEditField = findFieldSafe(vh.javaClass, "A0I")
+                searchFieldsReady = true
+            }
+        }
+    }
+
+    @JvmStatic
+    fun onSearchControllerInit(controller: Any?) {
+        if (controller == null || !RomagramPrefs.cachedHideMetaAi) return
+        try {
+            ensureSearchFields(controller)
+            val vh = searchCtrlVhField?.get(controller) ?: return
+            var hidden = 0
+            for (field in arrayOf(searchVhBtnField, searchVhShareField)) {
+                val btn = field?.get(vh) as? View ?: continue
+                btn.visibility = View.GONE
+                btn.setOnClickListener(null)
+                if (btn is ImageView) btn.setImageDrawable(null)
+                hidden++
+            }
+            val edit = searchVhEditField?.get(vh) as? TextView
+            if (edit != null && isMetaAiText(edit.hint?.toString())) {
+                edit.hint = localizedSearchHint(edit.context)
+                hidden++
+            }
+            if (hidden > 0) {
+                metaAiHiddenCount.addAndGet(hidden)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Hide Meta AI SearchController failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    @JvmStatic
+    fun filterSearchHint(box: View, hint: String?): String? {
+        if (!RomagramPrefs.cachedHideMetaAi || hint == null) return hint
+        if (!isMetaAiText(hint)) return hint
+        metaAiHiddenCount.incrementAndGet()
+        return localizedSearchHint(box.context)
+    }
+
+    @JvmStatic
+    fun filterSearchHints(box: View, hints: List<*>?): List<*>? {
+        if (!RomagramPrefs.cachedHideMetaAi || hints == null || hints.isEmpty()) return hints
+        var changed = false
+        val filtered = ArrayList<Any?>(hints.size)
+        for (item in hints) {
+            if (isMetaAiText(item?.toString())) {
+                changed = true
+            } else {
+                filtered.add(item)
+            }
+        }
+        if (!changed) return hints
+        metaAiHiddenCount.incrementAndGet()
+        return if (filtered.isEmpty()) listOf(localizedSearchHint(box.context)) else filtered
+    }
+
+    @JvmStatic
+    fun onDirectSearchModelInit(model: Any?) {
+        if (model == null || !RomagramPrefs.cachedHideMetaAi) return
+        try {
+            if (!directSearchFieldsReady) {
+                synchronized(reflectionLock) {
+                    if (!directSearchFieldsReady) {
+                        val cls = model.javaClass
+                        dsModelA01 = findFieldSafe(cls, "A01")
+                        dsModelA06 = findFieldSafe(cls, "A06")
+                        dsModelA07 = findFieldSafe(cls, "A07")
+                        dsModelA09 = findFieldSafe(cls, "A09")
+                        dsModelA0A = findFieldSafe(cls, "A0A")
+                        directSearchFieldsReady = true
+                    }
+                }
+            }
+            var changed = false
+            val f1 = dsModelA01
+            if (f1 != null && f1.getInt(model) != SEARCH_STRING_RES_ID) {
+                f1.setInt(model, SEARCH_STRING_RES_ID)
+                changed = true
+            }
+            val f7 = dsModelA07
+            val f9 = dsModelA09
+            val f10 = dsModelA0A
+            if ((f7?.getBoolean(model) == true) ||
+                (f9?.getBoolean(model) == true) ||
+                (f10?.getBoolean(model) == true)
+            ) {
+                f7?.setBoolean(model, false)
+                f9?.setBoolean(model, false)
+                f10?.setBoolean(model, false)
+                changed = true
+            }
+            val f6 = dsModelA06
+            if (f6 != null && (f6.get(model) as? List<*>)?.isNotEmpty() == true) {
+                f6.set(model, java.util.Collections.emptyList<Any>())
+                changed = true
+            }
+            if (changed) metaAiHiddenCount.incrementAndGet()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Direct search model Meta AI hide failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    @JvmStatic
+    fun onDirectSearchAltModel(model: Any?) {
+        if (model == null || !RomagramPrefs.cachedHideMetaAi) return
+        try {
+            val f1 = dsAltA01 ?: findFieldSafe(model.javaClass, "A01")?.also { dsAltA01 = it } ?: return
+            if (f1.getInt(model) != SEARCH_STRING_RES_ID) {
+                f1.setInt(model, SEARCH_STRING_RES_ID)
+                metaAiHiddenCount.incrementAndGet()
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Direct search alt model Meta AI hide failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    @JvmStatic
+    fun shouldHideSearchCustomAction(box: View, iconResId: Int, descResId: Int): Boolean {
+        if (!RomagramPrefs.cachedHideMetaAi) return false
+        return try {
+            val res = box.resources
+            val iconName = if (iconResId != 0) try { res.getResourceEntryName(iconResId) } catch (_: Throwable) { null } else null
+            val descName = if (descResId != 0) try { res.getResourceEntryName(descResId) } catch (_: Throwable) { null } else null
+            if (isMetaAiResName(iconName) || isMetaAiResName(descName)) {
+                metaAiHiddenCount.incrementAndGet()
+                true
+            } else {
+                false
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun resolveActivityFromFragmentField(caller: Any, field: Field?): Activity? {
+        val frag = try { field?.get(caller) } catch (_: Throwable) { null }
+        val act = if (frag != null) {
+            try {
+                val m = findMethodSafe(frag.javaClass, "getActivity")
+                m?.invoke(frag) as? Activity
+            } catch (_: Throwable) {
+                null
+            }
+        } else {
+            null
+        } ?: currentActivity?.get()
+        if (act == null || act.isFinishing || act.isDestroyed) return null
+        return act
+    }
+
+    private fun showConfirmDialog(
+        activity: Activity,
+        title: String,
+        positiveLabel: String,
+        negativeLabel: String,
+        onConfirm: () -> Unit
+    ): Boolean {
+        if (!confirmDialogShowing.compareAndSet(false, true)) return true
+        return try {
+            confirmPromptCount.incrementAndGet()
+            val dialog = AlertDialog.Builder(activity)
+                .setTitle(title)
+                .setPositiveButton(positiveLabel) { _, _ ->
+                    try {
+                        onConfirm()
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "Confirmed action failed: ${t.javaClass.simpleName}: ${t.message}")
+                    }
+                }
+                .setNegativeButton(negativeLabel, null)
+                .create()
+            dialog.setOnDismissListener { confirmDialogShowing.set(false) }
+            dialog.show()
+            true
+        } catch (t: Throwable) {
+            confirmDialogShowing.set(false)
+            Log.w(TAG, "Confirm dialog failed: ${t.javaClass.simpleName}: ${t.message}")
+            false
+        }
+    }
+
+    @JvmStatic
+    fun onDirectCallStart(caller: Any, arg1: Any?, arg2: Any?, arg3: Any?, isVideo: Boolean): Boolean {
+        if (!RomagramPrefs.cachedConfirmDirectCall) return false
+        val fragField = directCallFragField ?: findFieldSafe(caller.javaClass, "A03")?.also { directCallFragField = it }
+        val activity = resolveActivityFromFragmentField(caller, fragField) ?: return false
+        val orig = directCallOrigMethod ?: caller.javaClass.declaredMethods.firstOrNull {
+            it.name == "A02\$romagram" && it.parameterTypes.size == 4
+        }?.apply { isAccessible = true }?.also { directCallOrigMethod = it } ?: return false
+        val ru = isRussianLocale(activity)
+        val title = if (isVideo) {
+            if (ru) "Начать видеозвонок?" else "Start video call?"
+        } else {
+            if (ru) "Начать аудиозвонок?" else "Start audio call?"
+        }
+        val pos = if (ru) "Позвонить" else "Call"
+        val neg = if (ru) "Отмена" else "Cancel"
+        return showConfirmDialog(activity, title, pos, neg) {
+            orig.invoke(caller, arg1, arg2, arg3, isVideo)
+        }
+    }
+
+    private fun isMediaAlreadyLiked(userSession: Any?, media: Any?): Boolean {
+        if (userSession == null || media == null) return false
+        return try {
+            if (!likeCheckReady) {
+                synchronized(reflectionLock) {
+                    if (!likeCheckReady) {
+                        val cl = userSession.javaClass.classLoader
+                        val storeCls = loadHostClass("X.01gR", cl)
+                        val sessionCls = loadHostClass("com.instagram.common.session.UserSession", cl)
+                        val keyCls = loadHostClass("X.06wJ", cl)
+                        val helperCls = loadHostClass("X.0JbI", cl)
+                        val mediaCls = loadHostClass("X.06ym", cl)
+                        if (storeCls != null && sessionCls != null && keyCls != null) {
+                            likeStoreGetMethod = findMethodSafe(storeCls, "A01", sessionCls)
+                            likeStoreIsLikedMethod = findMethodSafe(storeCls, "A0X", keyCls)
+                        }
+                        if (helperCls != null && mediaCls != null) {
+                            likeMediaKeyMethod = findMethodSafe(helperCls, "A00", mediaCls)
+                        }
+                        likeCheckReady = true
+                    }
+                }
+            }
+            val getStore = likeStoreGetMethod ?: return false
+            val isLiked = likeStoreIsLikedMethod ?: return false
+            val mediaKeyFn = likeMediaKeyMethod ?: return false
+            val store = getStore.invoke(null, userSession) ?: return false
+            val mediaKey = mediaKeyFn.invoke(null, media) ?: return false
+            isLiked.invoke(store, mediaKey) == true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    @JvmStatic
+    fun onFeedDoubleTapLike(
+        caller: Any,
+        view: View?,
+        media: Any?,
+        c0LOd: Any?,
+        state: Any?,
+        pos: Int
+    ): Boolean {
+        if (!RomagramPrefs.cachedConfirmLike) return false
+        val sessionField = feedDoubleTapSessionField
+            ?: findFieldSafe(caller.javaClass, "A02")?.also { feedDoubleTapSessionField = it }
+        val userSession = try { sessionField?.get(caller) } catch (_: Throwable) { null }
+        if (isMediaAlreadyLiked(userSession, media)) return false
+        val fragField = feedDoubleTapFragField
+            ?: findFieldSafe(caller.javaClass, "A00")?.also { feedDoubleTapFragField = it }
+        val activity = resolveActivityFromFragmentField(caller, fragField) ?: return false
+        val orig = feedDoubleTapOrigMethod ?: caller.javaClass.declaredMethods.firstOrNull {
+            it.name == "A08\$romagram" && it.parameterTypes.size == 5
+        }?.apply { isAccessible = true }?.also { feedDoubleTapOrigMethod = it } ?: return false
+        val ru = isRussianLocale(activity)
+        return showConfirmDialog(
+            activity,
+            if (ru) "Поставить лайк?" else "Like this post?",
+            if (ru) "Лайк" else "Like",
+            if (ru) "Отмена" else "Cancel"
+        ) {
+            orig.invoke(caller, view, media, c0LOd, state, pos)
+        }
+    }
+
+    @JvmStatic
+    fun onFeedUfiLike(
+        caller: Any,
+        media: Any?,
+        state: Any?,
+        str: String?,
+        fn: Any?,
+        pos: Int
+    ): Boolean {
+        if (!RomagramPrefs.cachedConfirmLike) return false
+        val sessionField = feedUfiSessionField
+            ?: findFieldSafe(caller.javaClass, "A01")?.also { feedUfiSessionField = it }
+        val userSession = try { sessionField?.get(caller) } catch (_: Throwable) { null }
+        if (isMediaAlreadyLiked(userSession, media)) return false
+        val fragField = feedUfiFragField
+            ?: findFieldSafe(caller.javaClass, "A00")?.also { feedUfiFragField = it }
+        val activity = resolveActivityFromFragmentField(caller, fragField) ?: return false
+        val orig = feedUfiOrigMethod ?: caller.javaClass.declaredMethods.firstOrNull {
+            it.name == "Ffz\$romagram" && it.parameterTypes.size == 5
+        }?.apply { isAccessible = true }?.also { feedUfiOrigMethod = it } ?: return false
+        val ru = isRussianLocale(activity)
+        return showConfirmDialog(
+            activity,
+            if (ru) "Поставить лайк?" else "Like this post?",
+            if (ru) "Лайк" else "Like",
+            if (ru) "Отмена" else "Cancel"
+        ) {
+            orig.invoke(caller, media, state, str, fn, pos)
+        }
+    }
+
     @JvmStatic
     fun shouldForceHqUpload(): Boolean = RomagramPrefs.isHighQualityUploadEnabled()
 
@@ -1191,6 +1581,7 @@ object RomagramRuntime {
     private class ResponseBuffer(
         val suppress: Boolean,
         val stripAds: Boolean,
+        val cleanFeed: Boolean,
         val indexable: Boolean,
         val rewriteKind: String?,
         val quality: FeedQuality,
@@ -1245,8 +1636,9 @@ object RomagramRuntime {
                 return false
             }
             val stripAds = info.adKind != null && RomagramPrefs.isRemoveAdsEnabled()
+            val cleanFeed = info.adKind == "timeline" && RomagramPrefs.isCleanFeedEnabled()
             val quality = RomagramPrefs.feedQuality()
-            val rewriteRequested = stripAds || (info.indexable && quality != FeedQuality.AUTO)
+            val rewriteRequested = stripAds || cleanFeed || (info.indexable && quality != FeedQuality.AUTO)
             if (!rewriteRequested && !info.indexable) {
                 markPassthrough(owner, now)
                 passthroughSkippedCount.incrementAndGet()
@@ -1270,6 +1662,7 @@ object RomagramRuntime {
                     state = ResponseBuffer(
                         suppress = rewriteRequested,
                         stripAds = stripAds,
+                        cleanFeed = cleanFeed,
                         indexable = info.indexable,
                         rewriteKind = info.adKind,
                         quality = quality,
@@ -1335,7 +1728,8 @@ object RomagramRuntime {
                 checksum = checksum,
                 stripAds = state.stripAds,
                 quality = state.quality,
-                nowMs = now
+                nowMs = now,
+                cleanFeed = state.cleanFeed
             )
             if (hit != null) {
                 dedupHitCount.incrementAndGet()
@@ -1347,15 +1741,16 @@ object RomagramRuntime {
         }
 
         val needIndex = state.indexable && (fl == null || !indexedResponseOwners.contains(fl))
-        // Zero-parse fast path: if raw ASCII markers prove neither ad filtering nor
-        // feed-quality rewriting can modify this body, dispatch immediately and
-        // push media indexing off the network thread.
+        // Zero-parse fast path: if raw ASCII markers prove neither ad filtering,
+        // clean-feed filtering nor feed-quality rewriting can modify this body,
+        // dispatch immediately and push media indexing off the network thread.
         if (!ResponseRewriteRules.mayChange(
                 state.rewriteKind,
                 state.stripAds,
                 state.quality != FeedQuality.AUTO,
                 originalBuf,
-                originalLen
+                originalLen,
+                cleanFeed = state.cleanFeed
             )
         ) {
             prefilterFastPathCount.incrementAndGet()
@@ -1369,7 +1764,8 @@ object RomagramRuntime {
                     unchanged = true,
                     outputBytes = null,
                     outputLength = originalLen,
-                    nowMs = now
+                    nowMs = now,
+                    cleanFeed = state.cleanFeed
                 )
             }
             dispatchResponseBuffer(owner, fl, originalBuf, originalLen)
@@ -1386,7 +1782,8 @@ object RomagramRuntime {
                 quality = state.quality,
                 bytes = originalBuf,
                 length = originalLen,
-                collectParsedDocs = needIndex
+                collectParsedDocs = needIndex,
+                cleanFeed = state.cleanFeed
             )
         } catch (t: Throwable) {
             Log.w(TAG, "Response rewrite error [${state.rewriteKind ?: "quality"}]: ${t.javaClass.simpleName}: ${t.message}")
@@ -1403,12 +1800,17 @@ object RomagramRuntime {
                 unchanged = !result.changed,
                 outputBytes = if (result.changed) result.bytes else null,
                 outputLength = result.length,
-                nowMs = now
+                nowMs = now,
+                cleanFeed = state.cleanFeed
             )
         }
 
         if (result.removedAds > 0) {
             Log.i(TAG, "Ads filtered [${state.rewriteKind}]: removed ${result.removedAds} item(s), size $originalLen -> ${result.length}")
+        }
+        if (result.removedCleanFeed > 0) {
+            cleanFeedRemovedCount.addAndGet(result.removedCleanFeed)
+            Log.i(TAG, "Clean feed filtered [${state.rewriteKind}]: removed ${result.removedCleanFeed} item(s), size $originalLen -> ${result.length}")
         }
         if (result.qualityChanges > 0) {
             Log.i(TAG, "Feed quality [${state.quality.key}] applied to ${state.rewriteKind ?: "response"} ($originalLen bytes)")

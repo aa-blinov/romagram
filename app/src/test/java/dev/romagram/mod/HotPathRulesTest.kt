@@ -127,4 +127,37 @@ class HotPathRulesTest {
         assertFalse(ResponseRewriteRules.mayChange("timeline", true, true, "".toByteArray()))
         assertFalse(ResponseRewriteRules.mayChange("timeline", true, true, "\"a".toByteArray()))
     }
+
+    @Test
+    fun cleanFeedPrefilterCoversAllCleanFeedKeysAndRespectsBoundaries() {
+        val organic = """{"feed_items":[{"media_or_ad":{"pk":"1","user":{"pk":"2"}}}]}""".toByteArray(Charsets.US_ASCII)
+        assertFalse(ResponseRewriteRules.cleanFeedMayChange("timeline", organic, organic.size))
+        assertFalse(ResponseRewriteRules.mayChange("timeline", stripAds = false, checkQuality = false, organic, organic.size, cleanFeed = true))
+
+        val allKeys = AdFilter.cleanFeedKeysForTest() + listOf("inventory_source", "is_eof", "feed_recs_hide_reasons")
+        assertTrue("expected comprehensive clean feed key set", allKeys.size >= 50)
+        for (key in allKeys) {
+            val marker = "\"$key\""
+            val sample = """{"feed_items":[{$marker:{}}]}""".toByteArray(Charsets.US_ASCII)
+            assertTrue(
+                "missing clean feed marker $key",
+                ResponseRewriteRules.mayChange("timeline", stripAds = false, checkQuality = false, sample, sample.size, cleanFeed = true)
+            )
+            // Non-timeline kinds must not trigger cleanFeed prefilter.
+            assertFalse(
+                "unexpected clean feed match on clips for $key",
+                ResponseRewriteRules.mayChange("clips", stripAds = false, checkQuality = false, sample, sample.size, cleanFeed = true)
+            )
+            assertFalse(
+                "unexpected clean feed match on explore for $key",
+                ResponseRewriteRules.mayChange("explore", stripAds = false, checkQuality = false, sample, sample.size, cleanFeed = true)
+            )
+            // Truncating final quote of the bare marker must not match or throw.
+            val bare = marker.toByteArray(Charsets.US_ASCII)
+            assertFalse(
+                "truncated $marker should not match",
+                ResponseRewriteRules.cleanFeedMayChange("timeline", bare, bare.size - 1)
+            )
+        }
+    }
 }

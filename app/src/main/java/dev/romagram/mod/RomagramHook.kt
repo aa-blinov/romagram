@@ -1236,6 +1236,7 @@ class RomagramHook : IXposedHookLoadPackage {
     private class ResponseBuffer(
         val suppress: Boolean,
         val stripAds: Boolean,
+        val cleanFeed: Boolean,
         val indexable: Boolean,
         val rewriteKind: String?,
         val quality: FeedQuality,
@@ -1328,8 +1329,9 @@ class RomagramHook : IXposedHookLoadPackage {
                             return
                         }
                         val stripAds = info.adKind != null && RomagramPrefs.isRemoveAdsEnabled()
+                        val cleanFeed = info.adKind == "timeline" && RomagramPrefs.isCleanFeedEnabled()
                         val quality = RomagramPrefs.feedQuality()
-                        val rewriteRequested = stripAds || (info.indexable && quality != FeedQuality.AUTO)
+                        val rewriteRequested = stripAds || cleanFeed || (info.indexable && quality != FeedQuality.AUTO)
                         if (!rewriteRequested && !info.indexable) {
                             markPassthrough(owner, now)
                             passthroughSkippedCount.incrementAndGet()
@@ -1353,6 +1355,7 @@ class RomagramHook : IXposedHookLoadPackage {
                                 state = ResponseBuffer(
                                     suppress = rewriteRequested,
                                     stripAds = stripAds,
+                                    cleanFeed = cleanFeed,
                                     indexable = info.indexable,
                                     rewriteKind = info.adKind,
                                     quality = quality,
@@ -1421,7 +1424,8 @@ class RomagramHook : IXposedHookLoadPackage {
                             checksum = checksum,
                             stripAds = state.stripAds,
                             quality = state.quality,
-                            nowMs = now
+                            nowMs = now,
+                            cleanFeed = state.cleanFeed
                         )
                         if (hit != null) {
                             dedupHitCount.incrementAndGet()
@@ -1438,7 +1442,8 @@ class RomagramHook : IXposedHookLoadPackage {
                             state.stripAds,
                             state.quality != FeedQuality.AUTO,
                             originalBuf,
-                            originalLen
+                            originalLen,
+                            cleanFeed = state.cleanFeed
                         )
                     ) {
                         prefilterFastPathCount.incrementAndGet()
@@ -1452,7 +1457,8 @@ class RomagramHook : IXposedHookLoadPackage {
                                 unchanged = true,
                                 outputBytes = null,
                                 outputLength = originalLen,
-                                nowMs = now
+                                nowMs = now,
+                                cleanFeed = state.cleanFeed
                             )
                         }
                         dispatchResponseBuffer(owner, fl, originalBuf, originalLen)
@@ -1470,7 +1476,8 @@ class RomagramHook : IXposedHookLoadPackage {
                             quality = state.quality,
                             bytes = originalBuf,
                             length = originalLen,
-                            collectParsedDocs = needIndex
+                            collectParsedDocs = needIndex,
+                            cleanFeed = state.cleanFeed
                         )
                     } catch (t: Throwable) {
                         Log.w(TAG, "Response rewrite error [${state.rewriteKind ?: "quality"}]: ${t.javaClass.simpleName}: ${t.message}")
@@ -1487,12 +1494,16 @@ class RomagramHook : IXposedHookLoadPackage {
                             unchanged = !result.changed,
                             outputBytes = if (result.changed) result.bytes else null,
                             outputLength = result.length,
-                            nowMs = now
+                            nowMs = now,
+                            cleanFeed = state.cleanFeed
                         )
                     }
 
                     if (result.removedAds > 0) {
                         Log.i(TAG, "Ads filtered [${state.rewriteKind}]: removed ${result.removedAds} item(s), size $originalLen -> ${result.length}")
+                    }
+                    if (result.removedCleanFeed > 0) {
+                        Log.i(TAG, "Clean feed filtered [${state.rewriteKind}]: removed ${result.removedCleanFeed} item(s), size $originalLen -> ${result.length}")
                     }
                     if (result.qualityChanges > 0) {
                         Log.i(TAG, "Feed quality [${state.quality.key}] applied to ${state.rewriteKind ?: "response"} ($originalLen bytes)")

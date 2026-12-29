@@ -19,6 +19,10 @@ object RomagramPrefs {
     const val KEY_LINKIFY_COMMENTS = "pref_linkify_comments"
     const val KEY_BACKGROUND_SAVER = "pref_background_saver"
     const val KEY_DISABLE_FBNS_MQTT = "pref_disable_fbns_mqtt"
+    const val KEY_CLEAN_FEED = "pref_clean_feed"
+    const val KEY_HIDE_META_AI = "pref_hide_meta_ai"
+    const val KEY_CONFIRM_LIKE = "pref_confirm_like"
+    const val KEY_CONFIRM_DIRECT_CALL = "pref_confirm_direct_call"
     const val KEY_FEED_QUALITY = "pref_feed_quality"
 
     const val KEY_CACHE_VERSION = "dexkit_cache_version_v2"
@@ -45,6 +49,10 @@ object RomagramPrefs {
         ToggleSpec(KEY_LINKIFY_COMMENTS, "Clickable Links", "Auto-linkify URLs in TextView comments"),
         ToggleSpec(KEY_BACKGROUND_SAVER, "Background Saver", "Disable background prefetch, ML training, dumps and alarms", true),
         ToggleSpec(KEY_DISABLE_FBNS_MQTT, "Disable FBNS / MQTT", "Stop :mqtt/:fbns push daemons (use FCM on GMS devices)", false),
+        ToggleSpec(KEY_CLEAN_FEED, "Clean Feed", "Hide Suggested posts, Threads cards and netego in feed", false),
+        ToggleSpec(KEY_HIDE_META_AI, "Hide Meta AI", "Hide Meta AI button, ring and prompts in Search and Direct", false),
+        ToggleSpec(KEY_CONFIRM_LIKE, "Confirm Like", "Ask confirmation before liking posts (tap and double-tap)", false),
+        ToggleSpec(KEY_CONFIRM_DIRECT_CALL, "Confirm Direct Call", "Ask confirmation before starting audio or video calls in Direct", false),
     )
 
     @Volatile
@@ -77,6 +85,10 @@ object RomagramPrefs {
     @JvmField @Volatile var cachedLinkifyComments = false
     @JvmField @Volatile var cachedBackgroundSaver = true
     @JvmField @Volatile var cachedDisableFbnsMqtt = false
+    @JvmField @Volatile var cachedCleanFeed = false
+    @JvmField @Volatile var cachedHideMetaAi = false
+    @JvmField @Volatile var cachedConfirmLike = false
+    @JvmField @Volatile var cachedConfirmDirectCall = false
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -118,6 +130,10 @@ object RomagramPrefs {
             KEY_LINKIFY_COMMENTS -> cachedLinkifyComments = value
             KEY_BACKGROUND_SAVER -> cachedBackgroundSaver = value
             KEY_DISABLE_FBNS_MQTT -> cachedDisableFbnsMqtt = value
+            KEY_CLEAN_FEED -> cachedCleanFeed = value
+            KEY_HIDE_META_AI -> cachedHideMetaAi = value
+            KEY_CONFIRM_LIKE -> cachedConfirmLike = value
+            KEY_CONFIRM_DIRECT_CALL -> cachedConfirmDirectCall = value
         }
     }
 
@@ -134,6 +150,10 @@ object RomagramPrefs {
     fun isLinkifyCommentsEnabled(): Boolean = cachedLinkifyComments
     fun isBackgroundSaverEnabled(): Boolean = cachedBackgroundSaver
     fun isDisableFbnsMqttEnabled(): Boolean = cachedDisableFbnsMqtt
+    fun isCleanFeedEnabled(): Boolean = cachedCleanFeed
+    fun isHideMetaAiEnabled(): Boolean = cachedHideMetaAi
+    fun isConfirmLikeEnabled(): Boolean = cachedConfirmLike
+    fun isConfirmDirectCallEnabled(): Boolean = cachedConfirmDirectCall
     fun feedQuality(): FeedQuality = feedQualityEnumCache
 
     fun isEnabled(key: String, default: Boolean = false): Boolean =

@@ -5,6 +5,10 @@
     public static boolean cachedLinkifyComments;
     public static boolean cachedBackgroundSaver;
     public static boolean cachedDisableFbnsMqtt;
+    public static boolean cachedCleanFeed;
+    public static boolean cachedHideMetaAi;
+    public static boolean cachedConfirmLike;
+    public static boolean cachedConfirmDirectCall;
     public static *;
 }
 -keep class dev.romagram.mod.SettingsDialog { *; }
