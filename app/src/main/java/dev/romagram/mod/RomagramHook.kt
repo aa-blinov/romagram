@@ -1515,7 +1515,8 @@ class RomagramHook : IXposedHookLoadPackage {
                             bytes = originalBuf,
                             length = originalLen,
                             collectParsedDocs = needIndex,
-                            cleanFeed = state.cleanFeed
+                            cleanFeed = state.cleanFeed,
+                            preferSurgicalSplice = true
                         )
                     } catch (t: Throwable) {
                         Log.w(TAG, "Response rewrite error [${state.rewriteKind ?: "quality"}]: ${t.javaClass.simpleName}: ${t.message}")
@@ -1549,8 +1550,12 @@ class RomagramHook : IXposedHookLoadPackage {
 
                     dispatchResponseBuffer(owner, fl, result.bytes, result.length)
 
-                    if (needIndex && result.parsedDocs.isNotEmpty()) {
-                        indexParsedDocsAsync(url, result.parsedDocs, fl)
+                    if (needIndex) {
+                        if (result.parsedDocs.isNotEmpty()) {
+                            indexParsedDocsAsync(url, result.parsedDocs, fl)
+                        } else {
+                            indexRawBytesAsync(url, result.bytes, result.length, fl)
+                        }
                     }
                 }
             })

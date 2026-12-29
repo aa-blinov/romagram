@@ -45,6 +45,7 @@ object ApkPatcher {
     private const val META_PATH = "assets/secondary-program-dex-jars/metadata.txt"
     private const val MANIFEST_PATH = "assets/secondary-program-dex-jars/dex_manifest.txt"
     private const val BASELINE_PROF_PATH = "assets/dexopt/baseline.prof"
+    private const val BASELINE_PROFM_PATH = "assets/dexopt/baseline.profm"
     private const val PAYLOAD_DEX_NAME = "classes33.dex"
     private const val CANARY_DESCRIPTOR = "Lsecondary/dex32/Canary;"
 
@@ -56,6 +57,7 @@ object ApkPatcher {
         val patcher = InstagramPatches()
         val patchedDexBytes = LinkedHashMap<String, ByteArray>()
         val dexRemaps = LinkedHashMap<String, BaselineProfileFilter.DexRemap>()
+        val untouchedDexInfo = LinkedHashMap<String, BaselineProfileFilter.UntouchedDexInfo>()
         val hostClasses = HashSet<String>(131072)
 
         val hostZip = ZipFile(hostApk)
@@ -73,7 +75,16 @@ object ApkPatcher {
                     hostClasses.add(cls.type)
                 }
                 val needsPatch = dex.classes.any { it.type in patcher.targetClasses }
-                if (!needsPatch) continue
+                if (!needsPatch) {
+                    val types = Array(dex.typeSection.size) { i -> dex.typeSection[i] }
+                    untouchedDexInfo[entry.name] = BaselineProfileFilter.UntouchedDexInfo(
+                        crc32 = entry.crc.toInt(),
+                        numMethodIds = dex.methodSection.size,
+                        numTypeIds = types.size,
+                        typeIdToClassDefIdx = buildTypeIdToClassDefIdx(dex, types)
+                    )
+                    continue
+                }
 
                 val (oldTypes, oldMethods) = extractDexTables(dex)
                 val pool = DexPool(dex.opcodes)
@@ -106,7 +117,9 @@ object ApkPatcher {
                     oldMethodKeys = oldMethods,
                     newTypeIndexByDescriptor = newTypeMap,
                     newMethodIndexByKey = newMethodMap,
-                    newNumMethodIds = newMethods.size
+                    newNumMethodIds = newMethods.size,
+                    newNumTypeIds = newTypes.size,
+                    newTypeIdToClassDefIdx = buildTypeIdToClassDefIdx(patchedDex, newTypes)
                 )
                 println("  Patched ${entry.name}: $countInDex class(es) (${raw.size / 1024} -> ${outStore.size / 1024} KiB)")
             }
@@ -124,16 +137,26 @@ object ApkPatcher {
             val manifestBytes = updateDexManifest(
                 zf.getInputStream(zf.getEntry(MANIFEST_PATH)).use { it.readBytes() }
             )
-            val untouchedDexCrcs = dexEntries
-                .filter { it.name !in patchedDexBytes.keys }
-                .associate { it.name to it.crc.toInt() }
+            val payloadProfile = buildPayloadBaselineProfile(payloadBytes)
+            println("Built $PAYLOAD_DEX_NAME baseline profile: ${payloadProfile.classTypeIndices.size} class(es), ${payloadProfile.hotMethodIndices.size} hot method(s)")
             val filteredProfile = zf.getEntry(BASELINE_PROF_PATH)?.let { entry ->
                 val rawProf = zf.getInputStream(entry).use { it.readBytes() }
-                BaselineProfileFilter.remapAndFilterP010(rawProf, dexRemaps, untouchedDexCrcs)
+                BaselineProfileFilter.remapAndFilterP010WithInfo(
+                    original = rawProf,
+                    remaps = dexRemaps,
+                    untouchedDexInfo = untouchedDexInfo,
+                    syntheticEntries = listOf(payloadProfile)
+                )
             }
             if (filteredProfile != null) {
-                val untouched = filteredProfile.keptDexCount - filteredProfile.remappedDexCount
-                println("Updated $BASELINE_PROF_PATH: kept ${filteredProfile.keptDexCount}/${filteredProfile.totalDexCount} DEX entries ($untouched untouched, ${filteredProfile.remappedDexCount} remapped, ${filteredProfile.bytes.size / 1024} KiB)")
+                val untouched = filteredProfile.keptDexCount - filteredProfile.remappedDexCount - filteredProfile.syntheticDexCount
+                println("Updated $BASELINE_PROF_PATH: kept ${filteredProfile.keptDexCount}/${filteredProfile.totalDexCount} DEX entries ($untouched untouched, ${filteredProfile.remappedDexCount} remapped, ${filteredProfile.syntheticDexCount} payload, ${filteredProfile.bytes.size / 1024} KiB)")
+                val profm = filteredProfile.profmBytes
+                if (profm != null) {
+                    println("Updated $BASELINE_PROFM_PATH: ${profm.size / 1024} KiB (${filteredProfile.keptDexCount} DEX entries)")
+                } else {
+                    println("Dropped $BASELINE_PROFM_PATH (could not build M002 metadata)")
+                }
             } else {
                 println("Dropped $BASELINE_PROF_PATH (missing or incompatible)")
             }
@@ -141,6 +164,7 @@ object ApkPatcher {
             outputApk.parentFile?.mkdirs()
             ZipOutputStream(FileOutputStream(outputApk)).use { zos ->
                 zos.setLevel(Deflater.BEST_COMPRESSION)
+                var wroteProfm = false
                 val entries = zf.entries()
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
@@ -149,6 +173,14 @@ object ApkPatcher {
                     if (name == BASELINE_PROF_PATH) {
                         if (filteredProfile != null) {
                             writeEntry(zos, name, filteredProfile.bytes, ZipEntry.STORED)
+                        }
+                        continue
+                    }
+                    if (name == BASELINE_PROFM_PATH) {
+                        val profm = filteredProfile?.profmBytes
+                        if (profm != null) {
+                            writeEntry(zos, name, profm, ZipEntry.STORED)
+                            wroteProfm = true
                         }
                         continue
                     }
@@ -168,6 +200,9 @@ object ApkPatcher {
                         }
                         writeEntry(zos, name, bytes, targetMethod)
                     }
+                }
+                if (!wroteProfm) {
+                    filteredProfile?.profmBytes?.let { writeEntry(zos, BASELINE_PROFM_PATH, it, ZipEntry.STORED) }
                 }
                 // Match host classes32.dex compression mode for classes33.dex.
                 val dexMethod = zf.getEntry("classes32.dex")?.method ?: ZipEntry.DEFLATED
@@ -406,7 +441,6 @@ object ApkPatcher {
                 upper == "META-INF/MANIFEST.MF"
             ) return true
         }
-        if (name == "assets/dexopt/baseline.profm") return true
         return false
     }
 
@@ -428,22 +462,76 @@ object ApkPatcher {
         zos.closeEntry()
     }
 
+    private fun buildPayloadBaselineProfile(payloadBytes: ByteArray): BaselineProfileFilter.SyntheticDexProfile {
+        val dex = DexBackedDexFile.fromInputStream(null, BufferedInputStream(payloadBytes.inputStream()))
+        val (types, methods) = extractDexTables(dex)
+        val typeIdxByDesc = HashMap<String, Int>(types.size * 2)
+        for (i in types.indices) typeIdxByDesc.putIfAbsent(types[i], i)
+        val methodIdxByKey = HashMap<String, Int>(methods.size * 2)
+        for (i in methods.indices) methodIdxByKey.putIfAbsent(methods[i], i)
+
+        val hotClasses = ArrayList<Int>()
+        val hotMethods = ArrayList<Int>()
+        for (cls in dex.classes) {
+            val t = cls.type
+            if (!t.startsWith("Ldev/romagram/mod/")) continue
+            if (t == "Ldev/romagram/mod/BrandAssets;" || t.startsWith("Ldev/romagram/mod/SettingsDialog")) continue
+            typeIdxByDesc[t]?.let(hotClasses::add)
+            for (m in cls.directMethods) {
+                if (m.implementation == null) continue
+                methodIdxByKey[fullMethodKey(m)]?.let(hotMethods::add)
+            }
+            for (m in cls.virtualMethods) {
+                if (m.implementation == null) continue
+                methodIdxByKey[fullMethodKey(m)]?.let(hotMethods::add)
+            }
+        }
+        check(hotMethods.isNotEmpty()) { "Payload baseline profile matched 0 hot methods" }
+        val crc = CRC32().apply { update(payloadBytes) }.value.toInt()
+        val midArray = hotMethods.toIntArray()
+        return BaselineProfileFilter.SyntheticDexProfile(
+            dexName = PAYLOAD_DEX_NAME,
+            dexCrc32 = crc,
+            numMethodIds = methods.size,
+            classTypeIndices = hotClasses.toIntArray(),
+            hotMethodIndices = midArray,
+            startupMethodIndices = midArray,
+            postStartupMethodIndices = midArray,
+            numTypeIds = types.size,
+            typeIdToClassDefIdx = buildTypeIdToClassDefIdx(dex, types)
+        )
+    }
+
+    private fun buildTypeIdToClassDefIdx(dex: DexBackedDexFile, typeDescs: Array<String>): IntArray {
+        val typeIdxByDesc = HashMap<String, Int>(typeDescs.size * 2)
+        for (i in typeDescs.indices) typeIdxByDesc.putIfAbsent(typeDescs[i], i)
+        val map = IntArray(typeDescs.size) { -1 }
+        var cdefIdx = 0
+        for (cls in dex.classes) {
+            val tid = typeIdxByDesc[cls.type]
+            if (tid != null && tid in map.indices) {
+                map[tid] = cdefIdx
+            }
+            cdefIdx++
+        }
+        return map
+    }
+
+    private fun fullMethodKey(m: MethodReference): String = buildString(64) {
+        append(m.definingClass)
+        append("->")
+        append(m.name)
+        append('(')
+        for (p in m.parameterTypes) append(p)
+        append(')')
+        append(m.returnType)
+    }
+
     private fun extractDexTables(dex: DexBackedDexFile): Pair<Array<String>, Array<String>> {
         val types = dex.typeSection
         val typeDescs = Array(types.size) { i -> types[i] }
         val methods = dex.methodSection
-        val methodKeys = Array(methods.size) { i ->
-            val m = methods[i]
-            buildString(64) {
-                append(m.definingClass)
-                append("->")
-                append(m.name)
-                append('(')
-                for (p in m.parameterTypes) append(p)
-                append(')')
-                append(m.returnType)
-            }
-        }
+        val methodKeys = Array(methods.size) { i -> fullMethodKey(methods[i]) }
         return typeDescs to methodKeys
     }
 

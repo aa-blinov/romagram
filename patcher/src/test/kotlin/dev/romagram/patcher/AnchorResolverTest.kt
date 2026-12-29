@@ -111,4 +111,26 @@ class AnchorResolverTest {
         assertEquals(ResolutionStatus.AMBIGUOUS, report.targets[0].status)
         assertEquals(ResolutionStatus.MISSING, report.targets[1].status)
     }
+
+    @Test
+    fun resolvesMultiClassAnchorWithAdditionalDescriptors() {
+        val anchor = ClassAnchor(
+            id = "PairHelper",
+            knownDescriptor = "LX/0AAA;",
+            additionalKnownDescriptors = setOf("LX/0BBB;"),
+            requiredStrings = setOf("pair_anchor_token"),
+            requiredMethods = listOf(
+                MethodAnchor("PairHelper.a", "A00", emptyList(), "V", isStatic = false, matchKnownNameWhenUnobfuscated = false, additionalSiteIds = listOf("PairHelper.b"))
+            )
+        )
+        val classes = listOf(
+            makeClassWithString("LX/0AAA;", "A00", "pair_anchor_token"),
+            makeClassWithString("LX/0BBB;", "A00", "pair_anchor_token"),
+        )
+        val report = AnchorResolver.matchClassesInMemory(classes, listOf(anchor), ignoreKnownNames = true)
+        assertEquals(1, report.uniqueCount)
+        assertEquals(1, report.exactCount)
+        assertEquals(ResolutionStatus.EXACT_UNIQUE, report.targets[0].status)
+        assertTrue(report.targets[0].missingMethods.isEmpty())
+    }
 }

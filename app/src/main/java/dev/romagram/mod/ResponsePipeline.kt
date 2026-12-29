@@ -414,6 +414,390 @@ object AdFilter {
 }
 
 /**
+ * Zero-DOM byte-level JSON array splicer for timeline (`feed_items`) and clips
+ * (`items`, `items_with_ads`). Only candidate elements matching
+ * [ResponseRewriteRules.mayChangeRange] are decoded to a JSONObject; untouched
+ * organic posts stay raw bytes with zero intermediate Strings or DOM trees.
+ * Returns null on malformed JSON or unsupported structures so the caller can
+ * safely fall back to full-document [JSONObject] parsing.
+ */
+object JsonArraySplicer {
+    private val KEY_FEED_ITEMS = "feed_items".toByteArray(Charsets.US_ASCII)
+    private val KEY_ITEMS = "items".toByteArray(Charsets.US_ASCII)
+    private val KEY_ITEMS_WITH_ADS = "items_with_ads".toByteArray(Charsets.US_ASCII)
+
+    private const val B_SPACE: Byte = ' '.code.toByte()
+    private const val B_TAB: Byte = '\t'.code.toByte()
+    private const val B_CR: Byte = '\r'.code.toByte()
+    private const val B_LF: Byte = '\n'.code.toByte()
+    private const val B_QUOTE: Byte = '"'.code.toByte()
+    private const val B_BACKSLASH: Byte = '\\'.code.toByte()
+    private const val B_COLON: Byte = ':'.code.toByte()
+    private const val B_COMMA: Byte = ','.code.toByte()
+    private const val B_LBRACE: Byte = '{'.code.toByte()
+    private const val B_RBRACE: Byte = '}'.code.toByte()
+    private const val B_LBRACKET: Byte = '['.code.toByte()
+    private const val B_RBRACKET: Byte = ']'.code.toByte()
+
+    data class SpliceResult(
+        val bytes: ByteArray,
+        val length: Int,
+        val changed: Boolean,
+        val removedAds: Int,
+        val removedCleanFeed: Int
+    )
+
+    private class ArrayPatch(
+        val arrayStart: Int,
+        val arrayEnd: Int,
+        val keptStarts: IntArray,
+        val keptEnds: IntArray,
+        val keptCount: Int
+    )
+
+    fun splice(
+        kind: String,
+        stripAds: Boolean,
+        cleanFeed: Boolean,
+        bytes: ByteArray,
+        length: Int
+    ): SpliceResult? {
+        if (length <= 0 || length > bytes.size) return null
+        if (kind != "timeline" && kind != "clips") return null
+        val activeClean = cleanFeed && kind == "timeline"
+        if (!stripAds && !activeClean) return SpliceResult(bytes, length, false, 0, 0)
+
+        var patches: ArrayList<ArrayPatch>? = null
+        var removedAds = 0
+        var removedClean = 0
+
+        var lineStart = 0
+        while (lineStart < length) {
+            var lineEnd = lineStart
+            while (lineEnd < length && bytes[lineEnd] != B_LF) lineEnd++
+
+            val first = skipWs(bytes, lineStart, lineEnd)
+            val last = skipTrailingWs(bytes, first, lineEnd)
+            if (first < last) {
+                if (bytes[first] != B_LBRACE || bytes[last - 1] != B_RBRACE) return null
+                val out = processTopLevelObject(
+                    kind = kind,
+                    stripAds = stripAds,
+                    cleanFeed = activeClean,
+                    bytes = bytes,
+                    objStart = first,
+                    objEnd = last,
+                    patchesOut = { patch ->
+                        if (patches == null) patches = ArrayList(2)
+                        patches!!.add(patch)
+                    }
+                ) ?: return null
+                removedAds += (out ushr 32).toInt()
+                removedClean += out.toInt()
+            }
+            lineStart = if (lineEnd < length) lineEnd + 1 else length
+        }
+
+        val activePatches = patches
+        if (activePatches == null || activePatches.isEmpty()) {
+            return SpliceResult(bytes, length, false, 0, 0)
+        }
+
+        val outBuf = ByteArray(length)
+        var dst = 0
+        var cursor = 0
+        for (pIdx in 0 until activePatches.size) {
+            val p = activePatches[pIdx]
+            val prefixLen = p.arrayStart - cursor
+            if (prefixLen < 0 || dst + prefixLen + 2 > length) return null
+            if (prefixLen > 0) {
+                System.arraycopy(bytes, cursor, outBuf, dst, prefixLen)
+                dst += prefixLen
+            }
+            outBuf[dst++] = B_LBRACKET
+            for (k in 0 until p.keptCount) {
+                if (k > 0) {
+                    if (dst >= length) return null
+                    outBuf[dst++] = B_COMMA
+                }
+                val elLen = p.keptEnds[k] - p.keptStarts[k]
+                if (dst + elLen > length) return null
+                System.arraycopy(bytes, p.keptStarts[k], outBuf, dst, elLen)
+                dst += elLen
+            }
+            if (dst >= length) return null
+            outBuf[dst++] = B_RBRACKET
+            cursor = p.arrayEnd
+        }
+        val tailLen = length - cursor
+        if (tailLen < 0 || dst + tailLen > length) return null
+        if (tailLen > 0) {
+            System.arraycopy(bytes, cursor, outBuf, dst, tailLen)
+            dst += tailLen
+        }
+
+        // Pad inside the exact same backing array using ResponsePadding's invariant:
+        // insert ASCII spaces before any trailing whitespace/newline suffix.
+        val pad = length - dst
+        if (pad > 0) {
+            var trailingStart = dst
+            while (trailingStart > 0 && isJsonWs(outBuf[trailingStart - 1])) {
+                trailingStart--
+            }
+            val suffixLen = dst - trailingStart
+            if (suffixLen > 0) {
+                System.arraycopy(outBuf, trailingStart, outBuf, trailingStart + pad, suffixLen)
+            }
+            Arrays.fill(outBuf, trailingStart, trailingStart + pad, B_SPACE)
+        }
+        return SpliceResult(outBuf, length, true, removedAds, removedClean)
+    }
+
+    private fun processTopLevelObject(
+        kind: String,
+        stripAds: Boolean,
+        cleanFeed: Boolean,
+        bytes: ByteArray,
+        objStart: Int,
+        objEnd: Int,
+        patchesOut: (ArrayPatch) -> Unit
+    ): Long? {
+        var pos = skipWs(bytes, objStart + 1, objEnd - 1)
+        val limit = objEnd - 1
+        if (pos >= limit) return 0L
+
+        var removedAds = 0
+        var removedClean = 0
+
+        while (pos < limit) {
+            if (bytes[pos] != B_QUOTE) return null
+            val keyStart = pos + 1
+            val keyClose = findStringEnd(bytes, pos, limit)
+            if (keyClose < 0) return null
+            val keyEnd = keyClose
+            pos = skipWs(bytes, keyClose + 1, limit)
+            if (pos >= limit || bytes[pos] != B_COLON) return null
+            pos = skipWs(bytes, pos + 1, limit)
+            if (pos >= limit) return null
+
+            val isTargetKey = matchesTargetKey(kind, bytes, keyStart, keyEnd)
+            if (isTargetKey && bytes[pos] == B_LBRACKET) {
+                val arrEnd = skipContainer(bytes, pos, limit)
+                if (arrEnd < 0) return null
+                val res = inspectAndBuildPatch(kind, stripAds, cleanFeed, bytes, pos, arrEnd)
+                    ?: return null
+                removedAds += res.removedAds
+                removedClean += res.removedClean
+                if (res.patch != null) patchesOut(res.patch)
+                pos = arrEnd
+            } else {
+                pos = skipValue(bytes, pos, limit)
+                if (pos < 0) return null
+            }
+
+            pos = skipWs(bytes, pos, limit)
+            if (pos >= limit) break
+            if (bytes[pos] != B_COMMA) return null
+            pos = skipWs(bytes, pos + 1, limit)
+            if (pos >= limit) return null // trailing comma -> fallback
+        }
+        return (removedAds.toLong() shl 32) or (removedClean.toLong() and 0xffffffffL)
+    }
+
+    private class ArrayInspectResult(
+        val patch: ArrayPatch?,
+        val removedAds: Int,
+        val removedClean: Int
+    )
+
+    private fun inspectAndBuildPatch(
+        kind: String,
+        stripAds: Boolean,
+        cleanFeed: Boolean,
+        bytes: ByteArray,
+        arrStart: Int,
+        arrEnd: Int
+    ): ArrayInspectResult? {
+        val innerLimit = arrEnd - 1
+        var pos = skipWs(bytes, arrStart + 1, innerLimit)
+        if (pos >= innerLimit) return ArrayInspectResult(null, 0, 0)
+
+        var cap = 16
+        var keptStarts: IntArray? = null
+        var keptEnds: IntArray? = null
+        var keptCount = 0
+        var allStarts = IntArray(cap)
+        var allEnds = IntArray(cap)
+        var allCount = 0
+
+        var removedAds = 0
+        var removedClean = 0
+
+        while (pos < innerLimit) {
+            val elemStart = pos
+            val elemEnd = skipValue(bytes, elemStart, innerLimit)
+            if (elemEnd < 0) return null
+
+            var drop = false
+            if (bytes[elemStart] == B_LBRACE) {
+                if (ResponseRewriteRules.mayChangeRange(kind, stripAds, false, bytes, elemStart, elemEnd, cleanFeed)) {
+                    val elemObj = try {
+                        JSONObject(String(bytes, elemStart, elemEnd - elemStart, Charsets.UTF_8))
+                    } catch (_: Throwable) {
+                        return null
+                    }
+                    if (kind == "timeline") {
+                        val isAd = stripAds && (AdFilter.isAdEntry(elemObj) || elemObj.has("stories_netego"))
+                        val isJunk = !isAd && cleanFeed && AdFilter.isCleanFeedJunkEntry(elemObj)
+                        if (isAd) {
+                            drop = true
+                            removedAds++
+                        } else if (isJunk) {
+                            drop = true
+                            removedClean++
+                        }
+                    } else if (stripAds && AdFilter.isAdEntry(elemObj)) {
+                        drop = true
+                        removedAds++
+                    }
+                }
+            }
+
+            if (drop) {
+                if (keptStarts == null) {
+                    val initCap = maxOf(cap, allCount + 8)
+                    keptStarts = IntArray(initCap)
+                    keptEnds = IntArray(initCap)
+                    System.arraycopy(allStarts, 0, keptStarts, 0, allCount)
+                    System.arraycopy(allEnds, 0, keptEnds, 0, allCount)
+                    keptCount = allCount
+                }
+            } else {
+                if (keptStarts != null) {
+                    if (keptCount == keptStarts.size) {
+                        keptStarts = Arrays.copyOf(keptStarts, keptStarts.size shl 1)
+                        keptEnds = Arrays.copyOf(keptEnds!!, keptEnds!!.size shl 1)
+                    }
+                    keptStarts[keptCount] = elemStart
+                    keptEnds!![keptCount] = elemEnd
+                    keptCount++
+                } else {
+                    if (allCount == cap) {
+                        cap = cap shl 1
+                        allStarts = Arrays.copyOf(allStarts, cap)
+                        allEnds = Arrays.copyOf(allEnds, cap)
+                    }
+                    allStarts[allCount] = elemStart
+                    allEnds[allCount] = elemEnd
+                    allCount++
+                }
+            }
+
+            pos = skipWs(bytes, elemEnd, innerLimit)
+            if (pos >= innerLimit) break
+            if (bytes[pos] != B_COMMA) return null
+            pos = skipWs(bytes, pos + 1, innerLimit)
+            if (pos >= innerLimit) return null // trailing comma -> fallback
+        }
+
+        val patch = if (keptStarts != null) {
+            ArrayPatch(arrStart, arrEnd, keptStarts, keptEnds!!, keptCount)
+        } else {
+            null
+        }
+        return ArrayInspectResult(patch, removedAds, removedClean)
+    }
+
+    private fun matchesTargetKey(kind: String, bytes: ByteArray, start: Int, end: Int): Boolean {
+        return if (kind == "timeline") {
+            bytesMatch(bytes, start, end, KEY_FEED_ITEMS)
+        } else {
+            bytesMatch(bytes, start, end, KEY_ITEMS) || bytesMatch(bytes, start, end, KEY_ITEMS_WITH_ADS)
+        }
+    }
+
+    private fun bytesMatch(bytes: ByteArray, start: Int, end: Int, target: ByteArray): Boolean {
+        val len = end - start
+        if (len != target.size) return false
+        for (i in 0 until len) {
+            if (bytes[start + i] != target[i]) return false
+        }
+        return true
+    }
+
+    private fun isJsonWs(b: Byte): Boolean = b == B_SPACE || b == B_TAB || b == B_CR || b == B_LF
+
+    private fun skipWs(bytes: ByteArray, start: Int, limit: Int): Int {
+        var i = start
+        while (i < limit && isJsonWs(bytes[i])) i++
+        return i
+    }
+
+    private fun skipTrailingWs(bytes: ByteArray, start: Int, end: Int): Int {
+        var i = end
+        while (i > start && isJsonWs(bytes[i - 1])) i--
+        return i
+    }
+
+    private fun findStringEnd(bytes: ByteArray, quotePos: Int, limit: Int): Int {
+        var i = quotePos + 1
+        while (i < limit) {
+            val b = bytes[i]
+            if (b == B_BACKSLASH) {
+                i += 2
+                continue
+            }
+            if (b == B_QUOTE) return i
+            i++
+        }
+        return -1
+    }
+
+    private fun skipContainer(bytes: ByteArray, start: Int, limit: Int): Int {
+        var depth = 0
+        var i = start
+        while (i < limit) {
+            val b = bytes[i]
+            if (b == B_QUOTE) {
+                val close = findStringEnd(bytes, i, limit)
+                if (close < 0) return -1
+                i = close + 1
+                continue
+            }
+            if (b == B_LBRACE || b == B_LBRACKET) {
+                depth++
+            } else if (b == B_RBRACE || b == B_RBRACKET) {
+                depth--
+                if (depth == 0) return i + 1
+                if (depth < 0) return -1
+            }
+            i++
+        }
+        return -1
+    }
+
+    private fun skipValue(bytes: ByteArray, start: Int, limit: Int): Int {
+        if (start >= limit) return -1
+        return when (bytes[start]) {
+            B_QUOTE -> {
+                val close = findStringEnd(bytes, start, limit)
+                if (close < 0) -1 else close + 1
+            }
+            B_LBRACE, B_LBRACKET -> skipContainer(bytes, start, limit)
+            else -> {
+                var i = start
+                while (i < limit) {
+                    val b = bytes[i]
+                    if (b == B_COMMA || b == B_RBRACE || b == B_RBRACKET || isJsonWs(b)) break
+                    i++
+                }
+                if (i == start) -1 else i
+            }
+        }
+    }
+}
+
+/**
  * Rewrites single-JSON and NDJSON response bodies in place while preserving
  * exact original byte length and optionally retaining parsed JSONObject docs
  * so media indexing avoids decoding and parsing the response a second time.
@@ -426,7 +810,8 @@ object ResponseTransformer {
         val removedAds: Int,
         val qualityChanges: Int,
         val parsedDocs: List<JSONObject>,
-        val removedCleanFeed: Int = 0
+        val removedCleanFeed: Int = 0,
+        val surgicalSpliced: Boolean = false
     )
 
     fun transform(
@@ -436,10 +821,33 @@ object ResponseTransformer {
         bytes: ByteArray,
         length: Int,
         collectParsedDocs: Boolean,
-        cleanFeed: Boolean = false
+        cleanFeed: Boolean = false,
+        preferSurgicalSplice: Boolean = false
     ): TransformOutput {
         if (length <= 0) {
             return TransformOutput(bytes, length, false, 0, 0, emptyList())
+        }
+        if (preferSurgicalSplice &&
+            quality == FeedQuality.AUTO &&
+            (kind == "timeline" || kind == "clips") &&
+            (stripAds || (cleanFeed && kind == "timeline"))
+        ) {
+            if (!ResponseRewriteRules.mayChange(kind, stripAds, false, bytes, length, cleanFeed)) {
+                return TransformOutput(bytes, length, false, 0, 0, emptyList(), surgicalSpliced = true)
+            }
+            val spliced = JsonArraySplicer.splice(kind, stripAds, cleanFeed, bytes, length)
+            if (spliced != null) {
+                return TransformOutput(
+                    bytes = spliced.bytes,
+                    length = spliced.length,
+                    changed = spliced.changed,
+                    removedAds = spliced.removedAds,
+                    qualityChanges = 0,
+                    parsedDocs = emptyList(),
+                    removedCleanFeed = spliced.removedCleanFeed,
+                    surgicalSpliced = true
+                )
+            }
         }
         // When we do not need parsed JSONObjects for media indexing, skip UTF-8
         // decoding and JSON parsing completely if raw ASCII markers are absent.

@@ -117,6 +117,10 @@
       fFeedQualityD: "Select Auto (untouched), 480p data saver, 720p balanced, or 1080p high quality per post.",
       fNoAutoplayT: "Disable Video Autoplay",
       fNoAutoplayD: "Stops feed videos and Reels from autoplaying while scrolling to save data and battery.",
+      fHighRefreshT: "Lock High Refresh Rate",
+      fHighRefreshD: "Blocks low Surface.setFrameRate hints during feed and Reels video playback to preserve 90 or 120 Hz smoothness.",
+      fSmoothScrollT: "Smooth Scroll",
+      fSmoothScrollD: "Defers feed video autoplay during fast fling, clamps infinite decorative Lottie loops, and uses zero-DOM feed filtering to reduce GC pauses.",
       fUploadT: "High Quality Upload",
       fUploadD: "Raises client video transcode bitrate from 9 Mbps to 12 Mbps. Instagram servers may still re-encode published videos.",
       fBgSaverT: "Background Saver",
@@ -124,7 +128,7 @@
       fFbnsT: "Disable FBNS and MQTT",
       fFbnsD: "Opt-in for Google Play devices using FCM. Stops background push daemons to reduce idle RAM usage.",
       fNativeT: "Native Bytecode Patch",
-      fNativeD: "Patched directly into Instagram DEX bytecode with no root and no LSPatch runtime. Keeps ART baseline profiles and includes Diagnostics plus a MobileConfig viewer.",
+      fNativeD: "Patched directly into Instagram DEX bytecode with no root and no LSPatch runtime. Keeps full 33/33 ART baseline profiles including the Romagram payload and includes Diagnostics plus a MobileConfig viewer.",
       buildsTitle: "Choose your build",
       buildsSub: "Both APKs carry the same Romagram features for arm64-v8a Android and work without root.",
       buildFullTag: "Replaces Instagram",
@@ -274,6 +278,10 @@
       fFeedQualityD: "Выбор Auto (без изменений), 480p (экономия трафика), 720p (баланс) или 1080p (высокое качество).",
       fNoAutoplayT: "Disable Video Autoplay",
       fNoAutoplayD: "Отключает автозапуск видео и Reels в ленте при прокрутке для экономии батареи и трафика.",
+      fHighRefreshT: "Lock High Refresh Rate",
+      fHighRefreshD: "Блокирует понижение герцовки экрана через Surface.setFrameRate при воспроизведении видео, сохраняя плавные 90 или 120 Гц.",
+      fSmoothScrollT: "Smooth Scroll",
+      fSmoothScrollD: "Откладывает автозапуск видео при быстром скролле, ограничивает бесконечные анимации Lottie и фильтрует ленту без лишних пауз GC.",
       fUploadT: "High Quality Upload",
       fUploadD: "Поднимает битрейт перекодирования видео на телефоне с 9 до 12 Мбит/с. Серверы Instagram всё равно могут сжать итоговый ролик.",
       fBgSaverT: "Background Saver",
@@ -281,7 +289,7 @@
       fFbnsT: "Disable FBNS and MQTT",
       fFbnsD: "Опционально для устройств с Google Play и FCM. Останавливает фоновые процессы :fbns и :mqtt для экономии оперативной памяти.",
       fNativeT: "Нативный патч байткода",
-      fNativeD: "Встраивается прямо в DEX-код Instagram без root и без LSPatch. Сохраняет профили ART, включает Diagnostics и просмотр MobileConfig.",
+      fNativeD: "Встраивается прямо в DEX-код Instagram без root и без LSPatch. Сохраняет полный профиль ART 33/33 вместе с кодом Romagram, включает Diagnostics и просмотр MobileConfig.",
       buildsTitle: "Выбор сборки",
       buildsSub: "Оба APK содержат одинаковые функции Romagram для 64-битного Android (arm64-v8a) и работают без root.",
       buildFullTag: "Вместо Instagram",
@@ -359,7 +367,7 @@
   }
 
   var currentLang = initialLang();
-  var currentVersion = document.documentElement.getAttribute("data-version") || "0.3.5";
+  var currentVersion = document.documentElement.getAttribute("data-version") || "0.3.6";
 
   function formatTemplate(text) {
     return String(text).replace(/\{version\}/g, currentVersion);

@@ -148,6 +148,16 @@ object ResponseRewriteRules {
         bytes: ByteArray,
         length: Int = bytes.size,
         cleanFeed: Boolean
+    ): Boolean = mayChangeRange(kind, stripAds, checkQuality, bytes, 0, minOf(length, bytes.size), cleanFeed)
+
+    fun mayChangeRange(
+        kind: String?,
+        stripAds: Boolean,
+        checkQuality: Boolean,
+        bytes: ByteArray,
+        start: Int,
+        endExclusive: Int,
+        cleanFeed: Boolean = false
     ): Boolean {
         if (stripAds && (kind == "tray" || kind == "reels_media_stream")) return true
         val adMode = if (stripAds) {
@@ -163,35 +173,36 @@ object ResponseRewriteRules {
         val checkCleanFeed = cleanFeed && kind == "timeline"
         if (adMode == 0 && !checkQuality && !checkCleanFeed) return false
 
-        val len = minOf(length, bytes.size)
+        val from = maxOf(0, start)
+        val len = minOf(endExclusive, bytes.size)
         val lastQuote = len - 3
-        var i = 0
+        var i = from
         while (i <= lastQuote) {
             if (bytes[i] == QUOTE) {
-                val start = i + 1
-                val b1 = bytes[start]
+                val keyStart = i + 1
+                val b1 = bytes[keyStart]
                 if (adMode == 1) {
                     if (b1 == CH_A) {
-                        if (matchesAt(bytes, start, len, SUF_AD) ||
-                            matchesAt(bytes, start, len, SUF_AD_ID) ||
-                            matchesAt(bytes, start, len, SUF_AD_TAG) ||
-                            matchesAt(bytes, start, len, SUF_AD_PREVIEW)
+                        if (matchesAt(bytes, keyStart, len, SUF_AD) ||
+                            matchesAt(bytes, keyStart, len, SUF_AD_ID) ||
+                            matchesAt(bytes, keyStart, len, SUF_AD_TAG) ||
+                            matchesAt(bytes, keyStart, len, SUF_AD_PREVIEW)
                         ) return true
                     } else if (b1 == CH_I) {
-                        if (matchesAt(bytes, start, len, SUF_INJECTED) ||
-                            matchesAt(bytes, start, len, SUF_IS_AD) ||
-                            matchesAt(bytes, start, len, SUF_IS_SPONSORED)
+                        if (matchesAt(bytes, keyStart, len, SUF_INJECTED) ||
+                            matchesAt(bytes, keyStart, len, SUF_IS_AD) ||
+                            matchesAt(bytes, keyStart, len, SUF_IS_SPONSORED)
                         ) return true
                     } else if (b1 == CH_S) {
-                        if (matchesAt(bytes, start, len, SUF_SPONSORED) ||
-                            matchesAt(bytes, start, len, SUF_STORIES_NETEGO)
+                        if (matchesAt(bytes, keyStart, len, SUF_SPONSORED) ||
+                            matchesAt(bytes, keyStart, len, SUF_STORIES_NETEGO)
                         ) return true
                     }
                 } else if (adMode == 2) {
-                    if (b1 == CH_R && matchesAt(bytes, start, len, SUF_REELS)) return true
+                    if (b1 == CH_R && matchesAt(bytes, keyStart, len, SUF_REELS)) return true
                 } else if (adMode == 3) {
-                    if (b1 == CH_A && matchesAt(bytes, start, len, SUF_AD_MEDIA_ITEMS)) return true
-                    if (b1 == CH_N && matchesAt(bytes, start, len, SUF_NETEGO_MEDIA_ITEMS)) return true
+                    if (b1 == CH_A && matchesAt(bytes, keyStart, len, SUF_AD_MEDIA_ITEMS)) return true
+                    if (b1 == CH_N && matchesAt(bytes, keyStart, len, SUF_NETEGO_MEDIA_ITEMS)) return true
                 }
                 if (checkCleanFeed) {
                     val idx = b1.toInt()
@@ -199,18 +210,18 @@ object ResponseRewriteRules {
                         val bucket = CLEAN_FEED_BUCKETS[idx]
                         if (bucket != null) {
                             for (k in bucket.indices) {
-                                if (matchesAt(bytes, start, len, bucket[k])) return true
+                                if (matchesAt(bytes, keyStart, len, bucket[k])) return true
                             }
                         }
                     }
                 }
                 if (checkQuality) {
                     if (b1 == CH_I) {
-                        if (matchesAt(bytes, start, len, SUF_IMAGE_VERSIONS) ||
-                            matchesAt(bytes, start, len, SUF_IMAGE_VERSIONS2)
+                        if (matchesAt(bytes, keyStart, len, SUF_IMAGE_VERSIONS) ||
+                            matchesAt(bytes, keyStart, len, SUF_IMAGE_VERSIONS2)
                         ) return true
                     } else if (b1 == CH_V) {
-                        if (matchesAt(bytes, start, len, SUF_VIDEO_VERSIONS)) return true
+                        if (matchesAt(bytes, keyStart, len, SUF_VIDEO_VERSIONS)) return true
                     }
                 }
             }

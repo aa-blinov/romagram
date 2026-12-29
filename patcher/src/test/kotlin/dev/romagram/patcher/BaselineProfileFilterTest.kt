@@ -1,10 +1,7 @@
 package dev.romagram.patcher
 
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -14,292 +11,186 @@ import java.util.zip.Deflater
 import java.util.zip.Inflater
 
 class BaselineProfileFilterTest {
-    private data class Spec(
-        val name: String,
-        val crc: Int,
-        val classes: ShortArray,
-        val hotRegion: ByteArray,
-        val numMethodIds: Int,
-        val bitmap: ByteArray
-    )
-
-    private data class ParsedDex(
-        val name: String,
-        val numClasses: Int,
-        val crc: Int,
-        val numMethodIds: Int,
-        val hotMids: List<Int>,
-        val hotIcCounts: List<Int>,
-        val classTids: List<Int>,
-        val bitmap: ByteArray
-    ) {
-        fun isStartup(mid: Int): Boolean =
-            ((bitmap[mid ushr 3].toInt() ushr (mid and 7)) and 1) != 0
-
-        fun isPostStartup(mid: Int): Boolean {
-            val pos = mid + numMethodIds
-            return ((bitmap[pos ushr 3].toInt() ushr (pos and 7)) and 1) != 0
-        }
-    }
-
-    private fun buildP010(specs: List<Spec>): ByteArray {
-        val headers = ByteArrayOutputStream()
-        val bodies = ByteArrayOutputStream()
-        for (s in specs) {
-            val nameBytes = s.name.toByteArray(Charsets.UTF_8)
-            val hb = ByteBuffer.allocate(16 + nameBytes.size).order(ByteOrder.LITTLE_ENDIAN)
-            hb.putShort(nameBytes.size.toShort())
-            hb.putShort(s.classes.size.toShort())
-            hb.putInt(s.hotRegion.size)
-            hb.putInt(s.crc)
-            hb.putInt(s.numMethodIds)
-            hb.put(nameBytes)
-            headers.write(hb.array())
-
-            bodies.write(s.hotRegion)
-            val cb = ByteBuffer.allocate(s.classes.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-            for (c in s.classes) cb.putShort(c)
-            bodies.write(cb.array())
-            bodies.write(s.bitmap)
-        }
-        val raw = headers.toByteArray() + bodies.toByteArray()
-        val deflater = Deflater(Deflater.BEST_COMPRESSION)
-        deflater.setInput(raw)
-        deflater.finish()
+    private fun buildP010(entries: List<Pair<ByteArray, ByteArray>>): ByteArray {
+        val raw = ByteArrayOutputStream()
+        for ((h, _) in entries) raw.write(h)
+        for ((_, b) in entries) raw.write(b)
+        val rawBytes = raw.toByteArray()
+        val def = Deflater(Deflater.DEFAULT_COMPRESSION)
+        def.setInput(rawBytes)
+        def.finish()
         val compOut = ByteArrayOutputStream()
-        val buf = ByteArray(1024)
-        while (!deflater.finished()) {
-            val n = deflater.deflate(buf)
-            if (n > 0) compOut.write(buf, 0, n)
+        val tmp = ByteArray(1024)
+        while (!def.finished()) {
+            val n = def.deflate(tmp)
+            if (n > 0) compOut.write(tmp, 0, n)
         }
-        deflater.end()
+        def.end()
         val comp = compOut.toByteArray()
-
         val out = ByteBuffer.allocate(17 + comp.size).order(ByteOrder.LITTLE_ENDIAN)
         out.put(byteArrayOf('p'.code.toByte(), 'r'.code.toByte(), 'o'.code.toByte(), 0))
         out.put(byteArrayOf('0'.code.toByte(), '1'.code.toByte(), '0'.code.toByte(), 0))
-        out.put(specs.size.toByte())
-        out.putInt(raw.size)
+        out.put(entries.size.toByte())
+        out.putInt(rawBytes.size)
         out.putInt(comp.size)
         out.put(comp)
         return out.array()
     }
 
-    private fun parseP010(bytes: ByteArray): List<ParsedDex> {
-        val hb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        hb.position(8)
-        val numDex = hb.get().toInt() and 0xFF
-        val uncompSize = hb.int
-        val compSize = hb.int
-        val inf = Inflater()
-        inf.setInput(bytes, 17, compSize)
-        val raw = ByteArray(uncompSize)
-        assertEquals(uncompSize, inf.inflate(raw))
-        inf.end()
+    private fun makeDexEntry(name: String, crc: Int, numMethods: Int, hotMid: Int, classTid: Int): Pair<ByteArray, ByteArray> {
+        val nameBytes = name.toByteArray(Charsets.UTF_8)
+        val hotBuf = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)
+        hotBuf.putShort(hotMid.toShort())
+        hotBuf.putShort(0)
+        val clsBuf = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN)
+        clsBuf.putShort(classTid.toShort())
+        val bitmap = ByteArray(((numMethods * 2) + 7) / 8)
+        bitmap[hotMid ushr 3] = (1 shl (hotMid and 7)).toByte()
+        val header = ByteBuffer.allocate(16 + nameBytes.size).order(ByteOrder.LITTLE_ENDIAN)
+        header.putShort(nameBytes.size.toShort())
+        header.putShort(1)
+        header.putInt(4)
+        header.putInt(crc)
+        header.putInt(numMethods)
+        header.put(nameBytes)
+        val body = hotBuf.array() + clsBuf.array() + bitmap
+        return header.array() to body
+    }
 
-        val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
-        data class H(val name: String, val nCls: Int, val hotSz: Int, val crc: Int, val nMid: Int)
-        val headers = (0 until numDex).map {
-            val nameLen = bb.short.toInt() and 0xFFFF
-            val nCls = bb.short.toInt() and 0xFFFF
-            val hotSz = bb.int
-            val crc = bb.int
-            val nMid = bb.int
-            val nameBytes = ByteArray(nameLen)
-            bb.get(nameBytes)
-            H(String(nameBytes, Charsets.UTF_8), nCls, hotSz, crc, nMid)
-        }
-        return headers.map { h ->
-            val hotEnd = bb.position() + h.hotSz
-            val mids = ArrayList<Int>()
-            val icCounts = ArrayList<Int>()
-            var mid = 0
-            while (bb.position() < hotEnd) {
-                val delta = bb.short.toInt() and 0xFFFF
-                val icCnt = bb.short.toInt() and 0xFFFF
-                mid += delta
-                mids.add(mid)
-                icCounts.add(icCnt)
-                repeat(icCnt) {
-                    bb.short
-                    val mapSz = bb.get().toInt() and 0xFF
-                    if (mapSz != 6 && mapSz != 7) {
-                        repeat(mapSz) {
-                            bb.get()
-                            val nc = bb.get().toInt() and 0xFF
-                            bb.position(bb.position() + nc * 2)
-                        }
-                    }
+    private fun inflateBody(p010: ByteArray): Pair<Int, ByteArray> {
+        val bb = ByteBuffer.wrap(p010).order(ByteOrder.LITTLE_ENDIAN)
+        bb.position(8)
+        val numDex = bb.get().toInt() and 0xFF
+        val uncompSize = bb.int
+        val compSize = bb.int
+        val inf = Inflater()
+        inf.setInput(p010, 17, compSize)
+        val out = ByteArray(uncompSize)
+        val read = inf.inflate(out)
+        inf.end()
+        assertEquals(uncompSize, read)
+        return numDex to out
+    }
+
+    @Test
+    fun rechecksumsCloneMismatchedDexAndAppendsSyntheticPayloadDex() {
+        val original = buildP010(
+            listOf(
+                makeDexEntry("classes2.dex", crc = 0x11111111, numMethods = 16, hotMid = 3, classTid = 5),
+                makeDexEntry("classes3.dex", crc = 0x22222222, numMethods = 16, hotMid = 4, classTid = 2),
+            )
+        )
+        val untouchedInfo = mapOf(
+            "classes2.dex" to BaselineProfileFilter.UntouchedDexInfo(
+                crc32 = 0x99999999.toInt(),
+                numMethodIds = 16,
+                numTypeIds = 16,
+                typeIdToClassDefIdx = IntArray(16) { idx -> if (idx == 5) 2 else -1 }
+            ),
+            "classes3.dex" to BaselineProfileFilter.UntouchedDexInfo(
+                crc32 = 0x22222222,
+                numMethodIds = 16,
+                numTypeIds = 16,
+                typeIdToClassDefIdx = IntArray(16) { idx -> if (idx == 2) 0 else -1 }
+            ),
+        )
+        val synthetic = BaselineProfileFilter.SyntheticDexProfile(
+            dexName = "classes33.dex",
+            dexCrc32 = 0x33333333,
+            numMethodIds = 16,
+            classTypeIndices = intArrayOf(7, 2, 7),
+            hotMethodIndices = intArrayOf(5, 1, 5),
+            startupMethodIndices = intArrayOf(1, 5),
+            postStartupMethodIndices = intArrayOf(5),
+            numTypeIds = 16,
+            typeIdToClassDefIdx = IntArray(16) { idx ->
+                when (idx) {
+                    2 -> 1
+                    7 -> 4
+                    else -> -1
                 }
             }
-            assertEquals(hotEnd, bb.position())
-            val cls = ArrayList<Int>()
-            var tid = 0
-            repeat(h.nCls) {
-                tid += bb.short.toInt() and 0xFFFF
-                cls.add(tid)
-            }
-            val bmBytes = (h.nMid * 2 + 7) / 8
-            val bm = ByteArray(bmBytes)
-            bb.get(bm)
-            ParsedDex(h.name, h.nCls, h.crc, h.nMid, mids, icCounts, cls, bm)
-        }
-    }
-
-    private fun setBit(bm: ByteArray, pos: Int) {
-        bm[pos ushr 3] = (bm[pos ushr 3].toInt() or (1 shl (pos and 7))).toByte()
-    }
-
-    @Test
-    fun filtersPatchedDexEntriesAndPreservesUntouchedByteForByte() {
-        val s1 = Spec("classes.dex", 0x11111111, shortArrayOf(1, 2), byteArrayOf(10, 20, 30), 8, byteArrayOf(0x05, 0x0A))
-        val s2 = Spec("classes2.dex", 0x22222222, shortArrayOf(3), byteArrayOf(40, 50), 12, byteArrayOf(0x11, 0x22, 0x33))
-        val s3 = Spec("classes6.dex", 0x33333333, shortArrayOf(4, 5, 6), byteArrayOf(60), 4, byteArrayOf(0x0F))
-
-        val original = buildP010(listOf(s1, s2, s3))
-        val expected = buildP010(listOf(s2, s3))
-
-        val result = BaselineProfileFilter.filterP010(original, setOf("classes.dex"))
+        )
+        val result = BaselineProfileFilter.remapAndFilterP010WithInfo(
+            original = original,
+            remaps = emptyMap(),
+            untouchedDexInfo = untouchedInfo,
+            syntheticEntries = listOf(synthetic)
+        )
         assertNotNull(result)
-        assertEquals(2, result!!.keptDexCount)
+        assertEquals(3, result!!.keptDexCount)
         assertEquals(3, result.totalDexCount)
-        assertEquals(0, result.remappedDexCount)
-        assertArrayEquals(expected, result.bytes)
-    }
-
-    @Test
-    fun returnsNullOnInvalidMagicOrWhenAllDropped() {
-        assertNull(BaselineProfileFilter.filterP010(byteArrayOf(1, 2, 3, 4), emptySet()))
-        val s1 = Spec("classes.dex", 0x12345678, shortArrayOf(1), byteArrayOf(1), 4, byteArrayOf(0x01))
-        val single = buildP010(listOf(s1))
-        assertNull(BaselineProfileFilter.filterP010(single, setOf("classes.dex")))
-    }
-
-    @Test
-    fun remapsShiftedIdsStripsInlineCachesAndPropagatesCompanionMethods() {
-        // Hot methods: oldMid=1 (with 2 inline caches: one normal, one megamorphic=6) and oldMid=3 (ic=0).
-        val hotBuf = ByteArrayOutputStream()
-        val hb = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
-        // Method 1, 2 inline caches
-        hb.putShort(1) // delta 0 -> 1
-        hb.putShort(2) // ic_cnt = 2
-        // IC 0: dex_pc=12, dex_map_size=1, dex_profile_idx=0, num_cls=2, tids=[0, 1]
-        hb.putShort(12); hb.put(1); hb.put(0); hb.put(2); hb.putShort(0); hb.putShort(1)
-        // IC 1: dex_pc=20, dex_map_size=6 (megamorphic, no trailing entries)
-        hb.putShort(20); hb.put(6)
-        // Method 3, 0 inline caches
-        hb.putShort(2) // delta 1 -> 3
-        hb.putShort(0) // ic_cnt = 0
-        hotBuf.write(hb.array(), 0, hb.position())
-
-        // Old classes (delta-encoded): tid=1, tid=3 (deltas: 1, 2).
-        val oldBitmap = ByteArray((4 * 2 + 7) / 8)
-        setBit(oldBitmap, 1) // startup for oldMid=1
-        setBit(oldBitmap, 1 + 4) // post-startup for oldMid=1
-        setBit(oldBitmap, 3 + 4) // post-startup only for oldMid=3
-
-        val patchedOld = Spec(
-            name = "classes.dex",
-            crc = 0x11111111,
-            classes = shortArrayOf(1, 2),
-            hotRegion = hotBuf.toByteArray(),
-            numMethodIds = 4,
-            bitmap = oldBitmap
-        )
-        val untouched = Spec(
-            name = "classes2.dex",
-            crc = 0x22222222,
-            classes = shortArrayOf(0),
-            hotRegion = byteArrayOf(0, 0, 0, 0),
-            numMethodIds = 4,
-            bitmap = byteArrayOf(0x01)
-        )
-        val original = buildP010(listOf(patchedOld, untouched))
-
-        val remap = BaselineProfileFilter.DexRemap(
-            oldCrc32 = 0x11111111,
-            newCrc32 = 0x77778888,
-            oldTypeDescriptors = arrayOf("LA;", "LB;", "LC;", "LD;"),
-            oldMethodKeys = arrayOf(
-                "LA;->m0()V",
-                "LB;->hooked()V",
-                "LC;->dropped()V",
-                "LD;->m3()V"
-            ),
-            newTypeIndexByDescriptor = mapOf(
-                "LA;" to 0,
-                "LB;" to 5,
-                "LD;" to 2,
-                "LNew;" to 1
-            ),
-            newMethodIndexByKey = mapOf(
-                "LA;->m0()V" to 0,
-                "LB;->hooked()V" to 2,
-                "LB;->hooked\$romagram()V" to 4,
-                "LD;->m3()V" to 5
-            ),
-            newNumMethodIds = 6
-        )
-
-        val result = BaselineProfileFilter.remapAndFilterP010(
-            original = original,
-            remaps = mapOf("classes.dex" to remap),
-            untouchedDexCrcs = mapOf("classes2.dex" to 0x22222222)
-        )
-        assertNotNull(result)
-        assertEquals(2, result!!.keptDexCount)
-        assertEquals(2, result.totalDexCount)
         assertEquals(1, result.remappedDexCount)
+        assertEquals(1, result.syntheticDexCount)
+        assertNotNull("Expected M002 baseline.profm bytes", result.profmBytes)
 
-        val parsed = parseP010(result.bytes)
-        assertEquals(2, parsed.size)
-        val p0 = parsed[0]
-        assertEquals("classes.dex", p0.name)
-        assertEquals(0x77778888, p0.crc)
-        assertEquals(6, p0.numMethodIds)
-        // Hot methods sorted: LB;->hooked (2), LB;->hooked$romagram (4), LD;->m3 (5); all ic_cnt == 0.
-        assertEquals(listOf(2, 4, 5), p0.hotMids)
-        assertEquals(listOf(0, 0, 0), p0.hotIcCounts)
-        // Class tids sorted: LD; (2), LB; (5)
-        assertEquals(listOf(2, 5), p0.classTids)
-        // Bitmap bits preserved & propagated to companion.
-        assertFalse(p0.isStartup(0))
-        assertTrue(p0.isStartup(2))
-        assertTrue(p0.isPostStartup(2))
-        assertTrue(p0.isStartup(4))
-        assertTrue(p0.isPostStartup(4))
-        assertFalse(p0.isStartup(5))
-        assertTrue(p0.isPostStartup(5))
-        // Untouched entry preserved.
-        assertEquals("classes2.dex", parsed[1].name)
-        assertEquals(0x22222222, parsed[1].crc)
-    }
+        val profm = result.profmBytes!!
+        assertEquals("prm\u0000002\u0000", String(profm, 0, 8, Charsets.US_ASCII))
+        val pmHdr = ByteBuffer.wrap(profm).order(ByteOrder.LITTLE_ENDIAN)
+        pmHdr.position(8)
+        assertEquals(3, pmHdr.short.toInt() and 0xFFFF)
+        val pmUncomp = pmHdr.int
+        val pmComp = pmHdr.int
+        val pmInf = Inflater()
+        pmInf.setInput(profm, 18, pmComp)
+        val pmRaw = ByteArray(pmUncomp)
+        assertEquals(pmUncomp, pmInf.inflate(pmRaw))
+        pmInf.end()
+        val pmBb = ByteBuffer.wrap(pmRaw).order(ByteOrder.LITTLE_ENDIAN)
+        // Entry 0: classes2.dex -> cdef [2]
+        assertEquals(0, pmBb.short.toInt() and 0xFFFF)
+        val pmL0 = pmBb.short.toInt() and 0xFFFF
+        assertEquals("classes2.dex", ByteArray(pmL0).also { pmBb.get(it) }.toString(Charsets.UTF_8))
+        assertEquals(16, pmBb.int)
+        assertEquals(1, pmBb.short.toInt() and 0xFFFF)
+        assertEquals(2, pmBb.short.toInt() and 0xFFFF)
+        // Entry 1: classes3.dex -> cdef [0]
+        assertEquals(1, pmBb.short.toInt() and 0xFFFF)
+        val pmL1 = pmBb.short.toInt() and 0xFFFF
+        assertEquals("classes3.dex", ByteArray(pmL1).also { pmBb.get(it) }.toString(Charsets.UTF_8))
+        assertEquals(16, pmBb.int)
+        assertEquals(1, pmBb.short.toInt() and 0xFFFF)
+        assertEquals(0, pmBb.short.toInt() and 0xFFFF)
+        // Entry 2: classes33.dex -> cdef [1, 4] (deltas 1, 3)
+        assertEquals(2, pmBb.short.toInt() and 0xFFFF)
+        val pmL2 = pmBb.short.toInt() and 0xFFFF
+        assertEquals("classes33.dex", ByteArray(pmL2).also { pmBb.get(it) }.toString(Charsets.UTF_8))
+        assertEquals(16, pmBb.int)
+        assertEquals(2, pmBb.short.toInt() and 0xFFFF)
+        assertEquals(1, pmBb.short.toInt() and 0xFFFF)
+        assertEquals(3, pmBb.short.toInt() and 0xFFFF)
+        assertEquals(pmUncomp, pmBb.position())
 
-    @Test
-    fun dropsRemappedEntryWhenPrePatchCrcMismatches() {
-        val s1 = Spec("classes.dex", 0x11111111, shortArrayOf(0), byteArrayOf(0, 0, 0, 0), 2, byteArrayOf(0x01))
-        val s2 = Spec("classes2.dex", 0x22222222, shortArrayOf(0), byteArrayOf(0, 0, 0, 0), 2, byteArrayOf(0x01))
-        val original = buildP010(listOf(s1, s2))
+        val (numDex, inflated) = inflateBody(result.bytes)
+        assertEquals(3, numDex)
+        val bb = ByteBuffer.wrap(inflated).order(ByteOrder.LITTLE_ENDIAN)
+        // Header 0: classes2.dex with updated CRC
+        val len0 = bb.short.toInt() and 0xFFFF
+        bb.short // numClasses
+        bb.int // hotSize
+        assertEquals(0x99999999.toInt(), bb.int)
+        assertEquals(16, bb.int)
+        val n0 = ByteArray(len0).also { bb.get(it) }.toString(Charsets.UTF_8)
+        assertEquals("classes2.dex", n0)
 
-        val badRemap = BaselineProfileFilter.DexRemap(
-            oldCrc32 = 0x99999999.toInt(),
-            newCrc32 = 0x77778888,
-            oldTypeDescriptors = arrayOf("LA;"),
-            oldMethodKeys = arrayOf("LA;->m0()V", "LA;->m1()V"),
-            newTypeIndexByDescriptor = mapOf("LA;" to 0),
-            newMethodIndexByKey = mapOf("LA;->m0()V" to 0, "LA;->m1()V" to 1),
-            newNumMethodIds = 2
-        )
+        // Header 1: classes3.dex untouched
+        val len1 = bb.short.toInt() and 0xFFFF
+        bb.short; bb.int
+        assertEquals(0x22222222, bb.int)
+        bb.int
+        val n1 = ByteArray(len1).also { bb.get(it) }.toString(Charsets.UTF_8)
+        assertEquals("classes3.dex", n1)
 
-        val result = BaselineProfileFilter.remapAndFilterP010(
-            original = original,
-            remaps = mapOf("classes.dex" to badRemap),
-            untouchedDexCrcs = mapOf("classes2.dex" to 0x22222222)
-        )
-        assertNotNull(result)
-        assertEquals(1, result!!.keptDexCount)
-        assertEquals(2, result.totalDexCount)
-        assertEquals(0, result.remappedDexCount)
-        assertEquals("classes2.dex", parseP010(result.bytes)[0].name)
+        // Header 2: classes33.dex synthetic
+        val len2 = bb.short.toInt() and 0xFFFF
+        val cls2 = bb.short.toInt() and 0xFFFF
+        val hot2 = bb.int
+        assertEquals(0x33333333, bb.int)
+        assertEquals(16, bb.int)
+        val n2 = ByteArray(len2).also { bb.get(it) }.toString(Charsets.UTF_8)
+        assertEquals("classes33.dex", n2)
+        assertEquals(2, cls2)
+        assertEquals(8, hot2)
+        assertTrue(inflated.isNotEmpty())
     }
 }

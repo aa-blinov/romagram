@@ -2,6 +2,31 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.3.6] - 2026-12-29
+
+### Added - Smoothness pack, surgical zero-DOM JSON splicing, and 33/33 ART baseline profiles
+
+- **High refresh-rate lock** (`SmoothnessRules.kt`, `InstagramPatches.kt`):
+  - Added **`Lock High Refresh Rate`** toggle (default `true`, `pref_high_refresh_rate`).
+  - Hooks `X.0GbJ.A00` and `X.0HkN.A00` (`VideoFrameReleaseHelper`) to block low `Surface.setFrameRate` hints (`< 89.5 Hz`, e.g. 24/30/60 Hz) from dropping 90/120 Hz LTPO displays during feed and Reels video playback, while still allowing `0f` resets and high refresh hints.
+- **Smooth scroll and decorative animation control** (`SmoothnessRules.kt`, `InstagramPatches.kt`):
+  - Added **`Smooth Scroll`** toggle (default `true`, `pref_smooth_scroll`).
+  - Hooks `X.06eO.A02` (`FeedVideoScrollVelocityGate`) to defer automatic feed video startup while scrolling faster than `450 px/s`; explicit/forced playback (manual tap) is untouched.
+  - Hooks `LottieAnimationView.setRepeatCount` to clamp infinite (`-1`) and excessive (`> 1`) decorative loops to a single play.
+- **Surgical zero-DOM JSON array splicing** (`ResponsePipeline.kt`, `HotPathRules.kt`, `JsonArraySplicerTest.kt`):
+  - Refactored `ResponseRewriteRules.mayChange` onto range-based `mayChangeRange`.
+  - Added `JsonArraySplicer` for `timeline` (`feed_items`) and `clips` (`items`, `items_with_ads`) when `FeedQuality.AUTO` is selected: scans raw UTF-8 byte spans directly, skips untouched organic posts without allocating `String` or `JSONObject` instances, only decodes candidate ad/junk objects, splices kept slices in a single pre-sized `ByteArray(length)`, and preserves exact original byte length and trailing newline padding.
+- **UI-thread resource name caching** (`RomagramRuntime.kt`):
+  - Added bounded `resEntryNameCache` (`ConcurrentHashMap`, max 512) inside `safeResEntryName` and `shouldHideSearchCustomAction` to avoid repeated `Resources.getResourceEntryName` JNI lookups during scrolling.
+- **33/33 ART baseline profiles + metadata (`M002`) for both Full and Clone builds** (`BaselineProfileFilter.kt`, `ApkPatcher.kt`, `BaselineProfileFilterTest.kt`):
+  - Added `buildSyntheticEntry` and `ApkPatcher.buildPayloadBaselineProfile` (using `fullMethodKey`) to append a valid P010 entry for `classes33.dex` covering Romagram's hot runtime classes and methods (65 classes, 339 hot methods).
+  - Added `buildProfmM002` to emit a matching `33/33` `assets/dexopt/baseline.profm` (`METADATA_V002`) instead of dropping it, fixing `profman: Error when reading profile: Invalid type index` on Android 12–17 fresh installs so `androidx.profileinstaller` transcodes `P010 -> P015` cleanly for instant `speed-profile` compilation.
+  - Added `rechecksumAndStripInlineCaches` for untouched host DEXs whose ZIP CRC32 changed without altering method ID tables (clone authority-string rewrites), raising `romagram-clone` from `25/32` to `33/33` DEX entries alongside `romagram-full` (`33/33`).
+- **Anchors and tests**:
+  - Updated `PatchAnchors.kt` and `AnchorResolver.kt` to support multi-class anchors (`additionalKnownDescriptors` / `additionalSiteIds`); verified `64/64 EXACT_UNIQUE` anchors covering 65 classes and 80 patch sites.
+  - Added `SmoothnessRulesTest`, `JsonArraySplicerTest`, `BaselineProfileFilterTest`, and multi-class anchor tests.
+- Bumped module `versionCode` to 15 and `versionName` to `0.3.6`.
+
 ## [0.3.5] - 2026-12-29
 
 ### Added - Full Ghost Mode, Clean Feed, Hide Meta AI, UX/QOL suite, Direct enhancements, and anchor auto-resolver

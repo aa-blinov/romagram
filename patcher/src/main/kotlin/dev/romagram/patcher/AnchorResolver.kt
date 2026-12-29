@@ -179,15 +179,20 @@ object AnchorResolver {
 
         val results = anchors.map { anchor ->
             val hits = matchesById[anchor.id].orEmpty()
+            val expectedCount = 1 + anchor.additionalKnownDescriptors.size
+            val expectedSet = buildSet {
+                add(anchor.knownDescriptor)
+                addAll(anchor.additionalKnownDescriptors)
+            }
             when {
-                hits.isEmpty() -> ResolvedTarget(
+                hits.size < expectedCount -> ResolvedTarget(
                     anchor = anchor,
                     status = ResolutionStatus.MISSING,
-                    resolvedDescriptor = null,
-                    dexName = null,
-                    missingMethods = anchor.requiredMethods.map { it.siteId }
+                    resolvedDescriptor = if (hits.isNotEmpty()) hits.joinToString(",") { it.second.type } else null,
+                    dexName = hits.firstOrNull()?.first,
+                    missingMethods = anchor.requiredMethods.flatMap { listOf(it.siteId) + it.additionalSiteIds }
                 )
-                hits.size > 1 -> ResolvedTarget(
+                hits.size > expectedCount -> ResolvedTarget(
                     anchor = anchor,
                     status = ResolutionStatus.AMBIGUOUS,
                     resolvedDescriptor = null,
@@ -195,9 +200,15 @@ object AnchorResolver {
                     candidates = hits.map { "${it.second.type}@${it.first}" }
                 )
                 else -> {
-                    val (dexName, cls) = hits[0]
-                    val (resolvedMethods, missingMethods) = resolveMethods(cls, anchor.requiredMethods, ignoreKnownNames)
-                    val status = if (cls.type == anchor.knownDescriptor) {
+                    val resolvedMethods = LinkedHashMap<String, String>()
+                    val missingMethods = LinkedHashSet<String>()
+                    for ((_, cls) in hits) {
+                        val (rm, mm) = resolveMethods(cls, anchor.requiredMethods, ignoreKnownNames)
+                        resolvedMethods.putAll(rm)
+                        missingMethods.addAll(mm)
+                    }
+                    val actualSet = hits.map { it.second.type }.toSet()
+                    val status = if (actualSet == expectedSet) {
                         ResolutionStatus.EXACT_UNIQUE
                     } else {
                         ResolutionStatus.REMAPPED_UNIQUE
@@ -205,10 +216,10 @@ object AnchorResolver {
                     ResolvedTarget(
                         anchor = anchor,
                         status = status,
-                        resolvedDescriptor = cls.type,
-                        dexName = dexName,
+                        resolvedDescriptor = hits.joinToString(",") { it.second.type },
+                        dexName = hits.map { it.first }.distinct().joinToString(","),
                         resolvedMethods = resolvedMethods,
-                        missingMethods = missingMethods
+                        missingMethods = missingMethods.toList()
                     )
                 }
             }
@@ -262,15 +273,20 @@ object AnchorResolver {
                     matchesFieldTypeCounts(cls, anchor.requiredFieldTypeCounts) &&
                     hasMethodShapeMatch(cls, anchor.requiredMethods)
             }
+            val expectedCount = 1 + anchor.additionalKnownDescriptors.size
+            val expectedSet = buildSet {
+                add(anchor.knownDescriptor)
+                addAll(anchor.additionalKnownDescriptors)
+            }
             val target = when {
-                hits.isEmpty() -> ResolvedTarget(
+                hits.size < expectedCount -> ResolvedTarget(
                     anchor = anchor,
                     status = ResolutionStatus.MISSING,
-                    resolvedDescriptor = null,
-                    dexName = null,
-                    missingMethods = anchor.requiredMethods.map { it.siteId }
+                    resolvedDescriptor = if (hits.isNotEmpty()) hits.joinToString(",") { it.type } else null,
+                    dexName = if (hits.isNotEmpty()) "memory" else null,
+                    missingMethods = anchor.requiredMethods.flatMap { listOf(it.siteId) + it.additionalSiteIds }
                 )
-                hits.size > 1 -> ResolvedTarget(
+                hits.size > expectedCount -> ResolvedTarget(
                     anchor = anchor,
                     status = ResolutionStatus.AMBIGUOUS,
                     resolvedDescriptor = null,
@@ -278,15 +294,21 @@ object AnchorResolver {
                     candidates = hits.map { it.type }
                 )
                 else -> {
-                    val cls = hits[0]
-                    val (rm, mm) = resolveMethods(cls, anchor.requiredMethods, ignoreKnownNames)
+                    val resolvedMethods = LinkedHashMap<String, String>()
+                    val missingMethods = LinkedHashSet<String>()
+                    for (cls in hits) {
+                        val (rm, mm) = resolveMethods(cls, anchor.requiredMethods, ignoreKnownNames)
+                        resolvedMethods.putAll(rm)
+                        missingMethods.addAll(mm)
+                    }
+                    val actualSet = hits.map { it.type }.toSet()
                     ResolvedTarget(
                         anchor = anchor,
-                        status = if (cls.type == anchor.knownDescriptor) ResolutionStatus.EXACT_UNIQUE else ResolutionStatus.REMAPPED_UNIQUE,
-                        resolvedDescriptor = cls.type,
+                        status = if (actualSet == expectedSet) ResolutionStatus.EXACT_UNIQUE else ResolutionStatus.REMAPPED_UNIQUE,
+                        resolvedDescriptor = hits.joinToString(",") { it.type },
                         dexName = "memory",
-                        resolvedMethods = rm,
-                        missingMethods = mm
+                        resolvedMethods = resolvedMethods,
+                        missingMethods = missingMethods.toList()
                     )
                 }
             }

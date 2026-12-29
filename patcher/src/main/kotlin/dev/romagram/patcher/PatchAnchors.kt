@@ -10,6 +10,7 @@ package dev.romagram.patcher
 data class ClassAnchor(
     val id: String,
     val knownDescriptor: String,
+    val additionalKnownDescriptors: Set<String> = emptySet(),
     val isObfuscated: Boolean = knownDescriptor.startsWith("LX/"),
     val requiredSuperclass: String? = null,
     val requiredInterfaces: Set<String> = emptySet(),
@@ -34,6 +35,7 @@ data class MethodAnchor(
     val requiredParamCount: Int = knownParams.size,
     val matchKnownNameWhenUnobfuscated: Boolean = !knownName.matches(Regex("^[A-Za-z0-9]{2,3}$")),
     val optionalOverride: Boolean = false,
+    val additionalSiteIds: List<String> = emptyList(),
 )
 
 object PatchAnchors {
@@ -48,6 +50,7 @@ object PatchAnchors {
         consts: Set<Long> = emptySet(),
         matchByName: Boolean = !name.matches(Regex("^[A-Za-z0-9]{2,3}$")),
         optionalOverride: Boolean = false,
+        additionalSiteIds: List<String> = emptyList(),
     ) = MethodAnchor(
         siteId = siteId,
         knownName = name,
@@ -59,6 +62,7 @@ object PatchAnchors {
         requiredWideConsts = consts,
         matchKnownNameWhenUnobfuscated = matchByName,
         optionalOverride = optionalOverride,
+        additionalSiteIds = additionalSiteIds,
     )
 
     val ALL_TARGETS: List<ClassAnchor> = listOf(
@@ -589,8 +593,43 @@ object PatchAnchors {
                 m("X.02Qa.A0u", "A0u", emptyList(), "Ljava/lang/String;", false),
             )
         ),
+        ClassAnchor(
+            id = "VideoFrameReleaseHelperApi30",
+            knownDescriptor = "LX/0GbJ;",
+            additionalKnownDescriptors = setOf("LX/0HkN;"),
+            requiredSuperclass = "Ljava/lang/Object;",
+            requiredStrings = setOf("VideoFrameReleaseHelper", "Failed to call Surface.setFrameRate"),
+            requiredExternalRefs = setOf("Landroid/view/Surface;->setFrameRate"),
+            requiredMethodCountRange = 1..1,
+            requiredMethods = listOf(
+                m("X.0GbJ.A00", "A00", listOf("Landroid/view/Surface;", "F"), "V", true, additionalSiteIds = listOf("X.0HkN.A00")),
+            )
+        ),
+        ClassAnchor(
+            id = "FeedVideoScrollVelocityGate",
+            knownDescriptor = "LX/06eO;",
+            requiredSuperclass = "Ljava/lang/Object;",
+            requiredStrings = setOf("param at index = "),
+            requiredExternalRefs = setOf("Ljava/lang/Math;->abs"),
+            requiredWideConsts = setOf(7000L),
+            requiredFieldCountRange = 1..1,
+            requiredMethods = listOf(
+                m("X.06eO.A02", "A02", listOf("LX/0afv;", "LX/03kF;", "J", "Z", "Z"), "Z", true),
+            )
+        ),
+        ClassAnchor(
+            id = "LottieAnimationView",
+            knownDescriptor = "Lcom/airbnb/lottie/LottieAnimationView;",
+            requiredMethods = listOf(
+                m("LottieAnimationView.setRepeatCount", "setRepeatCount", listOf("I"), "V", false),
+            )
+        ),
     )
 
-    val ALL_CLASSES: Set<String> = ALL_TARGETS.mapTo(LinkedHashSet()) { it.knownDescriptor }
-    val ALL_SITE_IDS: Set<String> = ALL_TARGETS.flatMapTo(LinkedHashSet()) { anchor -> anchor.requiredMethods.map { it.siteId } }
+    val ALL_CLASSES: Set<String> = ALL_TARGETS.flatMapTo(LinkedHashSet()) {
+        listOf(it.knownDescriptor) + it.additionalKnownDescriptors
+    }
+    val ALL_SITE_IDS: Set<String> = ALL_TARGETS.flatMapTo(LinkedHashSet()) { anchor ->
+        anchor.requiredMethods.flatMap { listOf(it.siteId) + it.additionalSiteIds }
+    }
 }

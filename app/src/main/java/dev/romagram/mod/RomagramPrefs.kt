@@ -31,6 +31,8 @@ object RomagramPrefs {
     const val KEY_EXACT_TIMESTAMPS = "pref_exact_timestamps"
     const val KEY_DIRECT_ANTI_DELETE = "pref_direct_anti_delete"
     const val KEY_DIRECT_VIEW_ONCE = "pref_direct_view_once"
+    const val KEY_HIGH_REFRESH_RATE = "pref_high_refresh_rate"
+    const val KEY_SMOOTH_SCROLL = "pref_smooth_scroll"
     const val KEY_FEED_QUALITY = "pref_feed_quality"
 
     const val KEY_CACHE_VERSION = "dexkit_cache_version_v2"
@@ -69,6 +71,8 @@ object RomagramPrefs {
         ToggleSpec(KEY_EXACT_TIMESTAMPS, "Exact Post Dates", "Show exact date and time instead of relative timestamps", false),
         ToggleSpec(KEY_DIRECT_ANTI_DELETE, "Direct: Keep Deleted", "Keep messages unsent by others and mark them as deleted", false),
         ToggleSpec(KEY_DIRECT_VIEW_ONCE, "Direct: Unlimited View Once", "Keep disappearing photos and videos replayable and downloadable", false),
+        ToggleSpec(KEY_HIGH_REFRESH_RATE, "Lock High Refresh Rate", "Keep 90/120 Hz during feed and Reels video playback", true),
+        ToggleSpec(KEY_SMOOTH_SCROLL, "Smooth Scroll", "Defer video autoplay during fast fling and stop infinite Lottie loops", true),
     )
 
     @Volatile
@@ -113,6 +117,8 @@ object RomagramPrefs {
     @JvmField @Volatile var cachedExactTimestamps = false
     @JvmField @Volatile var cachedDirectAntiDelete = false
     @JvmField @Volatile var cachedDirectViewOnce = false
+    @JvmField @Volatile var cachedHighRefreshRate = true
+    @JvmField @Volatile var cachedSmoothScroll = true
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -166,6 +172,8 @@ object RomagramPrefs {
             KEY_EXACT_TIMESTAMPS -> cachedExactTimestamps = value
             KEY_DIRECT_ANTI_DELETE -> cachedDirectAntiDelete = value
             KEY_DIRECT_VIEW_ONCE -> cachedDirectViewOnce = value
+            KEY_HIGH_REFRESH_RATE -> cachedHighRefreshRate = value
+            KEY_SMOOTH_SCROLL -> cachedSmoothScroll = value
         }
     }
 
@@ -194,6 +202,8 @@ object RomagramPrefs {
     fun isExactTimestampsEnabled(): Boolean = cachedExactTimestamps
     fun isDirectAntiDeleteEnabled(): Boolean = cachedDirectAntiDelete
     fun isDirectViewOnceEnabled(): Boolean = cachedDirectViewOnce
+    fun isHighRefreshRateEnabled(): Boolean = cachedHighRefreshRate
+    fun isSmoothScrollEnabled(): Boolean = cachedSmoothScroll
     fun feedQuality(): FeedQuality = feedQualityEnumCache
 
     fun isEnabled(key: String, default: Boolean = false): Boolean =

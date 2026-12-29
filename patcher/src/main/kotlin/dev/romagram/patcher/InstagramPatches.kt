@@ -13,6 +13,7 @@ import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22c
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31i
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
@@ -101,6 +102,10 @@ class InstagramPatches {
         "LX/01ZB;",
         "LX/02Qa;",
         "Linstagram/features/direct/visual/internal/DirectVisualMessageViewerController;",
+        "LX/0GbJ;",
+        "LX/0HkN;",
+        "LX/06eO;",
+        "Lcom/airbnb/lottie/LottieAnimationView;",
     )
 
     val expectedSites: Set<String> = setOf(
@@ -180,6 +185,10 @@ class InstagramPatches {
         "X.01ZB.A01",
         "X.02Qa.A0u",
         "DirectVisualMessageViewerController.A09",
+        "X.0GbJ.A00",
+        "X.0HkN.A00",
+        "X.06eO.A02",
+        "LottieAnimationView.setRepeatCount",
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -213,6 +222,10 @@ class InstagramPatches {
             "LX/01ZB;" -> patchDirectViewOnceExpired(cls)
             "LX/02Qa;" -> patchDirectViewOnceMode(cls)
             "Linstagram/features/direct/visual/internal/DirectVisualMessageViewerController;" -> patchDirectVisualViewer(cls)
+            "LX/0GbJ;" -> patchSurfaceFrameRate(cls, "X.0GbJ.A00")
+            "LX/0HkN;" -> patchSurfaceFrameRate(cls, "X.0HkN.A00")
+            "LX/06eO;" -> patchScrollAutoplayVelocity(cls)
+            "Lcom/airbnb/lottie/LottieAnimationView;" -> patchLottieRepeatCount(cls)
             "LX/01ga;" -> patchGhostStories(cls)
             "LX/03Yu;" -> patchGhostTyping(cls)
             "LX/0Arh;" -> patchGhostDirect(cls)
@@ -1668,5 +1681,72 @@ class InstagramPatches {
         }
         appliedSites += "DirectVisualMessageViewerController.A09"
         return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchSurfaceFrameRate(cls: ClassDef, siteId: String): ClassDef {
+        val m = findDirect(cls, "A00", listOf("Landroid/view/Surface;", "F"), "V")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedHighRefreshRate", "Z")
+        val hookRef = methodRef(RUNTIME_CLASS, "shouldBlockSurfaceFrameRate", listOf("F"), "Z")
+        // static void A00(Surface, float): local v0, p0=v1 (Surface), p1=v2 (float)
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, p0 + 1, 0, 0, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += siteId
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchScrollAutoplayVelocity(cls: ClassDef): ClassDef {
+        val m = findDirect(cls, "A02", listOf("LX/0afv;", "LX/03kF;", "J", "Z", "Z"), "Z")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedSmoothScroll", "Z")
+        val hookRef = methodRef(
+            RUNTIME_CLASS,
+            "shouldDeferAutoplayForScroll",
+            listOf("Ljava/lang/Object;", "J"),
+            "Z"
+        )
+        // static boolean A02(0afv, 03kF, long, boolean, boolean):
+        // local v0, p0=v1 (0afv), p1=v2 (03kF), p2..p3=v3..v4 (long), p4=v5 (Z), p5=v6 (Z)
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 3, p0, p0 + 2, p0 + 3, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+        }
+        appliedSites += "X.06eO.A02"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchLottieRepeatCount(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "setRepeatCount", listOf("I"), "V")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedSmoothScroll", "Z")
+        val hookRef = methodRef(RUNTIME_CLASS, "filterLottieRepeatCount", listOf("I"), "I")
+        // virtual void setRepeatCount(int): local v0, p0=v1 (this), p1=v2 (int)
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 1, p0 + 1, 0, 0, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction12x(Opcode.MOVE, p0 + 1, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "LottieAnimationView.setRepeatCount"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
     }
 }

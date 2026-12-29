@@ -18,6 +18,9 @@ object BaselineProfileFilter {
     private val MAGIC = byteArrayOf('p'.code.toByte(), 'r'.code.toByte(), 'o'.code.toByte(), 0)
     private val VERSION_010 = byteArrayOf('0'.code.toByte(), '1'.code.toByte(), '0'.code.toByte(), 0)
     private const val HEADER_SIZE = 17
+    private val MAGIC_PROFM = byteArrayOf('p'.code.toByte(), 'r'.code.toByte(), 'm'.code.toByte(), 0)
+    private val VERSION_M002 = byteArrayOf('0'.code.toByte(), '0'.code.toByte(), '2'.code.toByte(), 0)
+    private const val PROFM_HEADER_SIZE = 18
     private const val INLINE_CACHE_MEGAMORPHIC = 6
     private const val INLINE_CACHE_MISSING_TYPES = 7
 
@@ -28,20 +31,46 @@ object BaselineProfileFilter {
         val oldMethodKeys: Array<String>,
         val newTypeIndexByDescriptor: Map<String, Int>,
         val newMethodIndexByKey: Map<String, Int>,
-        val newNumMethodIds: Int
+        val newNumMethodIds: Int,
+        val newNumTypeIds: Int = 0,
+        val newTypeIdToClassDefIdx: IntArray? = null
+    )
+
+    data class UntouchedDexInfo(
+        val crc32: Int,
+        val numMethodIds: Int,
+        val numTypeIds: Int = 0,
+        val typeIdToClassDefIdx: IntArray? = null
+    )
+
+    class SyntheticDexProfile(
+        val dexName: String,
+        val dexCrc32: Int,
+        val numMethodIds: Int,
+        val classTypeIndices: IntArray,
+        val hotMethodIndices: IntArray,
+        val startupMethodIndices: IntArray,
+        val postStartupMethodIndices: IntArray,
+        val numTypeIds: Int = 0,
+        val typeIdToClassDefIdx: IntArray? = null
     )
 
     data class FilterResult(
         val bytes: ByteArray,
         val keptDexCount: Int,
         val totalDexCount: Int,
-        val remappedDexCount: Int = 0
+        val remappedDexCount: Int = 0,
+        val syntheticDexCount: Int = 0,
+        val profmBytes: ByteArray? = null
     )
 
     private class DexEntry(
         val dexName: String,
         val headerBytes: ByteArray,
-        val bodyBytes: ByteArray
+        val bodyBytes: ByteArray,
+        val classTypeIds: IntArray = IntArray(0),
+        val numTypeIds: Int = 0,
+        val typeIdToClassDefIdx: IntArray? = null
     )
 
     private class RawHeader(
@@ -63,20 +92,29 @@ object BaselineProfileFilter {
             return remapAndFilterP010(original, emptyMap(), expectedDexCrcs)
         }
         val filteredCrcs = expectedDexCrcs?.filterKeys { it !in dropDexNames }
-        return remapAndFilterP010Internal(original, emptyMap(), filteredCrcs, dropDexNames)
+        return remapAndFilterP010Internal(original, emptyMap(), filteredCrcs, null, dropDexNames, emptyList())
     }
 
     fun remapAndFilterP010(
         original: ByteArray,
         remaps: Map<String, DexRemap>,
         untouchedDexCrcs: Map<String, Int>? = null
-    ): FilterResult? = remapAndFilterP010Internal(original, remaps, untouchedDexCrcs, emptySet())
+    ): FilterResult? = remapAndFilterP010Internal(original, remaps, untouchedDexCrcs, null, emptySet(), emptyList())
+
+    fun remapAndFilterP010WithInfo(
+        original: ByteArray,
+        remaps: Map<String, DexRemap>,
+        untouchedDexInfo: Map<String, UntouchedDexInfo>?,
+        syntheticEntries: List<SyntheticDexProfile> = emptyList()
+    ): FilterResult? = remapAndFilterP010Internal(original, remaps, null, untouchedDexInfo, emptySet(), syntheticEntries)
 
     private fun remapAndFilterP010Internal(
         original: ByteArray,
         remaps: Map<String, DexRemap>,
         untouchedDexCrcs: Map<String, Int>?,
-        dropDexNames: Set<String>
+        untouchedDexInfo: Map<String, UntouchedDexInfo>?,
+        dropDexNames: Set<String>,
+        syntheticEntries: List<SyntheticDexProfile>
     ): FilterResult? {
         if (original.size < HEADER_SIZE) return null
         if (!MAGIC.contentEquals(original.copyOfRange(0, 4))) return null
@@ -127,8 +165,9 @@ object BaselineProfileFilter {
             )
         }
 
-        val kept = ArrayList<DexEntry>(numDex)
+        val kept = ArrayList<DexEntry>(numDex + syntheticEntries.size)
         var remappedCount = 0
+        var syntheticCount = 0
         var bodyOff = dataBuf.position()
         for (h in rawHeaders) {
             val bodyEnd = bodyOff + h.bodySize
@@ -143,6 +182,29 @@ object BaselineProfileFilter {
                 val remapped = remapEntry(h, rawBody, remap) ?: continue
                 kept.add(remapped)
                 remappedCount++
+            } else if (untouchedDexInfo != null) {
+                val info = untouchedDexInfo[h.dexName] ?: continue
+                if (h.dexChecksum == info.crc32) {
+                    val classTids = if (info.typeIdToClassDefIdx != null) {
+                        decodeClassTypeIds(rawBody, h.hotMethodRegionSize, h.numClasses) ?: continue
+                    } else {
+                        IntArray(0)
+                    }
+                    kept.add(
+                        DexEntry(
+                            dexName = h.dexName,
+                            headerBytes = h.headerBytes,
+                            bodyBytes = rawBody,
+                            classTypeIds = classTids,
+                            numTypeIds = info.numTypeIds,
+                            typeIdToClassDefIdx = info.typeIdToClassDefIdx
+                        )
+                    )
+                } else if (h.numMethodIds == info.numMethodIds) {
+                    val rechecked = rechecksumAndStripInlineCaches(h, rawBody, info) ?: continue
+                    kept.add(rechecked)
+                    remappedCount++
+                }
             } else {
                 if (untouchedDexCrcs != null) {
                     val expected = untouchedDexCrcs[h.dexName] ?: continue
@@ -152,9 +214,15 @@ object BaselineProfileFilter {
             }
         }
         if (bodyOff != inflated.size) return null
+        for (spec in syntheticEntries) {
+            val syn = buildSyntheticEntry(spec) ?: continue
+            if (kept.size >= 255) break
+            kept.add(syn)
+            syntheticCount++
+        }
         if (kept.isEmpty()) return null
 
-        val outRaw = ByteArrayOutputStream(uncompressedSize)
+        val outRaw = ByteArrayOutputStream(uncompressedSize + syntheticCount * 1024)
         for (e in kept) outRaw.write(e.headerBytes)
         for (e in kept) outRaw.write(e.bodyBytes)
         val rawBytes = outRaw.toByteArray()
@@ -167,11 +235,215 @@ object BaselineProfileFilter {
         out.putInt(rawBytes.size)
         out.putInt(deflated.size)
         out.put(deflated)
-        return FilterResult(out.array(), kept.size, numDex, remappedCount)
+        val profm = buildProfmM002(kept)
+        return FilterResult(out.array(), kept.size, numDex + syntheticEntries.size, remappedCount, syntheticCount, profm)
+    }
+
+    private fun decodeClassTypeIds(body: ByteArray, hotEnd: Int, numClasses: Int): IntArray? {
+        if (hotEnd < 0 || hotEnd + numClasses * 2 > body.size) return null
+        val bb = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN)
+        bb.position(hotEnd)
+        val out = IntArray(numClasses)
+        var curTid = 0
+        for (i in 0 until numClasses) {
+            curTid += bb.short.toInt() and 0xFFFF
+            out[i] = curTid
+        }
+        return out
+    }
+
+    private fun buildProfmM002(entries: List<DexEntry>): ByteArray? {
+        if (entries.isEmpty() || entries.size > 0xFFFF) return null
+        if (entries.any { it.numTypeIds <= 0 || it.typeIdToClassDefIdx == null }) return null
+
+        val rawOut = ByteArrayOutputStream(entries.size * 2048)
+        val tmp4 = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)
+        val tmp2 = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN)
+        fun writeU16(v: Int) {
+            tmp2.clear()
+            tmp2.putShort(v.toShort())
+            rawOut.write(tmp2.array(), 0, 2)
+        }
+        fun writeU32(v: Int) {
+            tmp4.clear()
+            tmp4.putInt(v)
+            rawOut.write(tmp4.array(), 0, 4)
+        }
+
+        for ((pidx, entry) in entries.withIndex()) {
+            val map = entry.typeIdToClassDefIdx ?: return null
+            val sortedClassDefs = TreeSet<Int>()
+            for (tid in entry.classTypeIds) {
+                if (tid in map.indices) {
+                    val cdef = map[tid]
+                    if (cdef >= 0) sortedClassDefs.add(cdef)
+                }
+            }
+            if (sortedClassDefs.size > 0xFFFF) return null
+            val nameBytes = entry.dexName.toByteArray(Charsets.UTF_8)
+            writeU16(pidx)
+            writeU16(nameBytes.size)
+            rawOut.write(nameBytes)
+            writeU32(entry.numTypeIds)
+            writeU16(sortedClassDefs.size)
+            var prev = 0
+            for (cdef in sortedClassDefs) {
+                val delta = cdef - prev
+                if (delta < 0 || delta > 0xFFFF) return null
+                writeU16(delta)
+                prev = cdef
+            }
+        }
+        val rawBytes = rawOut.toByteArray()
+        val deflated = deflate(rawBytes)
+        val out = ByteBuffer.allocate(PROFM_HEADER_SIZE + deflated.size).order(ByteOrder.LITTLE_ENDIAN)
+        out.put(MAGIC_PROFM)
+        out.put(VERSION_M002)
+        out.putShort(entries.size.toShort())
+        out.putInt(rawBytes.size)
+        out.putInt(deflated.size)
+        out.put(deflated)
+        return out.array()
+    }
+
+    private fun rechecksumAndStripInlineCaches(h: RawHeader, body: ByteArray, info: UntouchedDexInfo): DexEntry? {
+        val bb = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN)
+        val hotEnd = h.hotMethodRegionSize
+        if (hotEnd < 0 || hotEnd > body.size) return null
+
+        val hotMids = TreeSet<Int>()
+        var curMid = 0
+        while (bb.position() < hotEnd) {
+            if (bb.position() + 4 > hotEnd) return null
+            val delta = bb.short.toInt() and 0xFFFF
+            val icCount = bb.short.toInt() and 0xFFFF
+            curMid += delta
+            if (curMid < 0 || curMid >= h.numMethodIds) return null
+            for (ic in 0 until icCount) {
+                if (bb.position() + 3 > hotEnd) return null
+                bb.short // dex_pc
+                val dexMapSize = bb.get().toInt() and 0xFF
+                if (dexMapSize != INLINE_CACHE_MEGAMORPHIC && dexMapSize != INLINE_CACHE_MISSING_TYPES) {
+                    for (m in 0 until dexMapSize) {
+                        if (bb.position() + 2 > hotEnd) return null
+                        bb.get() // dex_profile_index
+                        val numCls = bb.get().toInt() and 0xFF
+                        val skip = numCls * 2
+                        if (bb.position() + skip > hotEnd) return null
+                        bb.position(bb.position() + skip)
+                    }
+                }
+            }
+            hotMids.add(curMid)
+        }
+        if (bb.position() != hotEnd) return null
+
+        val newHotBuf = ByteBuffer.allocate(hotMids.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+        var prevMid = 0
+        for (mid in hotMids) {
+            val delta = mid - prevMid
+            if (delta < 0 || delta > 0xFFFF) return null
+            newHotBuf.putShort(delta.toShort())
+            newHotBuf.putShort(0)
+            prevMid = mid
+        }
+        val newHotBytes = newHotBuf.array()
+        val tailLen = body.size - hotEnd
+        val newBody = ByteArray(newHotBytes.size + tailLen)
+        System.arraycopy(newHotBytes, 0, newBody, 0, newHotBytes.size)
+        if (tailLen > 0) System.arraycopy(body, hotEnd, newBody, newHotBytes.size, tailLen)
+
+        val classTids = if (info.typeIdToClassDefIdx != null) {
+            decodeClassTypeIds(body, hotEnd, h.numClasses) ?: return null
+        } else {
+            IntArray(0)
+        }
+
+        val nameBytes = h.dexName.toByteArray(Charsets.UTF_8)
+        val newHeader = ByteBuffer.allocate(16 + nameBytes.size).order(ByteOrder.LITTLE_ENDIAN)
+        newHeader.putShort(nameBytes.size.toShort())
+        newHeader.putShort(h.numClasses.toShort())
+        newHeader.putInt(newHotBytes.size)
+        newHeader.putInt(info.crc32)
+        newHeader.putInt(h.numMethodIds)
+        newHeader.put(nameBytes)
+        return DexEntry(
+            dexName = h.dexName,
+            headerBytes = newHeader.array(),
+            bodyBytes = newBody,
+            classTypeIds = classTids,
+            numTypeIds = info.numTypeIds,
+            typeIdToClassDefIdx = info.typeIdToClassDefIdx
+        )
+    }
+
+    private fun buildSyntheticEntry(spec: SyntheticDexProfile): DexEntry? {
+        if (spec.numMethodIds < 0) return null
+        val sortedClasses = TreeSet<Int>()
+        for (tid in spec.classTypeIndices) {
+            if (tid >= 0) sortedClasses.add(tid)
+        }
+        if (sortedClasses.size > 0xFFFF) return null
+
+        val sortedHot = TreeSet<Int>()
+        for (mid in spec.hotMethodIndices) {
+            if (mid in 0 until spec.numMethodIds) sortedHot.add(mid)
+        }
+
+        val hotBuf = ByteBuffer.allocate(sortedHot.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+        var prevMid = 0
+        for (mid in sortedHot) {
+            val delta = mid - prevMid
+            if (delta < 0 || delta > 0xFFFF) return null
+            hotBuf.putShort(delta.toShort())
+            hotBuf.putShort(0)
+            prevMid = mid
+        }
+        val hotBytes = hotBuf.array()
+
+        val classBuf = ByteBuffer.allocate(sortedClasses.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        var prevTid = 0
+        for (tid in sortedClasses) {
+            val delta = tid - prevTid
+            if (delta < 0 || delta > 0xFFFF) return null
+            classBuf.putShort(delta.toShort())
+            prevTid = tid
+        }
+        val classBytes = classBuf.array()
+
+        val bitmapBytes = ((spec.numMethodIds.toLong() * 2L + 7L) / 8L).toInt()
+        val bitmap = ByteArray(bitmapBytes)
+        for (mid in spec.startupMethodIndices) {
+            setBitmapBits(bitmap, mid, spec.numMethodIds, startup = true, postStartup = false)
+        }
+        for (mid in spec.postStartupMethodIndices) {
+            setBitmapBits(bitmap, mid, spec.numMethodIds, startup = false, postStartup = true)
+        }
+
+        val nameBytes = spec.dexName.toByteArray(Charsets.UTF_8)
+        val header = ByteBuffer.allocate(16 + nameBytes.size).order(ByteOrder.LITTLE_ENDIAN)
+        header.putShort(nameBytes.size.toShort())
+        header.putShort(sortedClasses.size.toShort())
+        header.putInt(hotBytes.size)
+        header.putInt(spec.dexCrc32)
+        header.putInt(spec.numMethodIds)
+        header.put(nameBytes)
+
+        val body = ByteArray(hotBytes.size + classBytes.size + bitmap.size)
+        System.arraycopy(hotBytes, 0, body, 0, hotBytes.size)
+        System.arraycopy(classBytes, 0, body, hotBytes.size, classBytes.size)
+        System.arraycopy(bitmap, 0, body, hotBytes.size + classBytes.size, bitmap.size)
+        return DexEntry(
+            dexName = spec.dexName,
+            headerBytes = header.array(),
+            bodyBytes = body,
+            classTypeIds = sortedClasses.toIntArray(),
+            numTypeIds = spec.numTypeIds,
+            typeIdToClassDefIdx = spec.typeIdToClassDefIdx
+        )
     }
 
     private fun remapEntry(h: RawHeader, body: ByteArray, remap: DexRemap): DexEntry? {
-        if (h.dexChecksum != remap.oldCrc32) return null
         if (h.numMethodIds != remap.oldMethodKeys.size) return null
 
         val bb = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN)
@@ -285,7 +557,14 @@ object BaselineProfileFilter {
         System.arraycopy(newClassBytes, 0, newBody, newHotBytes.size, newClassBytes.size)
         System.arraycopy(newBitmap, 0, newBody, newHotBytes.size + newClassBytes.size, newBitmap.size)
 
-        return DexEntry(h.dexName, newHeader.array(), newBody)
+        return DexEntry(
+            dexName = h.dexName,
+            headerBytes = newHeader.array(),
+            bodyBytes = newBody,
+            classTypeIds = newClassTids.toIntArray(),
+            numTypeIds = remap.newNumTypeIds,
+            typeIdToClassDefIdx = remap.newTypeIdToClassDefIdx
+        )
     }
 
     private fun setBitmapBits(

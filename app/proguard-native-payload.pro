@@ -21,6 +21,8 @@
     public static boolean cachedExactTimestamps;
     public static boolean cachedDirectAntiDelete;
     public static boolean cachedDirectViewOnce;
+    public static boolean cachedHighRefreshRate;
+    public static boolean cachedSmoothScroll;
     public static *;
 }
 -keep class dev.romagram.mod.SettingsDialog { *; }

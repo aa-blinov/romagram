@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.media.MediaScannerConnection
@@ -58,6 +59,7 @@ import java.util.Locale
 import java.util.WeakHashMap
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.BlockingQueue
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
@@ -93,6 +95,7 @@ object RomagramRuntime {
     private const val MAX_CACHED_MEDIA = 300
     private const val MAX_USER_DIRECTORY = 4000
     private const val MAX_AVATAR_DIRECTORY = 2000
+    private const val MAX_RES_NAME_CACHE = 512
     private const val ANTI_DELETE_FILE = "romagram_direct_deleted.json"
 
     private val FILENAME_UNSAFE_REGEX = Regex("[^A-Za-z0-9._-]")
@@ -151,9 +154,16 @@ object RomagramRuntime {
     private val exactTimestampsFormattedCount = AtomicInteger(0)
     private val directAntiDeleteCount = AtomicInteger(0)
     private val directViewOnceUnlockedCount = AtomicInteger(0)
+    private val frameRateBlockCount = AtomicInteger(0)
+    private val scrollDeferAutoplayCount = AtomicInteger(0)
+    private val lottieClampCount = AtomicInteger(0)
+    private val surgicalSpliceCount = AtomicInteger(0)
     @Volatile private var ghostOnlineLogged = false
     @Volatile private var ghostLiveSeenLogged = false
     @Volatile private var autoplayBlockedLogged = false
+    @Volatile private var frameRateBlockLogged = false
+    @Volatile private var scrollDeferLogged = false
+    private val resEntryNameCache = ConcurrentHashMap<Int, String>(256)
     private val confirmDialogShowing = AtomicBoolean(false)
     @Volatile private var bgTrimEscalatedLogged = false
     @Volatile private var searchCtrlVhField: Field? = null
@@ -508,6 +518,10 @@ object RomagramRuntime {
             "exact timestamps: ${exactTimestampsFormattedCount.get()}, " +
             "anti-delete: ${directAntiDeleteCount.get()}, " +
             "view-once unlocked: ${directViewOnceUnlockedCount.get()}, " +
+            "hz lock: ${frameRateBlockCount.get()}, " +
+            "scroll defer: ${scrollDeferAutoplayCount.get()}, " +
+            "lottie clamp: ${lottieClampCount.get()}, " +
+            "surgical splice: ${surgicalSpliceCount.get()}, " +
             "avatars: ${avatarDirectory.size()}/$MAX_AVATAR_DIRECTORY, " +
             "trims: ${memoryTrimCount.get()}"
     }
@@ -930,15 +944,24 @@ object RomagramRuntime {
         }
     }
 
-    private fun safeResEntryName(view: View?): String? {
-        if (view == null) return null
-        val id = view.id
-        if (id == View.NO_ID || id == 0) return null
-        return try {
-            view.resources.getResourceEntryName(id)
+    private fun cachedResEntryName(res: Resources?, id: Int): String? {
+        if (res == null || id == View.NO_ID || id == 0) return null
+        val cached = resEntryNameCache[id]
+        if (cached != null) return if (cached.isEmpty()) null else cached
+        val resolved = try {
+            res.getResourceEntryName(id)
         } catch (_: Throwable) {
             null
         }
+        if (resEntryNameCache.size < MAX_RES_NAME_CACHE) {
+            resEntryNameCache.putIfAbsent(id, resolved ?: "")
+        }
+        return resolved
+    }
+
+    private fun safeResEntryName(view: View?): String? {
+        if (view == null) return null
+        return cachedResEntryName(view.resources, view.id)
     }
 
     private fun copyTextToClipboard(ctx: Context, text: String, source: String) {
@@ -1156,6 +1179,38 @@ object RomagramRuntime {
             autoplayBlockedLogged = true
             Log.i(TAG, "Feed video autoplay blocked")
         }
+    }
+
+    @JvmStatic
+    fun shouldBlockSurfaceFrameRate(frameRate: Float): Boolean {
+        if (!RomagramPrefs.cachedHighRefreshRate) return false
+        if (!SmoothnessRules.shouldBlockSurfaceFrameRate(frameRate)) return false
+        frameRateBlockCount.incrementAndGet()
+        if (!frameRateBlockLogged) {
+            frameRateBlockLogged = true
+            Log.i(TAG, "Blocked Surface.setFrameRate($frameRate) to keep high refresh rate")
+        }
+        return true
+    }
+
+    @JvmStatic
+    fun shouldDeferAutoplayForScroll(forcedObj: Any?, velocityPxPerSec: Long): Boolean {
+        if (!RomagramPrefs.cachedSmoothScroll) return false
+        if (!SmoothnessRules.shouldDeferAutoplayForScroll(velocityPxPerSec, forcedObj != null)) return false
+        scrollDeferAutoplayCount.incrementAndGet()
+        if (!scrollDeferLogged) {
+            scrollDeferLogged = true
+            Log.i(TAG, "Deferred feed video autoplay during scroll (velocity=${velocityPxPerSec}px/s)")
+        }
+        return true
+    }
+
+    @JvmStatic
+    fun filterLottieRepeatCount(repeatCount: Int): Int {
+        if (!RomagramPrefs.cachedSmoothScroll) return repeatCount
+        val clamped = SmoothnessRules.clampLottieRepeatCount(repeatCount)
+        if (clamped != repeatCount) lottieClampCount.incrementAndGet()
+        return clamped
     }
 
     @JvmStatic
@@ -1945,8 +2000,8 @@ object RomagramRuntime {
         if (!RomagramPrefs.cachedHideMetaAi) return false
         return try {
             val res = box.resources
-            val iconName = if (iconResId != 0) try { res.getResourceEntryName(iconResId) } catch (_: Throwable) { null } else null
-            val descName = if (descResId != 0) try { res.getResourceEntryName(descResId) } catch (_: Throwable) { null } else null
+            val iconName = cachedResEntryName(res, iconResId)
+            val descName = cachedResEntryName(res, descResId)
             if (isMetaAiResName(iconName) || isMetaAiResName(descName)) {
                 metaAiHiddenCount.incrementAndGet()
                 true
@@ -2365,12 +2420,14 @@ object RomagramRuntime {
                 bytes = originalBuf,
                 length = originalLen,
                 collectParsedDocs = needIndex,
-                cleanFeed = state.cleanFeed
+                cleanFeed = state.cleanFeed,
+                preferSurgicalSplice = true
             )
         } catch (t: Throwable) {
             Log.w(TAG, "Response rewrite error [${state.rewriteKind ?: "quality"}]: ${t.javaClass.simpleName}: ${t.message}")
             ResponseTransformer.TransformOutput(originalBuf, originalLen, false, 0, 0, emptyList())
         }
+        if (result.surgicalSpliced) surgicalSpliceCount.incrementAndGet()
 
         if (fl != null) {
             transformDedupCache.put(
@@ -2400,8 +2457,12 @@ object RomagramRuntime {
 
         dispatchResponseBuffer(owner, fl, result.bytes, result.length)
 
-        if (needIndex && result.parsedDocs.isNotEmpty()) {
-            indexParsedDocsAsync(url, result.parsedDocs, fl)
+        if (needIndex) {
+            if (result.parsedDocs.isNotEmpty()) {
+                indexParsedDocsAsync(url, result.parsedDocs, fl)
+            } else {
+                indexRawBytesAsync(url, result.bytes, result.length, fl)
+            }
         }
     }
 
