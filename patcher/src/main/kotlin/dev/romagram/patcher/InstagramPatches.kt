@@ -90,6 +90,9 @@ class InstagramPatches {
         "LX/01Ql;",
         "LX/07BT;",
         "LX/0OGD;",
+        "LX/05kt;",
+        "LX/0Rja;",
+        "LX/07fp;",
     )
 
     val expectedSites: Set<String> = setOf(
@@ -155,6 +158,10 @@ class InstagramPatches {
         "X.01Ql.Ffz",
         "X.07BT.<init>",
         "X.0OGD.A04",
+        "X.05kt.A0H",
+        "X.08e6.A0G",
+        "X.0Rja.A00",
+        "X.07fp.A04",
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -227,6 +234,9 @@ class InstagramPatches {
             "LX/01Ql;" -> patchFeedUfiLike(cls)
             "LX/07BT;" -> patchDirectSearchModel(cls)
             "LX/0OGD;" -> patchDirectSearchComposeAlt(cls)
+            "LX/05kt;" -> patchDirectMutationDispatch(cls)
+            "LX/0Rja;" -> patchLivePreviewSeen(cls)
+            "LX/07fp;" -> patchOnlinePresenceStream(cls)
             else -> cls
         }
     }
@@ -439,16 +449,30 @@ class InstagramPatches {
     }
 
     private fun patchRequestPathFilter(cls: ClassDef): ClassDef {
-        val m = findVirtual(cls, "A0O", listOf("Ljava/lang/String;", "[Ljava/lang/Object;"), "V")
+        val mO = findVirtual(cls, "A0O", listOf("Ljava/lang/String;", "[Ljava/lang/Object;"), "V")
         val hookRef = methodRef(RUNTIME_CLASS, "filterRequestPath", listOf("Ljava/lang/String;"), "Ljava/lang/String;")
-        val (w, r) = renameAndStub(m, localRegisters = 0) { b, origRef, p0, n ->
+        val (wO, rO) = renameAndStub(mO, localRegisters = 0) { b, origRef, p0, n ->
             b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, hookRef))
             b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, p0 + 1))
             b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
             b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
         }
         appliedSites += "X.08e6.A0O"
-        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+
+        val mG = findVirtual(cls, "A0G", listOf("Ljava/lang/String;"), "V")
+        val (wG, rG) = renameAndStub(mG, localRegisters = 0) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, p0 + 1))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.08e6.A0G"
+
+        return replaceMethods(
+            cls,
+            replaceVirtual = mapOf(methodKey(mO) to wO, methodKey(mG) to wG),
+            addDirect = listOf(rO, rG)
+        )
     }
 
     private fun patchAnalyticsUrl(cls: ClassDef, methodName: String, kindLabel: String, site: String): ClassDef {
@@ -1297,5 +1321,76 @@ class InstagramPatches {
         }
         appliedSites += "X.0OGD.A04"
         return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchDirectMutationDispatch(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A0H", listOf("LX/02Y1;"), "Z")
+        val directFlag = fieldRef(PREFS_CLASS, "cachedGhostDirect", "Z")
+        val shotFlag = fieldRef(PREFS_CLASS, "cachedGhostScreenshot", "Z")
+        val typeMethod = methodRef("LX/02Y1;", "A04", emptyList(), "Ljava/lang/String;")
+        val hookRef = methodRef(RUNTIME_CLASS, "shouldBlockDirectMutationType", listOf("Ljava/lang/String;"), "Z")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, directFlag))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 0, b.getLabel("check_mutation")))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, shotFlag))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addLabel("check_mutation")
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, p0 + 1, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_VIRTUAL_RANGE, p0 + 1, 1, typeMethod))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+        }
+        appliedSites += "X.05kt.A0H"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchLivePreviewSeen(cls: ClassDef): ClassDef {
+        val m = findDirect(
+            cls,
+            "A00",
+            listOf("Lcom/instagram/common/session/UserSession;", "LX/0Rja;", "Ljava/lang/String;", "LX/0KCm;"),
+            "Ljava/lang/Object;"
+        )
+        val flagRef = fieldRef(PREFS_CLASS, "cachedGhostLive", "Z")
+        val hookRef = methodRef(RUNTIME_CLASS, "onGhostLiveSeenBlocked", emptyList(), "V")
+        val boolFalseRef = fieldRef("Ljava/lang/Boolean;", "FALSE", "Ljava/lang/Boolean;")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_OBJECT, 0, boolFalseRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(invokeOriginalOpcode(m), p0, n, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+        }
+        appliedSites += "X.0Rja.A00"
+        return replaceMethods(cls, replaceDirect = mapOf(methodKey(m) to w), addDirect = listOf(r))
+    }
+
+    private fun patchOnlinePresenceStream(cls: ClassDef): ClassDef {
+        val m = findVirtual(cls, "A04", listOf("LX/07ep;"), "V")
+        val flagRef = fieldRef(PREFS_CLASS, "cachedGhostOnline", "Z")
+        val hookRef = methodRef(RUNTIME_CLASS, "onGhostOnlineBlocked", emptyList(), "V")
+        val (w, r) = renameAndStub(m, localRegisters = 1) { b, origRef, p0, n ->
+            b.addInstruction(BuilderInstruction21c(Opcode.SGET_BOOLEAN, 0, flagRef))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, hookRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, n, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites += "X.07fp.A04"
+        return replaceMethods(cls, replaceVirtual = mapOf(methodKey(m) to w), addDirect = listOf(r))
     }
 }

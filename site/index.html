@@ -230,9 +230,11 @@
           <h3 data-i18n="grpPrivacy">Privacy and Ghost Mode</h3>
           <ul class="spec-list">
             <li><strong data-i18n="fGhostStoriesT">Ghost: Stories</strong><span data-i18n="fGhostStoriesD">Blocks media/seen requests and seen-state updates when watching Stories.</span></li>
-            <li><strong data-i18n="fGhostDirectT">Ghost: Direct</strong><span data-i18n="fGhostDirectD">Suppresses mark_thread_seen read receipts in Direct chats.</span></li>
-            <li><strong data-i18n="fGhostTypingT">Ghost: Typing</strong><span data-i18n="fGhostTypingD">Hides the typing indicator sent via indicate_activity.</span></li>
-            <li><strong data-i18n="fGhostLiveT">Ghost: Live</strong><span data-i18n="fGhostLiveD">Neutralizes live viewer heartbeat requests in broadcasts.</span></li>
+            <li><strong data-i18n="fGhostDirectT">Ghost: Direct</strong><span data-i18n="fGhostDirectD">Blocks Direct read receipts, voice played, permanent media seen, and visual photo or video seen and replay mutations.</span></li>
+            <li><strong data-i18n="fGhostTypingT">Ghost: Typing</strong><span data-i18n="fGhostTypingD">Hides typing indicators over both MQTT (indicate_activity) and HTTP (broadcast/activity).</span></li>
+            <li><strong data-i18n="fGhostLiveT">Ghost: Live</strong><span data-i18n="fGhostLiveD">Blocks live viewer heartbeat requests and live preview seen state (xig_ig_live_write_seen_state).</span></li>
+            <li><strong data-i18n="fGhostShotT">Ghost: Screenshot</strong><span data-i18n="fGhostShotD">Suppresses screenshot notifications in Direct disappearing and Vanish mode threads.</span></li>
+            <li><strong data-i18n="fGhostOnlineT">Ghost: Online</strong><span data-i18n="fGhostOnlineD">Hides online and active status by blocking the DGW presence stream.</span></li>
             <li><strong data-i18n="fAnalyticsT">Disable Analytics</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fAnalyticsD">Blocks telemetry endpoints, Analytics2 batches, native Falco uploads, MQTT analytics, and crash pings while letting essential onboarding and consent state through.</span></li>
           </ul>
         </div>

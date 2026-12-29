@@ -137,6 +137,9 @@ object RomagramRuntime {
     private val cleanFeedRemovedCount = AtomicInteger(0)
     private val metaAiHiddenCount = AtomicInteger(0)
     private val confirmPromptCount = AtomicInteger(0)
+    private val ghostBlockedCount = AtomicInteger(0)
+    @Volatile private var ghostOnlineLogged = false
+    @Volatile private var ghostLiveSeenLogged = false
     private val confirmDialogShowing = AtomicBoolean(false)
     @Volatile private var bgTrimEscalatedLogged = false
     @Volatile private var searchCtrlVhField: Field? = null
@@ -449,6 +452,7 @@ object RomagramRuntime {
             "clean feed removed: ${cleanFeedRemovedCount.get()}, " +
             "meta ai hidden: ${metaAiHiddenCount.get()}, " +
             "confirm prompts: ${confirmPromptCount.get()}, " +
+            "ghost blocked: ${ghostBlockedCount.get()}, " +
             "trims: ${memoryTrimCount.get()}"
     }
 
@@ -891,6 +895,7 @@ object RomagramRuntime {
     @JvmStatic
     fun onGhostStoriesGate(original: Boolean): Boolean {
         if (RomagramPrefs.isGhostStoriesEnabled()) {
+            ghostBlockedCount.incrementAndGet()
             if (!storiesGateLogged) {
                 storiesGateLogged = true
                 Log.i(TAG, "Forced stories seen-state gate (media/seen skipped)")
@@ -903,6 +908,7 @@ object RomagramRuntime {
     @JvmStatic
     fun shouldBlockGhostTyping(isTyping: Boolean): Boolean {
         if (!isTyping || !RomagramPrefs.isGhostTypingEnabled()) return false
+        ghostBlockedCount.incrementAndGet()
         Log.i(TAG, "Suppressed typing indicator (indicate_activity)")
         return true
     }
@@ -910,25 +916,57 @@ object RomagramRuntime {
     @JvmStatic
     fun shouldBlockGhostDirect(): Boolean {
         if (!RomagramPrefs.isGhostDirectEnabled()) return false
+        ghostBlockedCount.incrementAndGet()
         Log.i(TAG, "Suppressed direct mark_thread_seen")
         return true
     }
 
     @JvmStatic
-    fun filterRequestPath(fmt: String?): String? {
-        if (fmt == null || fmt.isEmpty()) return fmt
-        if (fmt.contains("heartbeat_and_get_viewer_count")) {
-            if (RomagramPrefs.isGhostLiveEnabled()) {
-                Log.i(TAG, "Neutralized live heartbeat path")
-                return ""
-            }
-        } else if (fmt.contains("media/seen")) {
-            if (RomagramPrefs.isGhostStoriesEnabled()) {
-                Log.i(TAG, "Neutralized media/seen path")
-                return ""
-            }
+    fun shouldBlockDirectMutationType(type: String?): Boolean {
+        if (!GhostModeRules.shouldBlockDirectMutationType(
+                type = type,
+                ghostDirect = RomagramPrefs.cachedGhostDirect,
+                ghostScreenshot = RomagramPrefs.cachedGhostScreenshot
+            )
+        ) {
+            return false
         }
-        return fmt
+        ghostBlockedCount.incrementAndGet()
+        Log.i(TAG, "Blocked direct mutation [$type]")
+        return true
+    }
+
+    @JvmStatic
+    fun onGhostLiveSeenBlocked() {
+        ghostBlockedCount.incrementAndGet()
+        if (!ghostLiveSeenLogged) {
+            ghostLiveSeenLogged = true
+            Log.i(TAG, "Blocked live preview seen state (xig_ig_live_write_seen_state)")
+        }
+    }
+
+    @JvmStatic
+    fun onGhostOnlineBlocked() {
+        ghostBlockedCount.incrementAndGet()
+        if (!ghostOnlineLogged) {
+            ghostOnlineLogged = true
+            Log.i(TAG, "Blocked online presence stream (IgDgwPresenceClient)")
+        }
+    }
+
+    @JvmStatic
+    fun filterRequestPath(fmt: String?): String? {
+        val reason = GhostModeRules.shouldBlockRequestPath(
+            path = fmt,
+            ghostLive = RomagramPrefs.cachedGhostLive,
+            ghostStories = RomagramPrefs.cachedGhostStories,
+            ghostDirect = RomagramPrefs.cachedGhostDirect,
+            ghostTyping = RomagramPrefs.cachedGhostTyping,
+            ghostScreenshot = RomagramPrefs.cachedGhostScreenshot
+        ) ?: return fmt
+        ghostBlockedCount.incrementAndGet()
+        Log.i(TAG, "Neutralized ghost request [$reason]")
+        return ""
     }
 
     @JvmStatic
@@ -1068,7 +1106,13 @@ object RomagramRuntime {
 
     @JvmStatic
     fun onTigonRequestInit(fl: Any) {
-        if (!RomagramPrefs.isDisableAnalyticsEnabled()) return
+        val ghostAny = RomagramPrefs.cachedGhostLive ||
+            RomagramPrefs.cachedGhostStories ||
+            RomagramPrefs.cachedGhostDirect ||
+            RomagramPrefs.cachedGhostTyping ||
+            RomagramPrefs.cachedGhostScreenshot
+        val blockAnalytics = RomagramPrefs.isDisableAnalyticsEnabled()
+        if (!ghostAny && !blockAnalytics) return
         ensureFlFields(fl)
         val uri = try {
             flA09?.get(fl) as? URI
@@ -1078,6 +1122,29 @@ object RomagramRuntime {
         val host = uri.host
         if (host == "127.0.0.1") return
         val rawPath = uri.rawPath
+        if (ghostAny) {
+            val ghostReason = GhostModeRules.shouldBlockRequestPath(
+                path = rawPath,
+                ghostLive = RomagramPrefs.cachedGhostLive,
+                ghostStories = RomagramPrefs.cachedGhostStories,
+                ghostDirect = RomagramPrefs.cachedGhostDirect,
+                ghostTyping = RomagramPrefs.cachedGhostTyping,
+                ghostScreenshot = RomagramPrefs.cachedGhostScreenshot
+            )
+            if (ghostReason != null) {
+                try {
+                    flA08?.set(fl, ANALYTICS_SINK_URI)
+                    flA09?.set(fl, ANALYTICS_SINK_URI)
+                    flA07?.set(fl, ANALYTICS_SINK_URI.toString())
+                    ghostBlockedCount.incrementAndGet()
+                    Log.i(TAG, "Tigon ghost blocked [$ghostReason]: $rawPath")
+                    return
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Ghost URL rewrite failed: ${t.javaClass.simpleName}: ${t.message}")
+                }
+            }
+        }
+        if (!blockAnalytics) return
         if (!TelemetryUrlFilter.isTelemetryUri(host, rawPath)) return
         if (allowEssentialLogging.get() == true &&
             SystemClock.elapsedRealtime() < essentialAnalyticsUntilMs &&

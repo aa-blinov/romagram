@@ -280,7 +280,11 @@ class RomagramHook : IXposedHookLoadPackage {
             ) {
                 hookGhostDirect(cl)
             }
-            if ((RomagramPrefs.isGhostLiveEnabled() || RomagramPrefs.isGhostStoriesEnabled()) &&
+            if ((RomagramPrefs.isGhostLiveEnabled() ||
+                    RomagramPrefs.isGhostStoriesEnabled() ||
+                    RomagramPrefs.isGhostDirectEnabled() ||
+                    RomagramPrefs.isGhostTypingEnabled() ||
+                    RomagramPrefs.isGhostScreenshotEnabled()) &&
                 requestPathFilterInstalled.compareAndSet(false, true)
             ) {
                 hookRequestPathFilter(cl)
@@ -573,17 +577,16 @@ class RomagramHook : IXposedHookLoadPackage {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         if (param.args.size != 2) return
                         val fmt = param.args[0] as? String ?: return
-                        if (fmt.contains("heartbeat_and_get_viewer_count")) {
-                            if (RomagramPrefs.isGhostLiveEnabled()) {
-                                param.args[0] = ""
-                                Log.i(TAG, "Neutralized live heartbeat path")
-                            }
-                        } else if (fmt.contains("media/seen")) {
-                            if (RomagramPrefs.isGhostStoriesEnabled()) {
-                                param.args[0] = ""
-                                Log.i(TAG, "Neutralized media/seen path")
-                            }
-                        }
+                        val reason = GhostModeRules.shouldBlockRequestPath(
+                            path = fmt,
+                            ghostLive = RomagramPrefs.isGhostLiveEnabled(),
+                            ghostStories = RomagramPrefs.isGhostStoriesEnabled(),
+                            ghostDirect = RomagramPrefs.isGhostDirectEnabled(),
+                            ghostTyping = RomagramPrefs.isGhostTypingEnabled(),
+                            ghostScreenshot = RomagramPrefs.isGhostScreenshotEnabled()
+                        ) ?: return
+                        param.args[0] = ""
+                        Log.i(TAG, "Neutralized ghost request [$reason]")
                     }
                 })
             }
@@ -639,7 +642,13 @@ class RomagramHook : IXposedHookLoadPackage {
                 val fA09 = findFieldCached(flCls, "A09")
                 XposedBridge.hookAllConstructors(flCls, object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
-                        if (!RomagramPrefs.isDisableAnalyticsEnabled()) return
+                        val ghostAny = RomagramPrefs.isGhostLiveEnabled() ||
+                            RomagramPrefs.isGhostStoriesEnabled() ||
+                            RomagramPrefs.isGhostDirectEnabled() ||
+                            RomagramPrefs.isGhostTypingEnabled() ||
+                            RomagramPrefs.isGhostScreenshotEnabled()
+                        val blockAnalytics = RomagramPrefs.isDisableAnalyticsEnabled()
+                        if (!ghostAny && !blockAnalytics) return
                         val fl = param.thisObject ?: return
                         val uri = try {
                             (if (fA09 != null) fA09.get(fl) else XposedHelpers.getObjectField(fl, "A09")) as? URI
@@ -648,7 +657,36 @@ class RomagramHook : IXposedHookLoadPackage {
                         } ?: return
                         val host = uri.host
                         if (host == "127.0.0.1") return
-                        if (!TelemetryUrlFilter.isTelemetryUri(host, uri.rawPath)) return
+                        val rawPath = uri.rawPath
+                        if (ghostAny) {
+                            val ghostReason = GhostModeRules.shouldBlockRequestPath(
+                                path = rawPath,
+                                ghostLive = RomagramPrefs.isGhostLiveEnabled(),
+                                ghostStories = RomagramPrefs.isGhostStoriesEnabled(),
+                                ghostDirect = RomagramPrefs.isGhostDirectEnabled(),
+                                ghostTyping = RomagramPrefs.isGhostTypingEnabled(),
+                                ghostScreenshot = RomagramPrefs.isGhostScreenshotEnabled()
+                            )
+                            if (ghostReason != null) {
+                                try {
+                                    if (fA08 != null && fA09 != null && fA07 != null) {
+                                        fA08.set(fl, ANALYTICS_SINK_URI)
+                                        fA09.set(fl, ANALYTICS_SINK_URI)
+                                        fA07.set(fl, ANALYTICS_SINK_URI.toString())
+                                    } else {
+                                        XposedHelpers.setObjectField(fl, "A08", ANALYTICS_SINK_URI)
+                                        XposedHelpers.setObjectField(fl, "A09", ANALYTICS_SINK_URI)
+                                        XposedHelpers.setObjectField(fl, "A07", ANALYTICS_SINK_URI.toString())
+                                    }
+                                    Log.i(TAG, "Tigon ghost blocked [$ghostReason]: $rawPath")
+                                    return
+                                } catch (t: Throwable) {
+                                    Log.w(TAG, "Ghost URL rewrite failed: ${t.javaClass.simpleName}: ${t.message}")
+                                }
+                            }
+                        }
+                        if (!blockAnalytics) return
+                        if (!TelemetryUrlFilter.isTelemetryUri(host, rawPath)) return
                         try {
                             if (fA08 != null && fA09 != null && fA07 != null) {
                                 fA08.set(fl, ANALYTICS_SINK_URI)

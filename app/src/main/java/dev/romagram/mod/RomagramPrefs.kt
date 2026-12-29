@@ -10,6 +10,8 @@ object RomagramPrefs {
     const val KEY_GHOST_STORIES = "pref_ghost_stories"
     const val KEY_GHOST_TYPING = "pref_ghost_typing"
     const val KEY_GHOST_DIRECT = "pref_ghost_direct"
+    const val KEY_GHOST_SCREENSHOT = "pref_ghost_screenshot"
+    const val KEY_GHOST_ONLINE = "pref_ghost_online"
     const val KEY_DISABLE_ANALYTICS = "pref_disable_analytics"
     const val KEY_REMOVE_ADS = "pref_remove_ads"
     const val KEY_HIGH_QUALITY_UPLOAD = "pref_high_quality_upload"
@@ -36,10 +38,12 @@ object RomagramPrefs {
     )
 
     val toggles: List<ToggleSpec> = listOf(
-        ToggleSpec(KEY_GHOST_LIVE, "Ghost: Live", "Hide viewer heartbeat in live broadcasts"),
+        ToggleSpec(KEY_GHOST_LIVE, "Ghost: Live", "Hide live viewer heartbeat and live preview seen state"),
         ToggleSpec(KEY_GHOST_STORIES, "Ghost: Stories", "Block stories seen requests (media/seen)"),
-        ToggleSpec(KEY_GHOST_TYPING, "Ghost: Typing", "Hide typing indicator in Direct (indicate_activity)"),
-        ToggleSpec(KEY_GHOST_DIRECT, "Ghost: Direct", "Suppress Direct read receipts"),
+        ToggleSpec(KEY_GHOST_TYPING, "Ghost: Typing", "Hide typing indicator in Direct (MQTT and HTTP)"),
+        ToggleSpec(KEY_GHOST_DIRECT, "Ghost: Direct", "Hide Direct read, voice played, and visual seen/replay receipts"),
+        ToggleSpec(KEY_GHOST_SCREENSHOT, "Ghost: Screenshot", "Hide screenshot notifications in Direct and Vanish mode"),
+        ToggleSpec(KEY_GHOST_ONLINE, "Ghost: Online", "Hide online/active status (block DGW presence stream)"),
         ToggleSpec(KEY_DISABLE_ANALYTICS, "Disable Analytics", "Block telemetry: analytics, logging, crash pings", true),
         ToggleSpec(KEY_REMOVE_ADS, "Remove Ads", "Filter ads in feed, Stories, Reels and Explore", true),
         ToggleSpec(KEY_HIGH_QUALITY_UPLOAD, "High Quality Upload", "Force HQ upload and boost video bitrate to 12 Mbps", true),
@@ -72,10 +76,12 @@ object RomagramPrefs {
     private var feedQualityEnumCache: FeedQuality = FeedQuality.AUTO
 
     // Lock-free typed fields for hot hook paths.
-    @Volatile private var cachedGhostLive = false
-    @Volatile private var cachedGhostStories = false
-    @Volatile private var cachedGhostTyping = false
-    @Volatile private var cachedGhostDirect = false
+    @JvmField @Volatile var cachedGhostLive = false
+    @JvmField @Volatile var cachedGhostStories = false
+    @JvmField @Volatile var cachedGhostTyping = false
+    @JvmField @Volatile var cachedGhostDirect = false
+    @JvmField @Volatile var cachedGhostScreenshot = false
+    @JvmField @Volatile var cachedGhostOnline = false
     @JvmField @Volatile var cachedDisableAnalytics = true
     @Volatile private var cachedRemoveAds = true
     @Volatile private var cachedHighQualityUpload = true
@@ -121,6 +127,8 @@ object RomagramPrefs {
             KEY_GHOST_STORIES -> cachedGhostStories = value
             KEY_GHOST_TYPING -> cachedGhostTyping = value
             KEY_GHOST_DIRECT -> cachedGhostDirect = value
+            KEY_GHOST_SCREENSHOT -> cachedGhostScreenshot = value
+            KEY_GHOST_ONLINE -> cachedGhostOnline = value
             KEY_DISABLE_ANALYTICS -> cachedDisableAnalytics = value
             KEY_REMOVE_ADS -> cachedRemoveAds = value
             KEY_HIGH_QUALITY_UPLOAD -> cachedHighQualityUpload = value
@@ -141,6 +149,8 @@ object RomagramPrefs {
     fun isGhostStoriesEnabled(): Boolean = cachedGhostStories
     fun isGhostTypingEnabled(): Boolean = cachedGhostTyping
     fun isGhostDirectEnabled(): Boolean = cachedGhostDirect
+    fun isGhostScreenshotEnabled(): Boolean = cachedGhostScreenshot
+    fun isGhostOnlineEnabled(): Boolean = cachedGhostOnline
     fun isDisableAnalyticsEnabled(): Boolean = cachedDisableAnalytics
     fun isRemoveAdsEnabled(): Boolean = cachedRemoveAds
     fun isHighQualityUploadEnabled(): Boolean = cachedHighQualityUpload

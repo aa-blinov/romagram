@@ -185,6 +185,8 @@ class LandingPageTests(unittest.TestCase):
             "Ghost: Direct",
             "Ghost: Typing",
             "Ghost: Live",
+            "Ghost: Screenshot",
+            "Ghost: Online",
             "Disable Analytics",
             "Remove Ads",
             "Clean Feed",

@@ -1,6 +1,12 @@
 -dontobfuscate
 -keep class dev.romagram.mod.RomagramRuntime { public static *; }
 -keep class dev.romagram.mod.RomagramPrefs {
+    public static boolean cachedGhostLive;
+    public static boolean cachedGhostStories;
+    public static boolean cachedGhostTyping;
+    public static boolean cachedGhostDirect;
+    public static boolean cachedGhostScreenshot;
+    public static boolean cachedGhostOnline;
     public static boolean cachedDisableAnalytics;
     public static boolean cachedLinkifyComments;
     public static boolean cachedBackgroundSaver;
