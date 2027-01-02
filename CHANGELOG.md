@@ -2,6 +2,17 @@
 
 All notable changes to romagram. Versions are ordered newest first.
 
+## [0.3.8] - 2027-01-02
+
+### Fixed - ResponseBuffer thread safety and timeline buffer headroom
+
+- **Fix `ResponseBuffer` lock ordering and visibility** (`RomagramRuntime.kt`):
+  - Marked `accounted`, `passthrough`, and `lastActivityAt` as `@Volatile`.
+  - Moved the `buf.passthrough` guard and `overBody` calculation inside `synchronized(responseLock)` in `onTigonChunk`, and moved `buf.passthrough = true` inside `synchronized(responseLock)` in `flushResponseBuffer` before releasing buffered bytes.
+- **Raise Tigon response buffer headroom** (`RomagramRuntime.kt`):
+  - Increased `MAX_BUFFERED_BODY` from `8 MB` to `12 MB` and `MAX_RESPONSE_TOTAL_BYTES` from `24 MB` to `32 MB` after observing `6.53-6.56 MB` real `/api/v1/feed/timeline` pages on the emulator.
+- Bumped module `versionCode` to 17 and `versionName` to `0.3.8`.
+
 ## [0.3.7] - 2026-12-29
 
 ### Fixed - Crash hardening, BackgroundSaver JobService safety, Clone metadata SHA-1s, and review fixes

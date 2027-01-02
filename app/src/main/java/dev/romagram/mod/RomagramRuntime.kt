@@ -87,9 +87,9 @@ object RomagramRuntime {
     private const val SEARCH_STRING_RES_ID = 2131984243
     private const val ORIGINAL_IG_CERT_B64 =
         "MIICTTCCAbagAwIBAgIETzHSyzANBgkqhkiG9w0BAQUFADBqMQswCQYDVQQGEwJVUzETMBEGA1UECBMKQ2FsaWZvcm5pYTEWMBQGA1UEBxMNU2FuIEZyYW5jaXNjbzEWMBQGA1UEChMNSW5zdGFncmFtIEluYzEWMBQGA1UEAxMNS2V2aW4gU3lzdHJvbTAgFw0xMjAyMDgwMTQxMzFaGA8yMTEyMDExNTAxNDEzMVowajELMAkGA1UEBhMCVVMxEzARBgNVBAgTCkNhbGlmb3JuaWExFjAUBgNVBAcTDVNhbiBGcmFuY2lzY28xFjAUBgNVBAoTDUluc3RhZ3JhbSBJbmMxFjAUBgNVBAMTDUtldmluIFN5c3Ryb20wgZ8wDQYJKoZIhvcNAQEBBQADgY0AMIGJAoGBAInrysAVZgtCpcCAv2lMUuKenfg6TJSWSwIso40rohV9jkZQlVx4eQasNEvbi30gKpIjFAPUjp4vDfPLkXz6m5dBMUyFBSZz1CrQDywlG+SmsBL7nVszExsOXKC5GThW3DEdxl3EX5fSYy5yvsK0lkrf1dMGddXTcvuvETWaevtVAgMBAAEwDQYJKoZIhvcNAQEFBQADgYEAKu/YRSa1cBkpZ7Z5poW83BLPQAMFiVlNBNiFz6ijETcvuT8sHIumNvBhrrhyB/WhrSb+WHR8MHFPHpuRirLgkNUlAwdlXuq1/t4eZAkxbF0pd5wDe1UPKbytQPpwyUe2FswF2qVTLA7MPs53OnHzcoekrDLyvX/u3oR8usVnGWk="
-    private const val MAX_BUFFERED_BODY = 8_000_000
+    private const val MAX_BUFFERED_BODY = 12_000_000
     private const val MAX_RESPONSE_BUFFERS = 8
-    private const val MAX_RESPONSE_TOTAL_BYTES = 24_000_000L
+    private const val MAX_RESPONSE_TOTAL_BYTES = 32_000_000L
     private const val STALE_RESPONSE_BUFFER_MS = 20_000L
     private const val TRIM_LEVEL_RUNNING_LOW = 10
     private const val MAX_CACHED_MEDIA = 300
@@ -2348,9 +2348,9 @@ object RomagramRuntime {
     ) {
         val out = ExposedByteArrayOutputStream()
         val adler: Adler32? = if (suppress) Adler32() else null
-        var accounted = 0L
-        var passthrough = false
-        var lastActivityAt: Long = createdAt
+        @Volatile var accounted = 0L
+        @Volatile var passthrough = false
+        @Volatile var lastActivityAt: Long = createdAt
     }
 
     @JvmStatic
@@ -2443,8 +2443,9 @@ object RomagramRuntime {
 
             val buf = state ?: return false
             if (buf.passthrough) return false
-            val overBody = buf.accounted + remaining > MAX_BUFFERED_BODY
             val overTotal = synchronized(responseLock) {
+                if (buf.passthrough) return false
+                val overBody = buf.accounted + remaining > MAX_BUFFERED_BODY
                 if (overBody || responseBufferBytes + remaining > MAX_RESPONSE_TOTAL_BYTES) {
                     true
                 } else {
@@ -2455,7 +2456,6 @@ object RomagramRuntime {
             }
             if (overTotal) {
                 flushResponseBuffer(owner, fl, buf)
-                buf.passthrough = true
                 Log.w(TAG, "Response buffer cap reached; flushing and passing through")
                 return false
             }
@@ -2664,6 +2664,7 @@ object RomagramRuntime {
     private fun flushResponseBuffer(owner: Any, fl: Any?, buf: ResponseBuffer) {
         val data: ByteArray
         synchronized(responseLock) {
+            buf.passthrough = true
             if (buf.accounted > 0) {
                 responseBufferBytes = (responseBufferBytes - buf.accounted).coerceAtLeast(0L)
                 buf.accounted = 0

@@ -367,7 +367,7 @@
   }
 
   var currentLang = initialLang();
-  var currentVersion = document.documentElement.getAttribute("data-version") || "0.3.7";
+  var currentVersion = document.documentElement.getAttribute("data-version") || "0.3.8";
 
   function formatTemplate(text) {
     return String(text).replace(/\{version\}/g, currentVersion);
