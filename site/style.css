@@ -106,6 +106,7 @@ button,
 summary,
 [role="tab"] {
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button:disabled,
@@ -128,9 +129,13 @@ input {
   font: inherit;
 }
 
+:focus {
+  outline: none;
+}
+
 :focus-visible {
-  outline: 3px solid var(--blue);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px rgba(8, 102, 255, 0.55);
 }
 
 .wrap {
