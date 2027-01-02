@@ -9,8 +9,6 @@ on:
       - "site/**"
       - "app/build.gradle.kts"
       - ".github/workflows/pages.yml"
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
